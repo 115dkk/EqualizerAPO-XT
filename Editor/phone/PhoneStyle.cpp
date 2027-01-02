@@ -21,7 +21,7 @@
 
 #include "Editor/SkinManager.h"
 #include "Editor/SkinTokens.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "platform/qt/TintedIcon.h"
 #include "Editor/skins/ISkin.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "Editor/widgets/ValueScrubBox.h"
@@ -277,6 +277,6 @@ QIcon overflowIcon(const QColor& color, int size)
 
 QIcon icon(const QString& resource, const QColor& color, int size)
 {
-	return GUIHelper::tintedIcon(resource, color, size);
+	return TintedIcon::make(resource, color, size);
 }
 }

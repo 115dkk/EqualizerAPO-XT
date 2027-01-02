@@ -14,33 +14,18 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 [Equalizer APO
 
 지금 진행 중인 작업은 다음과 같습니다.
 
-1. 격주 자동 코드 감사가 찾아낸 문제를 처리합니다. 2026-12-02 감사
-   ([#566](https://github.com/115dkk/EqualizerAPO-XT/issues/566))는 PR 넷
-   ([#568](https://github.com/115dkk/EqualizerAPO-XT/pull/568),
-   [#569](https://github.com/115dkk/EqualizerAPO-XT/pull/569),
-   [#570](https://github.com/115dkk/EqualizerAPO-XT/pull/570),
-   [#571](https://github.com/115dkk/EqualizerAPO-XT/pull/571))에서
-   처리했습니다. 24비트 샘플을 32비트 컨테이너에 담는 장치가 엔드포인트의 ASIO
-   항목에서 제 음량으로 재생되고, 불러오기에 실패한 설정이 일부만 적용되거나
-   빈 설정으로 바뀌지 않으며, VST 패널을 여는 순서를 모듈 하나가 갖고,
-   Editor의 오프스크린 검사들이 harness 하나를 함께 쓰며 그 안에 반드시
-   실패해야 하는 검사가 있습니다. 이 감사가 남긴 질문에 대한 메인테이너의 답은
-   [#584](https://github.com/115dkk/EqualizerAPO-XT/pull/584)와
-   [#585](https://github.com/115dkk/EqualizerAPO-XT/pull/585)에서 반영했습니다. ASIO 항목이 설정의 지연을 DAW에
-   알리고, data 크기를 모르는 WAV 임펄스 응답을 불러오며, Send 카드의 채널
-   보드가 카드보다 넓으면 가로로 스크롤됩니다. 2026-10-15 감사
-   ([#422](https://github.com/115dkk/EqualizerAPO-XT/issues/422))는 PR 하나
-   ([#423](https://github.com/115dkk/EqualizerAPO-XT/pull/423))에서
-   처리했습니다. 컴파일러 경고가 있으면 빌드가 실패하도록 바꿨고, 엔진, ASIO,
-   VST, Editor 코드에 흩어져 있던 같은 규칙의 사본을 한 곳으로 모았으며, 랙
-   스킨의 브러시 레시피를 하나로 합쳤습니다. 후속으로 스테레오 읽기 변환을
-   개선했습니다. 로컬 i5-12600KF에서 480프레임을 변환하는 데 걸린 시간은
-   SSE2 수정 전 217ns에서 수정 후 120ns로 줄었습니다. ARM64 CI에서는 새 경계
-   시험을 통과했고 141~142ns를 기록했습니다. 이전 CI의 277ns와 비교한 수치이며,
-   같은 기계에서 조건을 통제한 비교는 아닙니다. 일치하는 DLL과 PDB로 실제 명령을
-   확인한 결과, NEON으로 채널을 분리하고 기존의 스택 저장·재읽기를 없앴습니다.
-   다른 SIMD 변형의 읽기 커널은 유지합니다
-   ([#425](https://github.com/115dkk/EqualizerAPO-XT/pull/425)).
+1. 격주 자동 코드 감사가 찾아낸 문제를 처리합니다. 2026-12-17 감사
+   ([#669](https://github.com/115dkk/EqualizerAPO-XT/issues/669))는
+   [#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670)과
+   [#671](https://github.com/115dkk/EqualizerAPO-XT/pull/671)에서 처리했습니다.
+   VST3 플러그인이 시작하다가 비정상 종료해도 오디오 엔진은 종료되지 않고,
+   설정 파일을 읽지 못해도 적용 중이던 설정은 그대로 유지됩니다. 그다음 감사
+   ([#711](https://github.com/115dkk/EqualizerAPO-XT/issues/711))는
+   [#712](https://github.com/115dkk/EqualizerAPO-XT/pull/712)에서 처리하고
+   있고, 화면이 달라질 수 있는 항목은 이어지는 PR에서 처리합니다. 플러그인이
+   닫히다가 비정상 종료해도 엔진은 종료되지 않으며, 설정 명령의 목록과 Editor
+   카드의 목록은 각각 함수 표 하나에 있습니다. 필터 팩토리와 범용 헬퍼 클래스는
+   모두 없앴습니다.
 2. 커뮤니티 피드백 라운드를 반영해 Editor 스킨을 다듬습니다. 다섯 스킨은
    공용 동작을 유지하면서 시각 작업이 각 스킨 안에 머물도록 전용 모듈과 자동
    경계 검사를 갖췄습니다. 최근 작업에서는 오른쪽 분석 그래프의 처음 너비를
@@ -376,7 +361,7 @@ ASIO is a trademark and software of Steinberg Media Technologies GmbH.
 
 ## Special Thanks
 
-- **Mephistos (DCinside)** - Editor의 VST3 플러그인 패널에서 레벨 미터와 그래프가 살아나지 않는 원인을 진단하고, 동작하는 WASAPI 루프백 패치를 GPL로 공개했으며, 수정 검증에 쓰인 Open-XTC 플러그인을 제공해 주셨습니다. 패널 프리뷰 피드(`Editor/helpers/PanelPreviewFeeder`)는 이 기여에서 파생되었습니다.
+- **Mephistos (DCinside)** - Editor의 VST3 플러그인 패널에서 레벨 미터와 그래프가 살아나지 않는 원인을 진단하고, 동작하는 WASAPI 루프백 패치를 GPL로 공개했으며, 수정 사항을 검증할 때 사용한 Open-XTC 플러그인을 제공해 주셨습니다. 패널 프리뷰 피드(`Editor/vst/PanelPreviewFeeder`)는 이 기여에서 파생되었습니다.
 - **[tetomikubobim](https://github.com/tetomikubobim)** - [딸깍EQ(DDALKKAK EQ)](https://github.com/tetomikubobim/DDALKKAK-EQ_Customization_AutoEQ_Tool)를 만들었습니다(GPL 버전 3 이상). V자 음색, 저음 강화, 고음 강화, 배음 추가, 스테레오 폭 이펙터는 이 프로그램의 엔진에서 파생했습니다.
 - **[xing-cg](https://github.com/xing-cg)** - 컴프레서와 리미터를 작성했습니다([#682](https://github.com/115dkk/EqualizerAPO-XT/pull/682)).
 - **[weirdsoup](https://github.com/weirdsoup)** - Custom Audio Manager의 소스(MIT)를 공유해 주셨습니다. EqualizerAPO-XT의 플러그인 방어와 진단 몇 가지를 이 소스에서 가져왔으며, 그 목록과 고지문은 [ThirdPartyNotices.txt](ThirdPartyNotices.txt)에 있습니다.

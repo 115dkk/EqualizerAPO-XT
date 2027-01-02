@@ -19,6 +19,8 @@
 
 inline test::HarnessAccess harness;
 
+std::span<const ConfigCommand> testConfigCommands();
+
 // The per-process temporary directory (Tests/TestDirectory.h) every test in
 // this executable writes into. main() removes it and every tracked file at
 // the end.

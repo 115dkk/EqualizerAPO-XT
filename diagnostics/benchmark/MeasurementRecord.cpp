@@ -70,43 +70,47 @@ const char* boolean(bool value)
 
 std::string recordJson(const RecordSubject& subject, const SessionResult& result)
 {
-	std::string json;
-	json += "{\n";
-	json += "  \"schema\": 1,\n";
-	json += "  \"product\": " + jsonString(subject.productVersion) + ",\n";
-	json += "  \"measuredAt\": " + jsonString(subject.measuredAtUtc) + ",\n";
-	json += "  \"configuration\": " + jsonString(subject.configPath) + ",\n";
-	json += "  \"device\": {\n";
-	json += "    \"name\": " + jsonString(subject.deviceName) + ",\n";
-	json += "    \"connection\": " + jsonString(subject.connectionName) + ",\n";
-	json += "    \"guid\": " + jsonString(subject.deviceGuid) + ",\n";
-	json += "    \"kind\": " + jsonString(subject.deviceKind) + ",\n";
-	json += "    \"sampleRate\": " + std::to_string(subject.sampleRate) + ",\n";
-	json += "    \"channels\": " + std::to_string(subject.channels) + ",\n";
-	json += "    \"bufferFrames\": " + std::to_string(subject.bufferFrames) + "\n";
-	json += "  },\n";
-	json += "  \"seconds\": " + number(subject.seconds) + ",\n";
-	json += "  \"limitMs\": " + number(result.limitSeconds * 1000.0) + ",\n";
-	json += "  \"stopped\": " + std::string(boolean(result.stopped)) + ",\n";
-	json += "  \"verdict\": {\n";
-	json += "    \"dropouts\": " + std::string(boolean(result.verdict.dropouts)) + ",\n";
-	json += "    \"tight\": " + std::string(boolean(result.verdict.tight)) + ",\n";
-	json += "    \"clipping\": " + std::string(boolean(result.verdict.clipping)) + "\n";
-	json += "  },\n";
-	json += "  \"buffers\": {\n";
-	json += "    \"count\": " + std::to_string(result.statistics.count) + ",\n";
-	json += "    \"overLimit\": " + std::to_string(result.batchesOverLimit) + ",\n";
-	json += "    \"meanMs\": " + number(result.statistics.mean * 1000.0) + ",\n";
-	json += "    \"medianMs\": " + number(result.statistics.median * 1000.0) + ",\n";
-	json += "    \"p95Ms\": " + number(result.statistics.p95 * 1000.0) + ",\n";
-	json += "    \"p99Ms\": " + number(result.statistics.p99 * 1000.0) + ",\n";
-	json += "    \"slowestMs\": " + number(result.statistics.max * 1000.0) + ",\n";
-	json += "    \"fastestMs\": " + number(result.statistics.min * 1000.0) + "\n";
-	json += "  },\n";
-	json += "  \"coreLoadPercent\": " + number(result.coreLoad * 100.0) + ",\n";
-	json += "  \"peakMemoryBytes\": " + std::to_string(result.peakMemoryBytes) + ",\n";
-	json += "  \"latencyFrames\": " + std::to_string(result.latencyFrames) + ",\n";
-	json += "  \"latencyFramesByChannel\": [";
+	const auto& f = recordFields;
+	std::string json = "{\n";
+	const auto field = [&json](const char* name) -> std::string& {
+		return json.append("  \"").append(name).append("\": ");
+	};
+	const auto member = [&json, &field](const char* name) -> std::string& {
+		json += "  ";
+		return field(name);
+	};
+	field(f.schema) += "1,\n";
+	field(f.product) += jsonString(subject.productVersion) + ",\n";
+	field(f.measuredAt) += jsonString(subject.measuredAtUtc) + ",\n";
+	field(f.configuration) += jsonString(subject.configPath) + ",\n";
+	field(f.device) += "{\n";
+	member(f.name) += jsonString(subject.deviceName) + ",\n";
+	member(f.connection) += jsonString(subject.connectionName) + ",\n";
+	member(f.guid) += jsonString(subject.deviceGuid) + ",\n";
+	member(f.kind) += jsonString(subject.deviceKind) + ",\n";
+	member(f.sampleRate) += std::to_string(subject.sampleRate) + ",\n";
+	member(f.channels) += std::to_string(subject.channels) + ",\n";
+	member(f.bufferFrames) += std::to_string(subject.bufferFrames) + "\n  },\n";
+	field(f.seconds) += number(subject.seconds) + ",\n";
+	field(f.limitMs) += number(result.limitSeconds * 1000.0) + ",\n";
+	field(f.stopped) += std::string(boolean(result.stopped)) + ",\n";
+	field(f.verdict) += "{\n";
+	member(f.dropouts) += std::string(boolean(result.verdict.dropouts)) + ",\n";
+	member(f.tight) += std::string(boolean(result.verdict.tight)) + ",\n";
+	member(f.clipping) += std::string(boolean(result.verdict.clipping)) + "\n  },\n";
+	field(f.buffers) += "{\n";
+	member(f.count) += std::to_string(result.statistics.count) + ",\n";
+	member(f.overLimit) += std::to_string(result.batchesOverLimit) + ",\n";
+	member(f.meanMs) += number(result.statistics.mean * 1000.0) + ",\n";
+	member(f.medianMs) += number(result.statistics.median * 1000.0) + ",\n";
+	member(f.p95Ms) += number(result.statistics.p95 * 1000.0) + ",\n";
+	member(f.p99Ms) += number(result.statistics.p99 * 1000.0) + ",\n";
+	member(f.slowestMs) += number(result.statistics.max * 1000.0) + ",\n";
+	member(f.fastestMs) += number(result.statistics.min * 1000.0) + "\n  },\n";
+	field(f.coreLoadPercent) += number(result.coreLoad * 100.0) + ",\n";
+	field(f.peakMemoryBytes) += std::to_string(result.peakMemoryBytes) + ",\n";
+	field(f.latencyFrames) += std::to_string(result.latencyFrames) + ",\n";
+	field(f.latencyFramesByChannel) += "[";
 	for (size_t index = 0; index < result.latencyFramesByChannel.size(); ++index)
 	{
 		if (index != 0)
@@ -114,16 +118,16 @@ std::string recordJson(const RecordSubject& subject, const SessionResult& result
 		json += std::to_string(result.latencyFramesByChannel[index]);
 	}
 	json += "],\n";
-	json += "  \"output\": {\n";
-	json += "    \"peakDb\": ";
+	field(f.output) += "{\n";
+	member(f.peakDb);
 	if (result.output.peak > 0.0f)
 		json += number(20.0 * std::log10(result.output.peak));
 	else
 		json += "null";
 	json += ",\n";
-	json += "    \"samplesAboveFullScale\": " + std::to_string(result.output.samplesAboveFullScale) + "\n";
+	member(f.samplesAboveFullScale) += std::to_string(result.output.samplesAboveFullScale) + "\n";
 	json += "  },\n";
-	json += "  \"skippedLines\": [";
+	field(f.skippedLines) += "[";
 	for (size_t index = 0; index < result.skippedLines.size(); ++index)
 	{
 		if (index != 0)
@@ -131,8 +135,8 @@ std::string recordJson(const RecordSubject& subject, const SessionResult& result
 		json += jsonString(describeLine(result.skippedLines[index]));
 	}
 	json += "],\n";
-	json += "  \"loadMs\": " + number(result.loadSeconds * 1000.0) + ",\n";
-	json += "  \"bufferMs\": [";
+	field(f.loadMs) += number(result.loadSeconds * 1000.0) + ",\n";
+	field(f.bufferMs) += "[";
 	for (size_t index = 0; index < result.run.batchSeconds.size(); ++index)
 	{
 		if (index != 0)

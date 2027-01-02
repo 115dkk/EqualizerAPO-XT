@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <optional>
 #include <span>
+#include <type_traits>
 #include <utility>
 #include <fcntl.h>
 #include <poll.h>
@@ -240,105 +241,86 @@ public:
 		const auto version = editwire::decodeHelloReply(reply);
 		if (!version || *version != editwire::editProtocolVersion)
 			malformedReply("Wine edit host returned an invalid Hello reply");
+		try
+		{
+			if (!request(editwire::RequestKind::EnableExtendedStatus, {}, timeouts.startupMs).empty())
+				malformedReply("Wine edit host returned an invalid status acknowledgement");
+			extendedStatus = true;
+		}
+		catch (const HostEditError& error)
+		{
+			if (!active || error.status != editwire::ReplyStatus::BadRequest)
+				throw;
+		}
+	}
+
+	template<class Encode, class Decode>
+	auto call(editwire::RequestKind kind, unsigned timeoutMs, Encode encode, Decode decode,
+		const char* invalidRequest, const char* invalidReply)
+	{
+		ensureActive();
+		const auto payload = encode();
+		if (!payload)
+			throw HostEditError(editwire::ReplyStatus::BadRequest, invalidRequest);
+		auto decoded = decode(request(kind, *payload, timeoutMs));
+		if (!decoded)
+			malformedReply(invalidReply);
+		if constexpr (!std::is_same_v<decltype(decoded), bool>)
+			return std::move(*decoded);
 	}
 
 	std::u16string open(const std::wstring& libraryPath, const std::wstring& body,
 		double sampleRate, uint32_t channels)
 	{
-		ensureActive();
-		if (pluginOpen)
-			throw HostEditError(editwire::ReplyStatus::BadRequest, "an edit plug-in is already open");
-		const std::string guest = guestLibraryPath(locations, libraryPath);
-		editwire::OpenRequest openRequest;
-		openRequest.sampleRate = sampleRate;
-		openRequest.channels = channels;
-		openRequest.parameters = editwire::wideToUtf16(
-			L"Library \"" + text::fromUtf8(guest) + L"\"" + body);
-		const auto payload = editwire::encodeOpenRequest(openRequest);
-		if (!payload)
-			throw HostEditError(editwire::ReplyStatus::BadRequest, "edit Open request is too large");
-		const std::vector<uint8_t> reply = request(editwire::RequestKind::Open, *payload, timeouts.openMs);
-		const auto name = editwire::decodeOpenReply(reply);
-		if (!name)
-			malformedReply("Wine edit host returned a malformed Open reply");
+		auto name = call(editwire::RequestKind::Open, timeouts.openMs, [&] {
+			if (pluginOpen)
+				throw HostEditError(editwire::ReplyStatus::BadRequest, "an edit plug-in is already open");
+			const std::string guest = guestLibraryPath(locations, libraryPath);
+			return editwire::encodeOpenRequest({sampleRate, channels, 0,
+				editwire::wideToUtf16(L"Library \"" + text::fromUtf8(guest) + L"\"" + body)});
+		}, editwire::decodeOpenReply, "edit Open request is too large", "Wine edit host returned a malformed Open reply");
 		pluginOpen = true;
-		return *name;
+		return name;
 	}
 
 	std::vector<editwire::Parameter> list()
 	{
-		ensureActive();
-		const auto payload = editwire::encodeListRequest();
-		if (!payload)
-			throw HostEditError(editwire::ReplyStatus::BadRequest, "cannot encode the edit List request");
-		const std::vector<uint8_t> reply = request(editwire::RequestKind::List, *payload, timeouts.callMs);
-		const auto parameters = editwire::decodeListReply(reply);
-		if (!parameters)
-			malformedReply("Wine edit host returned a malformed List reply");
-		return *parameters;
+		return call(editwire::RequestKind::List, timeouts.callMs, editwire::encodeListRequest, editwire::decodeListReply,
+			"cannot encode the edit List request", "Wine edit host returned a malformed List reply");
 	}
 
 	editwire::SetReply set(uint32_t id, double normalized)
 	{
-		ensureActive();
-		const auto payload = editwire::encodeSetRequest({id, normalized});
-		if (!payload)
-			throw HostEditError(editwire::ReplyStatus::BadRequest, "cannot encode the edit Set request");
-		const std::vector<uint8_t> reply = request(editwire::RequestKind::Set, *payload, timeouts.callMs);
-		const auto changed = editwire::decodeSetReply(reply);
-		if (!changed)
-			malformedReply("Wine edit host returned a malformed Set reply");
-		return *changed;
+		return call(editwire::RequestKind::Set, timeouts.callMs,
+			[&] { return editwire::encodeSetRequest({id, normalized}); }, editwire::decodeSetReply,
+			"cannot encode the edit Set request", "Wine edit host returned a malformed Set reply");
 	}
 
 	std::u16string read()
 	{
-		ensureActive();
-		const auto payload = editwire::encodeReadRequest();
-		if (!payload)
-			throw HostEditError(editwire::ReplyStatus::BadRequest, "cannot encode the edit Read request");
-		const std::vector<uint8_t> reply = request(editwire::RequestKind::Read, *payload, timeouts.callMs);
-		const auto body = editwire::decodeReadReply(reply);
-		if (!body)
-			malformedReply("Wine edit host returned a malformed Read reply");
-		return *body;
+		return call(editwire::RequestKind::Read, timeouts.callMs, editwire::encodeReadRequest, editwire::decodeReadReply,
+			"cannot encode the edit Read request", "Wine edit host returned a malformed Read reply");
 	}
 
 	editwire::PanelSize panelOpen(double scale)
 	{
-		ensureActive();
-		const auto payload = editwire::encodePanelOpenRequest({scale});
-		if (!payload)
-			throw HostEditError(editwire::ReplyStatus::BadRequest, "the editor scale is out of range");
-		const std::vector<uint8_t> reply = request(editwire::RequestKind::PanelOpen, *payload, timeouts.openMs);
-		const auto size = editwire::decodePanelOpenReply(reply);
-		if (!size)
-			malformedReply("Wine edit host returned a malformed PanelOpen reply");
-		return *size;
+		return call(editwire::RequestKind::PanelOpen, timeouts.openMs,
+			[&] { return editwire::encodePanelOpenRequest({scale}); }, editwire::decodePanelOpenReply,
+			"the editor scale is out of range", "Wine edit host returned a malformed PanelOpen reply");
 	}
 
 	editwire::PanelExchangeReply panelExchange(const editwire::PanelExchangeRequest& exchange)
 	{
-		ensureActive();
-		const auto payload = editwire::encodePanelExchangeRequest(exchange);
-		if (!payload)
-			throw HostEditError(editwire::ReplyStatus::BadRequest, "cannot encode the edit PanelExchange request");
-		const std::vector<uint8_t> reply = request(editwire::RequestKind::PanelExchange, *payload, timeouts.callMs);
-		auto exchanged = editwire::decodePanelExchangeReply(reply);
-		if (!exchanged)
-			malformedReply("Wine edit host returned a malformed PanelExchange reply");
-		return std::move(*exchanged);
+		return call(editwire::RequestKind::PanelExchange, timeouts.callMs,
+			[&] { return editwire::encodePanelExchangeRequest(exchange); }, editwire::decodePanelExchangeReply,
+			"cannot encode the edit PanelExchange request", "Wine edit host returned a malformed PanelExchange reply");
 	}
 
 	void panelClose()
 	{
-		ensureActive();
-		const auto payload = editwire::encodePanelCloseRequest();
-		if (!payload)
-			throw HostEditError(editwire::ReplyStatus::BadRequest, "cannot encode the edit PanelClose request");
-		const std::vector<uint8_t> reply = request(editwire::RequestKind::PanelClose, *payload, timeouts.callMs);
-		if (!editwire::decodePanelCloseReply(reply))
-			malformedReply("Wine edit host returned a malformed PanelClose reply");
+		call(editwire::RequestKind::PanelClose, timeouts.callMs,
+			editwire::encodePanelCloseRequest, editwire::decodePanelCloseReply,
+			"cannot encode the edit PanelClose request", "Wine edit host returned a malformed PanelClose reply");
 	}
 
 	void closeSession() noexcept
@@ -390,7 +372,7 @@ private:
 			std::array<uint8_t, editwire::frameHeaderBytes> headerBytes{};
 			readExact(receive, headerBytes, deadline);
 			const auto header = editwire::decodeFrameHeader(headerBytes);
-			if (!header || header->kindOrStatus > static_cast<uint32_t>(editwire::ReplyStatus::Unsupported))
+			if (!header || header->kindOrStatus > static_cast<uint32_t>(editwire::ReplyStatus::HostFailed))
 				throw TransportFailure("Wine edit host returned an invalid reply header");
 			std::vector<uint8_t> reply(header->bytes);
 			if (!reply.empty())
@@ -401,6 +383,10 @@ private:
 				const auto failure = editwire::decodeFailure(reply);
 				if (!failure)
 					throw TransportFailure("Wine edit host returned a malformed failure reply");
+				// Android pins host 2.114.0, which has no EditorBusy. Remove this comparison when the pin moves.
+				if (!extendedStatus && kind == editwire::RequestKind::PanelOpen
+					&& status == editwire::ReplyStatus::Unsupported && *failure == u"Another plug-in editor is open.")
+					throw HostEditError(editwire::ReplyStatus::EditorBusy, editwire::wireTextToUtf8(*failure));
 				throw HostEditError(status, editwire::wireTextToUtf8(*failure));
 			}
 			return reply;
@@ -476,6 +462,7 @@ private:
 	int send = -1;
 	int receive = -1;
 	bool active = false;
+	bool extendedStatus = false;
 	bool pluginOpen = false;
 	bool finalized = false;
 };

@@ -13,8 +13,10 @@
 #include <QDir>
 #include <QString>
 #include <QStringList>
+#include <windows.h>
 
 #include "Tests/AlignedMemoryGate.h"
+#include "services/diagnostics/CrashHandler.h"
 #include "../TestHarness.h"
 #include "EditorLogicTestSupport.h"
 
@@ -102,6 +104,12 @@ int main(int argc, char** argv)
 	try
 	{
 		QCoreApplication app(argc, argv);
+		if (app.arguments().contains(QStringLiteral("--crash-child")))
+		{
+			CrashHandler::install(L"EqualizerAPOHost");
+			RaiseException(0xE0711001, EXCEPTION_NONCONTINUABLE, 0, nullptr);
+			return EXIT_FAILURE;
+		}
 		return test::runAll("EditorLogicTests");
 	}
 	catch (const std::exception& error)

@@ -332,15 +332,28 @@ unsigned long long fileTimeTicks(const FILETIME& time)
 	return (static_cast<unsigned long long>(time.dwHighDateTime) << 32) | time.dwLowDateTime;
 }
 
-bool downloadFolderName(const std::wstring& name)
+constexpr std::wstring_view downloadPrefix = L"EqualizerAPO-XT-";
+constexpr std::wstring_view downloadDigits = L"0123456789abcdef";
+}
+
+std::wstring AutoInstallerLogic::makeDownloadFolderName(std::span<const unsigned char, downloadRandomBytes> random)
 {
-	const std::wstring prefix = L"EqualizerAPO-XT-";
-	if (name.size() != prefix.size() + 32 || !name.starts_with(prefix))
-		return false;
-	for (size_t i = prefix.size(); i < name.size(); ++i)
-		if (!((name[i] >= L'0' && name[i] <= L'9') || (name[i] >= L'a' && name[i] <= L'f')))
-			return false;
-	return true;
+	std::wstring name(downloadPrefix);
+	for (unsigned char byte : random)
+	{
+		name += downloadDigits[byte >> 4];
+		name += downloadDigits[byte & 0xf];
+	}
+	return name;
+}
+
+namespace
+{
+bool downloadFolderName(std::wstring_view name)
+{
+	return name.size() == downloadPrefix.size() + 2 * AutoInstallerLogic::downloadRandomBytes
+		&& name.starts_with(downloadPrefix)
+		&& name.find_first_not_of(downloadDigits, downloadPrefix.size()) == std::wstring_view::npos;
 }
 
 bool downloadedSetupName(const std::wstring& name)

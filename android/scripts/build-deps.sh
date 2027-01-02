@@ -17,7 +17,7 @@ root=$(cd -- "$script_dir/../.." && pwd)
 # shellcheck source=../deps.lock
 . "$root/android/deps.lock"
 
-ndk=${ANDROID_NDK_ROOT:-/data/data/com.termux/files/home/qt-android/sdk/ndk/27.2.12479018}
+ndk=${ANDROID_NDK_ROOT:?Set ANDROID_NDK_ROOT to the Android NDK directory}
 toolchain_file="$ndk/build/cmake/android.toolchain.cmake"
 tool_bin="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
 api=${ANDROID_PLATFORM_LEVEL:-30}
@@ -48,23 +48,7 @@ if [[ "${EAPO_DEPS_FORCE:-0}" != 1 && -f "$stamp" && "$(cat "$stamp")" == "$stam
 fi
 rm -f "$stamp"
 
-fetch() {
-    local name=$1 url=$2 expected=$3
-    local archive="$cache/$name"
-    if [[ ! -f "$archive" ]]; then
-        curl --fail --location --retry 3 --user-agent 'EqualizerAPO-XT-dependency-fetcher' \
-            --output "$archive.part" "$url"
-        mv "$archive.part" "$archive"
-    fi
-    local actual
-    actual=$(sha256sum "$archive" | cut -d' ' -f1)
-    if [[ "$actual" != "$expected" ]]; then
-        echo "SHA-256 mismatch for $name" >&2
-        echo "expected: $expected" >&2
-        echo "actual:   $actual" >&2
-        exit 1
-    fi
-}
+. "$script_dir/fetch.sh"
 
 cmake_android() {
     local sysroot_lib="$tool_bin/../sysroot/usr/lib/aarch64-linux-android/$api"

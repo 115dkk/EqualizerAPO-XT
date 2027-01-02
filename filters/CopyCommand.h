@@ -42,16 +42,9 @@ struct Assignment
 // into '+' summands, every summand is split on '*' into an optional factor and a
 // channel, a lone token is treated as a factor only when it is "0" or contains a
 // '.', and the dB suffix sets isDecibel.
-std::vector<Assignment> parseCopyAssignments(const std::wstring& parameters);
+std::vector<Assignment> parseCopyAssignments(const std::wstring& parameters, bool logInvalidFactors = true);
 
 // Re-creates the canonical "target=source ..." parameter string for a set of
 // assignments. Summands with a single-space channel (the GUI's "not yet filled
 // row" sentinel) and assignments with an empty target are skipped.
 std::wstring serializeCopyAssignments(const std::vector<Assignment>& assignments);
-
-// Applies Copy's channel-flow semantics without constructing an Editor GUI.
-// Every assignment that has at least one real summand makes its target available
-// to the commands below it. Existing names and aliases are kept in their
-// canonical spelling through ChannelLayout::getChannelIndex().
-void propagateCopyChannels(const std::vector<Assignment>& assignments,
-	std::vector<std::wstring>& channelNames);

@@ -57,7 +57,7 @@ public:
 	void resolveAgainstConfig(const QString& configPath);
 
 	// selectVst3Bundles additionally lets the dialog pick *.vst3 bundle
-	// directories as if they were files (GUIHelper::enableVst3BundleSelection).
+	// directories as if they were files (FileDialogs::enableVst3BundleSelection).
 	QString chooseExistingFile(QWidget* parent, const QString& title,
 		const QString& initialPath, const QString& nameFilter,
 		const QString& referenceBaseDirectory,
@@ -105,9 +105,8 @@ public:
 	static const QString& configRoot();
 	// Where importing a file that a line of configPath names puts the copy:
 	// the line's own folder while that folder is inside configRoot, or when
-	// no root is known; otherwise configRoot itself. A file opened from
-	// Downloads used to import "into" Downloads, where the audio service
-	// still cannot read it, and the grant for a file already there failed.
+	// no root is known; otherwise configRoot itself. The audio service
+	// cannot rely on access to a user's Downloads folder.
 	static QString importDirectory(const QString& configPath, const QString& configRoot);
 
 	// The two answers audioServiceProblem can give besides "it will", before

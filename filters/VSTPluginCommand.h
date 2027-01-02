@@ -27,7 +27,7 @@
 
 
 // Plain description of a parsed "VSTPlugin:" config line. It holds exactly the
-// state VSTPluginFilterFactory::createFilter extracts from the parameter string
+// state config::readVSTPlugin extracts from the parameter string
 // before building a VSTPluginFilter: the resolved library PATH (already expanded
 // relative-to-getDefaultPluginPath()), the optional VST3 main-bus contract, the
 // optional base64 ChunkData, and the parameter map.
@@ -44,7 +44,7 @@ struct VSTPluginCommand
 	std::wstring chunkData;
 	std::unordered_map<std::wstring, float> paramMap;
 	// "Input <layout> Output <layout>" is an explicit main-bus contract for
-	// VST3. The factory deliberately discards it after loading a VST2 module.
+	// VST3. The reader deliberately discards it after loading a VST2 module.
 	VST3BusContract busContract;
 	bool hasBusContract = false;
 	std::vector<std::wstring> inputChannels;
@@ -74,7 +74,7 @@ struct VSTPluginCommand
 	// Input/Output retain the legacy permissive parameter grammar. If either bus
 	// key is present, both are required and the complete key/value list is parsed
 	// strictly so malformed layout contracts can be reported before loading a
-	// plug-in module. Only the factory loads the binary.
+	// plug-in module. Only the reader loads the binary.
 	static VSTPluginCommand parse(const std::wstring& parameters);
 
 	// Re-creates the canonical parameter body after the "Library <path>" token:

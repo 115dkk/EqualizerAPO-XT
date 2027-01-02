@@ -37,12 +37,9 @@ $projects = @(Get-EapoProjectGraph -Tag solution | ForEach-Object Path)
 # of EqualizerAPO.dll stopped linking there (LNK1104 atls.lib).
 $platformToolset = "v145"
 $toolArchitecture = if ($Platform -eq "ARM64") { "ARM64" } else { "x64" }
-# EditorLogicTests used to run everywhere because it linked no engine code and
-# so carried only baseline instructions. It now links Common.lib whole-archive
-# to get the filter factories' self-registration, which means it inherits the
-# variant's /arch and executes a file-scope std::wregex construction before
-# main. On a runner that cannot execute AVX-512 that is an illegal-instruction
-# fault at static init, so it belongs behind the same gate as the others.
+# Every suite links Common.lib, which is compiled with the variant's /arch. On
+# a runner that cannot execute it (AVX-512) even a suite without audio code
+# would end in an illegal-instruction fault, so none of them runs there.
 $runtimeTests = @()
 if ($CanExecute) { $runtimeTests += @("EditorLogicTests", "HybridConvTests", "EngineOrchestrationTests", "AsioTests") }
 # The auto-detect installer is a Win32-only, CPU-baseline binary: it must run

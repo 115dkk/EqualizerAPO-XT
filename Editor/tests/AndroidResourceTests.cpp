@@ -11,9 +11,8 @@
 #include <QXmlStreamReader>
 #include <cstdio>
 
-// Build with host QtCore and the unchanged Editor.qrc. Compare its resource
-// arrays to the APK's ELF separately; this test checks every resource against
-// its original file without launching the Android application.
+// Host QtCore can check every resource against its original file without
+// launching the Android application.
 int main(int argc, char** argv)
 {
 	QCoreApplication app(argc, argv);

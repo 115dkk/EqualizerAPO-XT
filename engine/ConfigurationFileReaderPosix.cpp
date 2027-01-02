@@ -9,11 +9,9 @@
 #include <cerrno>
 #include <cstdint>
 #include <sys/stat.h>
-#include <utility>
 #include <unistd.h>
 
 #include "services/security/ConfigPathPolicy.h"
-#include "services/logging/Logging.h"
 
 namespace
 {
@@ -40,7 +38,7 @@ bool readFile(platform::FileHandle file, std::string& bytes)
 	size_t offset = 0;
 	while (offset < bytes.size())
 	{
-		const ssize_t count = pread(file, bytes.data() + offset, bytes.size() - offset,
+		const ssize_t count = pread(file, &bytes[offset], bytes.size() - offset,
 			static_cast<off_t>(offset));
 		if (count < 0 && errno == EINTR)
 			continue;
@@ -62,24 +60,6 @@ const configfile::OpenedFileAccess posixAccess = {
 	static_cast<DWORD>(EIO),
 };
 
-ConfigurationFileReader::ReadResult readJudged(const JudgedPath& path)
-{
-	return ConfigurationFileReader::readOpened(path.leaf(), path.path(), posixAccess);
-}
-}
-
-std::stringstream ConfigurationFileReader::readWithRetry(const std::wstring& path, HANDLE cancel,
-	DWORD deadlineMilliseconds)
-{
-	ReadResult result = readWithRetryResult(path, cancel, deadlineMilliseconds);
-	return std::move(result.stream);
-}
-
-std::stringstream ConfigurationFileReader::readWithRetry(const std::wstring& path, HANDLE cancel,
-	DWORD deadlineMilliseconds, const FileSharingRetryPolicy& retryPolicy)
-{
-	ReadResult result = readWithRetryResult(path, cancel, deadlineMilliseconds, retryPolicy);
-	return std::move(result.stream);
 }
 
 ConfigurationFileReader::ReadResult ConfigurationFileReader::readWithRetryResult(
@@ -87,7 +67,7 @@ ConfigurationFileReader::ReadResult ConfigurationFileReader::readWithRetryResult
 {
 	auto target = ConfigPathPolicy::judge(path, path);
 	if (target)
-		return readJudged(target.path);
+		return read(target.path);
 	ReadResult result;
 	result.stream.setstate(std::ios::badbit);
 	result.openError = target.error;
@@ -106,9 +86,9 @@ bool ConfigurationFileReader::readBytes(const JudgedPath& path, std::string& byt
 	return readFile(path.leaf(), bytes);
 }
 
-std::stringstream ConfigurationFileReader::read(const JudgedPath& path)
+ConfigurationFileReader::ReadResult ConfigurationFileReader::read(const JudgedPath& path)
 {
-	return readJudged(path).stream;
+	return readOpened(path.leaf(), path.path(), posixAccess);
 }
 
 ConfigFileReference::Target ConfigurationFileReader::judgeWithRetry(const std::wstring& configPath,

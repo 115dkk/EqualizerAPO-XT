@@ -10,7 +10,7 @@
 
 #include "EditorLogicTestSupport.h"
 
-#include "Editor/helpers/SndfilePath.h"
+#include "Editor/audio/SndfilePath.h"
 
 #include <cmath>
 #include <vector>

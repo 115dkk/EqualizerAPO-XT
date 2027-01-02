@@ -16,7 +16,7 @@
     51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
-#include "Editor/helpers/SndfilePath.h"
+#include "Editor/audio/SndfilePath.h"
 #include "MultiConvolutionCardEditor.h"
 
 #include <algorithm>
@@ -42,7 +42,7 @@
 #include "Editor/FilterTable.h"
 #include "Editor/SkinManager.h"
 #include "Editor/skins/ISkin.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "platform/qt/TintedIcon.h"
 #include "Editor/widgets/ButtonName.h"
 #include "Editor/widgets/routing/CopyRoutingAdapter.h"
 #include "Editor/widgets/routing/IRoutingRenderer.h"
@@ -77,7 +77,7 @@ MultiConvolutionCardEditor::MultiConvolutionCardEditor(FilterTable* filterTable,
 
 	view = SkinManager::instance()->createReferenceCardView(ReferenceCardKind::MultiConvolution, this);
 	rowBody.reference = view;
-	connect(view, SIGNAL(pathCommitted(QString)), this, SLOT(pathCommitted(QString)));
+	connect(view, &ReferenceCardView::pathCommitted, this, &MultiConvolutionCardEditor::pathCommitted);
 	layout->addWidget(view);
 
 	const SkinTokens& tokens = SkinManager::instance()->tokens();
@@ -85,16 +85,16 @@ MultiConvolutionCardEditor::MultiConvolutionCardEditor(FilterTable* filterTable,
 
 	chooseButton = new QToolButton(view);
 	chooseButton->setObjectName(QStringLiteral("FilterCardIconButton"));
-	chooseButton->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/folder-open.svg"), actionColor, 18));
-	connect(chooseButton, SIGNAL(clicked()), this, SLOT(chooseFile()));
+	chooseButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/folder-open.svg"), actionColor, 18));
+	connect(chooseButton, &QToolButton::clicked, this, &MultiConvolutionCardEditor::chooseFile);
 	view->addActionButton(ReferenceCardView::ActionRole::Browse, chooseButton);
 
 	importButton = new QToolButton(view);
 	importButton->setObjectName(QStringLiteral("FilterCardIconButton"));
-	importButton->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/import.svg"), actionColor, 18));
+	importButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/import.svg"), actionColor, 18));
 	importButton->setToolTip(tr("Copy this file into the config directory"));
 	importButton->setVisible(false);
-	connect(importButton, SIGNAL(clicked()), this, SLOT(importToConfig()));
+	connect(importButton, &QToolButton::clicked, this, &MultiConvolutionCardEditor::importToConfig);
 	view->addActionButton(ReferenceCardView::ActionRole::Import, importButton);
 
 	// No in-body path pencil: it duplicated the header's raw-line editor and
@@ -121,7 +121,7 @@ MultiConvolutionCardEditor::MultiConvolutionCardEditor(FilterTable* filterTable,
 	addChannelButton->setText(QStringLiteral("+"));
 	addChannelButton->setToolTip(tr("Add an output channel (a new name creates a virtual channel)"));
 	nameButtonByToolTip(addChannelButton);
-	connect(addChannelButton, SIGNAL(clicked()), this, SLOT(addOutputChannel()));
+	connect(addChannelButton, &QToolButton::clicked, this, &MultiConvolutionCardEditor::addOutputChannel);
 	routingHead->addOpenControl(addChannelButton);
 	mappingLayout->addWidget(routingHead);
 
@@ -275,7 +275,7 @@ void MultiConvolutionCardEditor::rebuildRoutingView()
 	// where it is.
 	routingScroll = new RoutingViewScroll(routingView, mappingArea);
 	routingLayout->addWidget(routingScroll);
-	connect(routingView, SIGNAL(routingChanged()), this, SLOT(routingEdited()));
+	connect(routingView, &RoutingView::routingChanged, this, &MultiConvolutionCardEditor::routingEdited);
 	// The new board takes the section's fold state.
 	routingHead->setBody(routingScroll);
 	updateRoutingSummary();
@@ -308,15 +308,6 @@ unsigned MultiConvolutionCardEditor::currentDeviceSampleRate() const
 void MultiConvolutionCardEditor::updateFileInfo()
 {
 	fileChannelCount = 0;
-	// The readout and the audio-service question need the file; while the
-	// card is checking whether it exists, neither is asked.
-	// See ConvolutionCardEditor: the audio service only holds rights
-	// inside the config directory. The offscreen gallery's policy skips
-	// the probe.
-	// The audio-service verdict arrives later (showAudioServiceProblem).
-	// The presence answer (audit #467 TD-59) describes the card again.
-	// See ConvolutionCardEditor: the problem outranks the readout's warnings and
-	// offers the import.
 	updateConvolutionReadout(reference, filterTable, view, shownState, chooseButton, importButton,
 		currentDeviceSampleRate(), {tr("No file selected"), tr("Unsupported file format"),
 			tr("%1 ms"), tr("%1 samples"), tr("%1 Hz"), tr("Sample rate does not match the device (%1 Hz)"),
@@ -349,9 +340,10 @@ void MultiConvolutionCardEditor::updateFileInfo()
 		[this]() { rebuildRoutingView(); });
 }
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 
-REGISTER_FILTER_CARD_EDITOR(MultiConvolution, [](FilterTable* filterTable, const QString& command, const QString& parameters) -> IFilterGUI* {
+IFilterGUI* CardEditors::createMultiConvolution(FilterTable* filterTable, const QString& command, const QString& parameters)
+{
 	// MultiConvolutionCommand owns the line grammar (mapping and simple forms);
 	// the card hosts the mapping in the skin's routing view. Text the parser
 	// rejects falls through rather than opening a card with no path, which the
@@ -360,11 +352,11 @@ REGISTER_FILTER_CARD_EDITOR(MultiConvolution, [](FilterTable* filterTable, const
 	// The empty line is the exception: the Insert menu drops a bare
 	// "MultiConvolution:" template and the parser rejects it (it wants both a
 	// target and a path), but there is nothing to lose yet and an empty card is
-	// exactly what the user asked for. The legacy GUI factory claims that line
+	// exactly what the user asked for. The legacy reader claims that line
 	// for the same reason.
 	MultiConvolutionCommand cmd;
 	if (!MultiConvolutionCommand::parse(command.trimmed().toStdWString(), parameters.toStdWString(), cmd)
 		&& !parameters.trimmed().isEmpty())
 		return nullptr;
 	return new MultiConvolutionCardEditor(filterTable, cmd.mappings, QString::fromStdWString(cmd.path));
-})
+}

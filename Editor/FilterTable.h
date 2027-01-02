@@ -37,9 +37,9 @@
 // map, the document model and its undo history. Everything else this header
 // names goes by pointer, reference or return type and is declared below, so
 // the card editors that take a FilterTable* do not compile the card model,
-// the picker, the device classes and the legacy factory interfaces.
+// the picker, the device classes and the legacy rows.
 #include "engine/ConfigLoadTrace.h"
-#include "Editor/helpers/DisableWheelFilter.h"
+#include "Editor/widgets/DisableWheelFilter.h"
 #include "Editor/import/ImportManifest.h"
 #include "Editor/widgets/FilterListModel.h"
 #include "Editor/widgets/FilterListUndo.h"
@@ -49,7 +49,7 @@ class AddCardRow;
 class FilterInsertSeam;
 class FilterTemplate;
 class IFilterGUI;
-class IFilterGUIFactory;
+class VolumeWatcher;
 class MainWindow;
 class QMimeData;
 struct ChannelFlowAtLine;
@@ -123,6 +123,13 @@ public:
 	// routing card skips its device checks, the convolution card skips the
 	// rate comparison).
 	unsigned deviceSampleRate() const;
+	// Legacy rows share the file base of the last full rebuild, even after Save As.
+	const QString& legacyRowPath() const { return rowPath; }
+	// Legacy convolution uses the rate from tab creation, not later device switches.
+	unsigned legacyConvolutionRate() const { return initialRate; }
+#ifdef Q_OS_WIN
+	void watchVolume();
+#endif
 	QList<QString> getLines();
 	void setLines(const QString& configPath, const QList<QString>& lines);
 	// The document items in order. The offscreen gates drive moveRows through
@@ -157,9 +164,7 @@ public:
 	void setLineEnabled(Item* item, bool enabled);
 	void replaceLineCommand(Item* item, const QString& command, const QString& parameters);
 	QMenu* createAddPopupMenu();
-	// Every insertable template flattened from the factories and grouped by
-	// category (first-seen order; factory order within a category, matching
-	// the QMenu path merge). pickerFilterTemplates is the ordering owner;
+	// pickerFilterTemplates is the ordering owner;
 	// filterPickerEntries is its projection for the skinnable picker and the
 	// offscreen skin gallery, and chooseFilterTemplate resolves the picker's
 	// chosen index against the same list.
@@ -243,10 +248,7 @@ signals:
 	// history. Cut and drag-moves do not announce: the lines live on in the
 	// clipboard or at the drop. The window offers an undo on it (#456).
 	void linesRemoved(int count);
-	// The two calls FilterTable used to make through a stored MainWindow*
-	// (audit #275 B6) - the linesChanged shape, applied to the last two
-	// couplings, so the table stands without a MainWindow (offscreen gates,
-	// any future harness).
+	// The offscreen gates run a table without a MainWindow (audit #275 B6).
 	void configOpenRequested(const QString& path);
 	void analysisUpdateRequested();
 	void filesImported(const QVector<EqAPO::Import::PlacedFile>& placed);
@@ -281,7 +283,7 @@ private:
 	void disableWheelForWidgets();
 	void updateRowWidgets();
 	// The single row-GUI selection policy (pure-comment card, card-first
-	// lookup, legacy factory chain, card override for commented lines,
+	// lookup, legacy readers, card override for commented lines,
 	// decorator gating). Shared by updateGuis() and updateSingleRowGui() so
 	// policy edits happen once.
 	IFilterGUI* createRowGui(const QString& line, const FilterCardDescriptor* preparedDescriptor = nullptr);
@@ -361,7 +363,11 @@ private:
 	// True while applyHistoryState replays a snapshot, so the resulting
 	// linesChanged marks the tab dirty without re-recording the step.
 	bool restoringHistory = false;
-	std::vector<std::unique_ptr<IFilterGUIFactory>> factories;
+	QString rowPath;
+	unsigned initialRate = 0;
+#ifdef Q_OS_WIN
+	std::unique_ptr<VolumeWatcher> volumeWatcher;
+#endif
 	bool scrollingNow = false;
 	// True while the app-global wheel-redirect filter is installed; see
 	// wheelEvent()/eventFilter().

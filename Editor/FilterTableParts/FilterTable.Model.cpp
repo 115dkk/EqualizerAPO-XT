@@ -5,7 +5,6 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#include "Editor/helpers/EditorSettingsStore.h"
 #include <QDrag>
 #include <QMimeData>
 #include <QApplication>
@@ -42,7 +41,6 @@
 #include "FilterTableRow.h"
 #include "FilterTableMimeData.h"
 #include "devices/AbstractAPOInfo.h"
-#include "Editor/helpers/GUIHelper.h"
 #include "Editor/widgets/FilterCommandCatalog.h"
 #include "Editor/widgets/FrequencyPlotScene.h"
 #include "Editor/widgets/cards/SubwooferRoutingCardEditor.h"
@@ -54,7 +52,6 @@
 #include "FilterTable.h"
 #include "FilterTemplate.h"
 #include "IFilterGUI.h"
-#include "IFilterGUIFactory.h"
 #ifdef Q_OS_WIN
 #include "devices/DeviceAPOInfo.h"
 #else
@@ -253,7 +250,7 @@ void FilterTable::setLines(const QString& configPath, const QList<QString>& line
 
 	QSettings settings = EditorSettings::openPerFileStore();
 	settings.beginGroup(EditorSettings::perFileGroup(configPath));
-	QVariant prefsValue = settings.value("rowPrefs");
+	QVariant prefsValue = settings.value(QLatin1String(EditorSettings::Keys::RowPrefs));
 	QStringList prefLines;
 	if (prefsValue.isValid())
 		prefLines = prefsValue.toStringList();
@@ -288,7 +285,7 @@ void FilterTable::setLines(const QString& configPath, const QList<QString>& line
 			}
 		}
 	}
-	setScrollOffsets(settings.value("scrollX", 0).toInt(), settings.value("scrollY", 0).toInt());
+	setScrollOffsets(settings.value(QLatin1String(EditorSettings::Keys::ScrollX), 0).toInt(), settings.value(QLatin1String(EditorSettings::Keys::ScrollY), 0).toInt());
 	settings.endGroup();
 
 	// A document load/replace starts a fresh history: undo must never step
@@ -471,14 +468,6 @@ QString resolveTemplateLine(const FilterCommandCatalog::TemplateEntry& entry,
 
 QList<FilterTemplate> FilterTable::pickerFilterTemplates() const
 {
-	// The catalog states the final display order outright: sections grouped
-	// in their intended sequence with Control and Branching closing the
-	// list. The grouped/demoted merge this function used to compute from the
-	// factory chain (registry order x sort-last flag x section first
-	// appearance, with the Convolution/MultiConvolution tie left to link
-	// order) is now simply the row order of one table, and the legacy GUI
-	// factories no longer supply templates - a new filter joins the picker
-	// by adding a catalog row instead of creating a frozen-policy factory.
 	QList<FilterTemplate> templates;
 	for (const FilterCommandCatalog::TemplateEntry& entry
 		: FilterCommandCatalog::pickerTemplates())

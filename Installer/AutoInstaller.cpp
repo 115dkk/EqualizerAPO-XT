@@ -263,7 +263,7 @@ DownloadResult download(const std::wstring& url, const ByteSink& sink,
         const DWORD chunkSize = available < 64 * 1024 ? available : 64 * 1024;
         buffer.resize(chunkSize);
         DWORD read = 0;
-        if (!WinHttpReadData(request.get(), &buffer[0], chunkSize, &read) || read == 0)
+        if (!WinHttpReadData(request.get(), buffer.data(), chunkSize, &read) || read == 0)
         {
             error = L"The download was interrupted.";
             goto cleanup;
@@ -311,14 +311,14 @@ bool sha256OfFile(HANDLE file, std::wstring& outHexLower, std::wstring& error)
     for (;;)
     {
         DWORD read = 0;
-        if (!ReadFile(file, &buffer[0], static_cast<DWORD>(buffer.size()), &read, nullptr))
+        if (!ReadFile(file, buffer.data(), static_cast<DWORD>(buffer.size()), &read, nullptr))
         {
             error = L"Could not read the downloaded installer for verification.";
             goto cleanup;
         }
         if (read == 0)
             break;
-        if (BCryptHashData(hash.get(), reinterpret_cast<PUCHAR>(&buffer[0]), read, 0) != 0)
+        if (BCryptHashData(hash.get(), reinterpret_cast<PUCHAR>(buffer.data()), read, 0) != 0)
         {
             error = L"Could not hash the downloaded installer.";
             goto cleanup;
@@ -366,7 +366,7 @@ bool launchSetup(const std::wstring& setupPath, bool silent, DWORD& exitCode)
 
     // CreateProcessW may modify the command-line buffer, so pass a writable copy.
     std::wstring mutableCommand = commandLine;
-    if (!CreateProcessW(setupPath.c_str(), &mutableCommand[0], nullptr, nullptr, FALSE,
+    if (!CreateProcessW(setupPath.c_str(), mutableCommand.data(), nullptr, nullptr, FALSE,
             0, nullptr, nullptr, &startup, proc.put()))
     {
         return false;
@@ -387,8 +387,6 @@ bool launchSetup(const std::wstring& setupPath, bool silent, DWORD& exitCode)
 
     return true;
 }
-
-// hasFlag / flagValue moved to AutoInstallerLogic.
 
 // Mark the verified download as coming from the internet - the same
 // Zone.Identifier stream a browser writes. Defender's behavior heuristics
@@ -433,18 +431,13 @@ public:
         }
         // An unpredictable, fresh directory per run; never reuse a name
         // planted by another process (audit #467 TD-56).
-        UCHAR random[16] = {};
+        UCHAR random[downloadRandomBytes] = {};
         if (BCryptGenRandom(nullptr, random, sizeof(random), BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0)
         {
             error = L"Could not create a temporary file for the download.";
             return nullptr;
         }
-        std::wstring directory = std::wstring(temp) + L"EqualizerAPO-XT-";
-        for (UCHAR byte : random)
-        {
-            directory += L"0123456789abcdef"[byte >> 4];
-            directory += L"0123456789abcdef"[byte & 0xf];
-        }
+        const std::wstring directory = std::wstring(temp) + makeDownloadFolderName(random);
         if (!CreateDirectoryW(directory.c_str(), nullptr))
         {
             error = L"Could not create a temporary file for the download.";
@@ -673,7 +666,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR, int)
     const bool detectOnly = argv && hasFlag(argc, argv.get(), L"--detect-only");
     const bool silent = argv && hasFlag(argc, argv.get(), L"--silent");
     const wchar_t* outPath = argv ? flagValue(argc, argv.get(), L"--out") : nullptr;
-    const wchar_t* uiShotDir = argv ? flagValue(argc, argv.get(), L"--ui-shot") : nullptr;
 
     if (detectOnly)
     {
@@ -682,13 +674,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR, int)
         return reportDetection(channel, downloadUrl(channel), outPath, index);
     }
 
-    // COM is for WIC (--ui-shot) and shell handoffs; the install flow itself
-    // no longer needs it.
+    // Shell handoffs need a COM apartment.
     winutil::ComApartment apartment(COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-
-    // Renders the window states as PNGs - the review evidence for UI changes.
-    if (uiShotDir != nullptr)
-        return InstallerUi::InstallerWindow::renderShots(uiShotDir) ? 0 : 1;
 
     wchar_t temp[MAX_PATH] = {};
     const DWORD tempLength = GetTempPathW(MAX_PATH, temp);

@@ -8,7 +8,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
 #include <type_traits>
 #include <utility>
 
@@ -22,13 +21,11 @@
 #include <QStringList>
 #include <QToolButton>
 
-#include "SubwooferRouting/Compiler.h"
-#include "SubwooferRouting/Crossover.h"
 #include "SubwooferRouting/Preset.h"
 #include "SubwooferRouting/StateCodec.h"
 #include "devices/AbstractAPOInfo.h"
 #include "Editor/FilterTable.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "platform/qt/TintedIcon.h"
 #include "Editor/SkinManager.h"
 #include "Editor/skins/ISkin.h"
 #include "Editor/widgets/cards/FileReferenceController.h"
@@ -37,8 +34,7 @@
 #include "Editor/widgets/subwooferrouting/SubwooferRoutingDefaults.h"
 #include "Editor/widgets/subwooferrouting/SubwooferRoutingEditorDialog.h"
 #include "Editor/widgets/subwooferrouting/SubwooferRoutingStateReads.h"
-#include "Editor/widgets/subwooferrouting/SubwooferRoutingUiState.h"
-#include "Editor/widgets/cards/FilterCardEditorRegistry.h"
+#include "Editor/widgets/cards/CardCreators.h"
 
 namespace
 {
@@ -74,34 +70,6 @@ QString firstCodecError(
 		return QString();
 
 	return fromUtf8(decoded.errors.front().message);
-}
-
-QString firstDiagnostic(
-	const subroute::ValidationResult& validation,
-	subroute::DiagnosticSeverity severity)
-{
-	for (const subroute::ValidationDiagnostic& diagnostic
-		: validation.diagnostics)
-	{
-		if (diagnostic.severity == severity)
-			return fromUtf8(diagnostic.message);
-	}
-	return QString();
-}
-
-QString layoutLabel(const subroute::SubwooferRoutingState& state)
-{
-	int lfeChannels = 0;
-	for (const subroute::PhysicalChannel& channel
-		: state.layout.channels)
-	{
-		if (subwooferroutingeditor::isLfeChannelId(channel.id))
-			lfeChannels++;
-	}
-
-	const int mainChannels =
-		static_cast<int>(state.layout.channels.size()) - lfeChannels;
-	return QStringLiteral("%1.%2").arg(mainChannels).arg(lfeChannels);
 }
 
 unsigned tableSampleRate(FilterTable* table)
@@ -167,7 +135,7 @@ SubwooferRoutingCardEditor::SubwooferRoutingCardEditor(
 		ReferenceCardKind::Subwoofer, QString(), this);
 	browseButton = new QToolButton(view);
 	browseButton->setObjectName(QStringLiteral("FilterCardIconButton"));
-	browseButton->setIcon(GUIHelper::tintedIcon(
+	browseButton->setIcon(TintedIcon::make(
 		QStringLiteral(":/icons/modern/folder-open.svg"),
 		QColor(SkinManager::instance()->tokens().text), 18));
 	connect(browseButton, &QToolButton::clicked,
@@ -445,127 +413,22 @@ QString SubwooferRoutingCardEditor::resolvedProfilePath(
 void SubwooferRoutingCardEditor::refreshCard()
 {
 	SubwooferRoutingCardState card;
+	if (currentState)
+		card = subwooferroutingeditor::summarizeProfile(*currentState, deviceSampleRate);
 	card.enabled = isEnabled();
-	card.linkedProfile =
-		form == SubwooferRoutingCommand::Form::Profile;
+	card.linkedProfile = form == SubwooferRoutingCommand::Form::Profile;
 	card.profileMissing = profileMissing;
-	card.errorText = loadError;
-
 	if (card.linkedProfile)
-		card.profileName = QFileInfo(profilePath).fileName();
-
-	if (!currentState.has_value())
+	{
+		const QString name = QFileInfo(profilePath).fileName();
+		if (!name.isEmpty())
+			card.profileName = name;
+	}
+	if (!loadError.isEmpty())
 	{
 		card.valid = false;
-		showCard(card);
-		return;
+		card.errorText = loadError;
 	}
-
-	const subroute::SubwooferRoutingState& state = *currentState;
-	const subroute::ValidationResult validation =
-		subroute::validate(state);
-	card.valid = loadError.isEmpty() && !validation.hasErrors();
-	if (card.errorText.isEmpty())
-	{
-		card.errorText = firstDiagnostic(validation,
-			subroute::DiagnosticSeverity::Error);
-	}
-	card.warningText = firstDiagnostic(validation,
-		subroute::DiagnosticSeverity::Warning);
-
-	card.layoutLabel = layoutLabel(state);
-	card.profileName = card.profileName.isEmpty()
-		? fromUtf8(state.metadata.profileName)
-		: card.profileName;
-
-	// The card summarizes the first speaker group with a high-pass and the
-	// first bass path with a low-pass, each read the way the full editor's
-	// row for it reads it (audit #348).
-	for (const subroute::SpeakerGroup& group : state.speakerGroups)
-	{
-		const std::optional<double> highPassHz =
-			subwooferroutingeditor::groupHighPass(state, group);
-		if (!highPassHz.has_value())
-			continue;
-
-		card.highPassHz = *highPassHz;
-		const std::optional<subroute::CrossoverRecipe> recipe =
-			subwooferroutingeditor::groupRecipe(state, group);
-		if (recipe.has_value())
-			card.highPassSlope = fromUtf8(
-				subroute::crossoverRecipeLabel(*recipe));
-		break;
-	}
-
-	for (const subroute::Path& path : state.paths)
-	{
-		if (path.kind != subroute::PathKind::Bass)
-			continue;
-
-		const std::optional<double> lowPassHz =
-			subwooferroutingeditor::pathLowPass(path);
-		if (!lowPassHz.has_value())
-			continue;
-
-		card.lowPassHz = *lowPassHz;
-		const std::optional<subroute::CrossoverRecipe> recipe =
-			subroute::recognizeCrossover(path,
-				subroute::BiquadType::LowPass);
-		if (recipe.has_value())
-			card.lowPassSlope = fromUtf8(
-				subroute::crossoverRecipeLabel(*recipe));
-		break;
-	}
-
-	for (const subroute::Path& path : state.paths)
-	{
-		if (path.kind != subroute::PathKind::SourceLfe)
-			continue;
-
-		bool routed = false;
-		for (const subroute::OutputMatrixEntry& output
-			: state.outputMatrix)
-		{
-			for (const subroute::OutputMatrixTerm& term
-				: output.terms)
-			{
-				if (term.sourcePathId == path.id)
-				{
-					routed = true;
-					break;
-				}
-			}
-			if (routed)
-				break;
-		}
-
-		card.sourceLfePreserved = routed;
-		card.sourceLfeGainDb =
-			subwooferroutingeditor::sourceLfeEffectiveGainDb(path);
-		break;
-	}
-
-	card.headroomAuto =
-		state.headroom.mode == subroute::HeadroomMode::Auto;
-	if (!card.headroomAuto)
-	{
-		card.headroomTrimDb = state.headroom.manualTrimDb;
-	}
-	else
-	{
-		// With no selected device the trim is still worth showing: the
-		// analysis barely moves with the sample rate (log sweep up to
-		// Nyquist), so a 48 kHz estimate beats an "unavailable" dead end.
-		// The UI state owns that rule, so the full editor and its response
-		// graph show this same number.
-		const std::optional<double> trimDb =
-			SubwooferRoutingUiState(state, deviceSampleRate)
-				.computedTrimDb();
-		card.headroomTrimDb = trimDb.has_value()
-			? *trimDb
-			: std::numeric_limits<double>::quiet_NaN();
-	}
-
 	showCard(card);
 }
 
@@ -669,33 +532,31 @@ void SubwooferRoutingCardEditor::showCard(
 	view->setState(state);
 }
 
-REGISTER_FILTER_CARD_EDITOR(SubwooferRouting,
-	[](FilterTable* table, const QString& command,
-		const QString& parameters) -> IFilterGUI*
+IFilterGUI* CardEditors::createSubwooferRouting(FilterTable* table, const QString& command, const QString& parameters)
+{
+	if (command != QStringLiteral("SubwooferRouting"))
+		return nullptr;
+
+	SubwooferRoutingCommand parsed;
+	QString parseError;
+	if (parameters.trimmed().isEmpty())
 	{
-		if (command != QStringLiteral("SubwooferRouting"))
-			return nullptr;
-
-		SubwooferRoutingCommand parsed;
-		QString parseError;
-		if (parameters.trimmed().isEmpty())
+		parsed.form = SubwooferRoutingCommand::Form::State;
+	}
+	else
+	{
+		std::wstring error;
+		if (!SubwooferRoutingCommand::parse(
+			command.toStdWString(),
+			parameters.toStdWString(), parsed, &error))
 		{
-			parsed.form = SubwooferRoutingCommand::Form::State;
+			parseError = QString::fromStdWString(error);
 		}
-		else
-		{
-			std::wstring error;
-			if (!SubwooferRoutingCommand::parse(
-				command.toStdWString(),
-				parameters.toStdWString(), parsed, &error))
-			{
-				parseError = QString::fromStdWString(error);
-			}
-		}
+	}
 
-		const QString configPath =
-			table == nullptr ? QString() : table->getConfigPath();
-		return new SubwooferRoutingCardEditor(table, parsed,
-			configPath, tableSampleRate(table), parameters,
-			parseError);
-	})
+	const QString configPath =
+		table == nullptr ? QString() : table->getConfigPath();
+	return new SubwooferRoutingCardEditor(table, parsed,
+		configPath, tableSampleRate(table), parameters,
+		parseError);
+}

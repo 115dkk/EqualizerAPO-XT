@@ -39,7 +39,6 @@
 #include "Editor/FilterTable.h"
 #include "Editor/MainWindow.h"
 #include "Editor/SkinManager.h"
-#include "Editor/helpers/EditorSettingsStore.h"
 #include "Editor/phone/BottomSheet.h"
 #include "Editor/phone/PhoneLayout.h"
 #include "Editor/phone/PhoneScreen.h"
@@ -48,7 +47,7 @@
 #include "Editor/phone/VstEditorCanvas.h"
 #include "Editor/phone/VstEditorView.h"
 #include "Editor/preview/PreviewEditorSource.h"
-#include "Editor/helpers/PointSizeDpi.h"
+#include "Editor/widgets/PointSizeDpi.h"
 #include "Editor/skins/ISkin.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "Editor/widgets/AddCardRow.h"
@@ -690,7 +689,7 @@ void useSkin(const QString& skin)
 void checkCardList(const QString& skin)
 {
 	useSkin(skin);
-	const QString configPath = QDir(EditorSettingsStore::configDirectory()).filePath(QStringLiteral("touch-check.txt"));
+	const QString configPath = QDir(EditorSettings::configDirectory()).filePath(QStringLiteral("touch-check.txt"));
 	{
 		QFile config(configPath);
 		if (!config.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
@@ -708,7 +707,7 @@ void checkCardList(const QString& skin)
 				config.write("Send: {0d6a0000-0000-4000-8000-000000000002} L=L R=R C=C LFE=LFE RL=RL RR=RR SL=SL SR=SR Latency=20\n");
 		}
 	}
-	MainWindow window(QDir(EditorSettingsStore::configDirectory()), nullptr);
+	MainWindow window(QDir(EditorSettings::configDirectory()), nullptr);
 	window.probe().suppressPreferenceWrites();
 	window.resize(Width, Height);
 	window.load(configPath);
@@ -1044,7 +1043,7 @@ void checkSwitchCard(const QString& skin)
 {
 	const QString scenario = QStringLiteral("switch_card_%1").arg(skin);
 	useSkin(skin);
-	const QString configPath = QDir(EditorSettingsStore::configDirectory()).filePath(QStringLiteral("switch-check.txt"));
+	const QString configPath = QDir(EditorSettings::configDirectory()).filePath(QStringLiteral("switch-check.txt"));
 	{
 		QFile config(configPath);
 		if (!config.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
@@ -1054,7 +1053,7 @@ void checkSwitchCard(const QString& skin)
 		}
 		config.write("BassShape: Mode=Deep Amount=30%\nFilter: ON AP Fc 900 Hz Q 0.7\n");
 	}
-	MainWindow window(QDir(EditorSettingsStore::configDirectory()), nullptr);
+	MainWindow window(QDir(EditorSettings::configDirectory()), nullptr);
 	window.probe().suppressPreferenceWrites();
 	window.resize(Width, Height);
 	window.load(configPath);
@@ -1406,7 +1405,7 @@ int run(const QStringList& arguments)
 		std::fprintf(stderr, "phone touch check: cannot create temporary settings directory\n");
 		return 1;
 	}
-	EditorSettingsStore::setTemporaryRoot(temporary.path());
+	EditorSettings::setTemporaryRoot(temporary.path());
 	qputenv("XDG_CONFIG_HOME", QFile::encodeName(QDir(temporary.path()).filePath(QStringLiteral("xdg-config"))));
 	qputenv("XDG_DATA_HOME", QFile::encodeName(QDir(temporary.path()).filePath(QStringLiteral("xdg-data"))));
 	qApp->setStyle(new CustomStyle(QStyleFactory::create(QStringLiteral("Fusion"))));

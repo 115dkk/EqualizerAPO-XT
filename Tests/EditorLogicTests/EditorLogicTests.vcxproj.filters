@@ -17,7 +17,7 @@
     <ClCompile Include="VcRuntimeTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Editor\helpers\CrashHandler.cpp">
+    <ClCompile Include="..\..\services\diagnostics\CrashHandler.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="EditorLogicTests.cpp">
@@ -29,13 +29,13 @@
     <ClCompile Include="PluginLoadQueueTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Editor\helpers\PluginUiThreadBridge.cpp">
+    <ClCompile Include="..\..\Editor\vst\PluginUiThreadBridge.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Editor\helpers\PluginLoadQueue.cpp">
+    <ClCompile Include="..\..\Editor\vst\PluginLoadQueue.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Editor\helpers\BackgroundProbe.cpp">
+    <ClCompile Include="..\..\Editor\widgets\cards\BackgroundProbe.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="AnalysisResponseTests.cpp">
@@ -77,6 +77,9 @@
     <ClCompile Include="..\..\Editor\analysis\ImpulseMeasurement.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Editor\widgets\cards\SubwooferRoutingCardState.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\Editor\widgets\subwooferrouting\SubwooferRoutingStateReads.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -104,10 +107,10 @@
     <ClCompile Include="..\..\Editor\widgets\FilterPickerModel.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Editor\helpers\VstChunkScan.cpp">
+    <ClCompile Include="..\..\Editor\vst\VstChunkScan.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Editor\helpers\VstChunkState.cpp">
+    <ClCompile Include="..\..\Editor\vst\VstChunkState.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="FilterCommandCatalogTests.cpp">
@@ -278,6 +281,9 @@
     <ClCompile Include="VSTPanelIntentTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="VSTPluginSessionLogicTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="VSTBusVerdictTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -287,19 +293,25 @@
     <ClCompile Include="SingleInstanceTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Editor\helpers\SingleInstance.cpp">
+    <ClCompile Include="..\..\Editor\SingleInstance.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClInclude Include="..\..\Editor\helpers\SingleInstance.h">
+    <ClInclude Include="..\..\Editor\SingleInstance.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClCompile Include="TroubleshootingNoticesTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClInclude Include="..\..\Editor\helpers\TroubleshootingNotices.h">
+    <ClInclude Include="..\..\Editor\diagnostics\TroubleshootingNotices.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClCompile Include="..\..\Editor\widgets\cards\VSTPanelIntent.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Editor\widgets\cards\VSTPluginStatus.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Editor\widgets\cards\VSTLibraryReplacement.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Editor\widgets\cards\VSTBusVerdict.cpp">
@@ -335,6 +347,12 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Editor\widgets\cards\VSTPanelIntent.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Editor\widgets\cards\VSTPluginStatus.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Editor\widgets\cards\VSTLibraryReplacement.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Editor\widgets\cards\VSTBusVerdict.h">
@@ -385,19 +403,19 @@
     <ClInclude Include="..\..\Editor\widgets\FilterPickerModel.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Editor\helpers\PluginUiThreadBridge.h">
+    <ClInclude Include="..\..\Editor\vst\PluginUiThreadBridge.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Editor\helpers\PluginLoadQueue.h">
+    <ClInclude Include="..\..\Editor\vst\PluginLoadQueue.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Editor\helpers\BackgroundProbe.h">
+    <ClInclude Include="..\..\Editor\widgets\cards\BackgroundProbe.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Editor\helpers\VstChunkScan.h">
+    <ClInclude Include="..\..\Editor\vst\VstChunkScan.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\Editor\helpers\VstChunkState.h">
+    <ClInclude Include="..\..\Editor\vst\VstChunkState.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Installer\AutoInstallerLogic.h">

@@ -11,7 +11,7 @@
 #include <QLabel>
 #include <QLocale>
 
-#include "Editor/helpers/GUIHelper.h"
+#include "Editor/InterfacePreferences.h"
 #include "Editor/widgets/AudioKnob.h"
 #include "Editor/widgets/EditableValue.h"
 #include "filters/PreampCommand.h"
@@ -19,7 +19,7 @@
 namespace
 {
 // Bounds for directly typed values; the knob itself only spans the
-// user-configured GUIHelper::knobGainRange() so a small turn stays a small
+// user-configured EditorSettings::knobGainRange() so a small turn stays a small
 // change.
 constexpr double MinimumGain = -100.0;
 constexpr double MaximumGain = 100.0;
@@ -42,14 +42,14 @@ PreampCardEditor::PreampCardEditor(double dbGain, QWidget* parent)
 	EditableValue* editableValue = new EditableValue(this);
 	editableValue->setObjectName(QStringLiteral("PreampCardValue"));
 	editableValue->setUnit(QStringLiteral("dB"));
-	connect(editableValue, SIGNAL(valueChanged(double)), this, SLOT(valueChanged(double)));
+	connect(editableValue, &EditableValue::valueChanged, this, &PreampCardEditor::valueChanged);
 	QLabel* caption = new QLabel(tr("Gain"), this);
 	caption->setObjectName(QStringLiteral("PreampCardCaption"));
-	const double knobRange = GUIHelper::knobGainRange();
+	const double knobRange = EditorSettings::knobGainRange();
 	initializeScalarCard(QStringLiteral("PreampCardEditor"), QStringLiteral("PreampCardKnob"),
 		QStringLiteral("PreampCardValueBlock"), caption, editableValue, QString(), true,
 		gainToKnobValue(-knobRange), gainToKnobValue(knobRange));
-	connect(scalarKnob(), SIGNAL(valueChanged(int)), this, SLOT(knobChanged(int)));
+	connect(scalarKnob(), &AudioKnob::valueChanged, this, &PreampCardEditor::knobChanged);
 	// A double-click on the knob is the neutral gain, the template's 0 dB.
 	connect(scalarKnob(), &AudioKnob::resetRequested, this, [this]() { setGain(0.0, true); });
 
@@ -61,7 +61,7 @@ PreampCardEditor::PreampCardEditor(const QString& dynamicParameters, QWidget* pa
 {
 	QLabel* caption = new QLabel(tr("Gain"), this);
 	caption->setObjectName(QStringLiteral("PreampCardCaption"));
-	const double knobRange = GUIHelper::knobGainRange();
+	const double knobRange = EditorSettings::knobGainRange();
 	initializeScalarCard(QStringLiteral("PreampCardEditor"), QStringLiteral("PreampCardKnob"),
 		QStringLiteral("PreampCardValueBlock"), caption, nullptr, dynamicParameters, true,
 		gainToKnobValue(-knobRange), gainToKnobValue(knobRange));
@@ -79,11 +79,7 @@ void PreampCardEditor::store(QString& command, QString& parameters)
 		return;
 	}
 
-	// Serialize through the shared PreampCommand codec, like the legacy GUI and
-	// the Delay card do, so one line cannot come back in two different formats
-	// depending on which editor the user happened to have open. The card used to
-	// write a fixed single decimal here, which silently rounded away anything
-	// finer (a -6.25 dB line became -6.2 dB on the first knob touch).
+	// Preserve the codec's precision even when the knob displays only one decimal.
 	PreampCommand cmd;
 	cmd.dbGain = currentGain;
 	cmd.valid = true;
@@ -113,11 +109,12 @@ QString PreampCardEditor::gainText() const
 	return QLocale::c().toString(currentGain, 'f', 1);
 }
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 
 #include "filters/ExpressionCommand.h"
 
-REGISTER_DYNAMIC_FILTER_CARD_EDITOR(Preamp, [](FilterTable*, const QString& command, const QString& parameters) -> IFilterGUI* {
+IFilterGUI* CardEditors::createPreamp(FilterTable*, const QString& command, const QString& parameters)
+{
 	// An inline `expression` gain opens the dynamic card (token instead of a
 	// number, knob powered down) so no interaction can overwrite the
 	// expression with a parsed 0.0.
@@ -128,7 +125,7 @@ REGISTER_DYNAMIC_FILTER_CARD_EDITOR(Preamp, [](FilterTable*, const QString& comm
 	// regex took only the first "-?digits(.digits)?" run, so it read "-6,5 dB"
 	// as -6 and "1e1 dB" as 1 while the engine read -6.5 and 10; one knob touch
 	// then wrote the card's misreading back over the line. A malformed value
-	// yields no card, matching the legacy GUI factory: the line stays raw text
+	// yields no card, matching the legacy reader: the line stays raw text
 	// instead of silently becoming 0 dB.
 	std::wstring wideCommand = command.toStdWString();
 	std::wstring wideParameters = parameters.toStdWString();
@@ -136,4 +133,4 @@ REGISTER_DYNAMIC_FILTER_CARD_EDITOR(Preamp, [](FilterTable*, const QString& comm
 	if (!PreampCommand::parse(wideCommand, wideParameters, cmd) || !cmd.valid)
 		return nullptr;
 	return new PreampCardEditor(cmd.dbGain);
-})
+}

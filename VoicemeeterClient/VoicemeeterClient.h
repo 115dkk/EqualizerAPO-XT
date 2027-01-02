@@ -23,11 +23,10 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "../engine/FilterEngine.h"
+#include "OutputBuffer.h"
 #include "../platform/windows/Win32Resource.h"
 #include "../runtime/concurrency/SynchronizedState.h"
 #include "../runtime/errors/WideError.h"
-#include "VoicemeeterRemote.h"
 
 class VoicemeeterClient
 {
@@ -43,16 +42,7 @@ private:
 	void detectVoicemeeterType();
 	void endSoftware();
 	void handleCommand(WPARAM wparam, LPARAM lparam);
-	static bool isBufferSilent(float** sampleData, long sampleCount);
-
-	struct EngineState
-	{
-		std::vector<std::unique_ptr<FilterEngine>> engines;
-		// Parallel to engines: the per-strip device identity, completed with
-		// the stream format at each (re)initialize (audit #250 A6).
-		std::vector<EngineSetup> engineSetups;
-		std::vector<int> idleSampleCounts;
-	};
+	using EngineState = voicemeeter::EngineState;
 
 	// Sets every strip's engine up for the stream format, which a strip's
 	// device identity does not carry. Nothing happens before Voicemeeter has

@@ -49,6 +49,12 @@ Describe "Get-PreviousInstallerAsset.ps1" {
         ($global:PrevInstFake.Calls | Where-Object { $_ -like "git diff*" }) | Should -Match "v1.9.0 abc123 .*Installer release platform/windows"
     }
 
+    It "uploads a reused installer with its public filename and the new tag" {
+        & "$PSScriptRoot/../Publish-Installer.ps1" -Repository owner/repo -Tag v2.0.0 `
+            -ReleaseSha abc123 -WorkspaceRoot $TestDrive
+        $global:PrevInstFake.Calls[-1] | Should -BeLike "gh release upload v2.0.0 *\EqualizerAPO-XT-Setup.exe --clobber --repo owner/repo"
+    }
+
     It "builds fresh when an input changed" {
         $global:PrevInstFake.DiffExit = 1
         $decision = Invoke-Decision $script:Output
@@ -115,6 +121,20 @@ Describe "Test-VariantSync.ps1" {
         $result = Invoke-VariantSync (New-VariantFixture $script:Channels)
         $result.ExitCode | Should -Be 0
         $result.Output | Should -Match "channels match simd-variants.psd1"
+    }
+
+    It "rejects different Qt source bytes in ASTRA and Android" {
+        $root = New-VariantFixture $script:Channels
+        $repo = Join-Path $PSScriptRoot "../../.."
+        $android = New-Item -ItemType Directory -Path "$root/android"
+        Copy-Item "$repo/android/deps.lock", "$repo/android/qt.lock" $android.FullName
+        $astra = New-Item -ItemType Directory -Path "$root/.github/astra-review"
+        $pins = Get-Content "$repo/.github/astra-review/reference-sources.json" -Raw | ConvertFrom-Json
+        $pins.qtbase.sha256 = "0" * 64
+        $pins | ConvertTo-Json | Set-Content "$astra/reference-sources.json"
+        $result = Invoke-VariantSync $root
+        $result.ExitCode | Should -Not -Be 0
+        $result.Output | Should -Match 'QT_SOURCE_SHA256'
     }
 
     It "fails when the installer lacks a manifest channel" {

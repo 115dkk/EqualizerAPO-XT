@@ -12,7 +12,7 @@
 #include <QToolButton>
 
 #include "Editor/SkinManager.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "platform/qt/TintedIcon.h"
 
 namespace
 {
@@ -30,8 +30,8 @@ QIcon makeCloseIcon(const SkinTokens& tokens)
 	const QString glyph = QStringLiteral(":/icons/modern/tab-close.svg");
 	// Muted at rest, full ink under the pointer (QIcon::Active, which an
 	// auto-raise tool button uses while hovered).
-	QIcon icon = GUIHelper::tintedIcon(glyph, QColor(tokens.mutedText), glyphSize);
-	icon.addPixmap(GUIHelper::tintedIcon(glyph, QColor(tokens.text), glyphSize).pixmap(QSize(glyphSize, glyphSize)),
+	QIcon icon = TintedIcon::make(glyph, QColor(tokens.mutedText), glyphSize);
+	icon.addPixmap(TintedIcon::make(glyph, QColor(tokens.text), glyphSize).pixmap(QSize(glyphSize, glyphSize)),
 		QIcon::Active);
 	return icon;
 }

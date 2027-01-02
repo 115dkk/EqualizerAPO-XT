@@ -25,7 +25,7 @@ namespace
 	constexpr unsigned kMaximumConcurrency = 16;
 }
 
-unsigned ParallelExecutor::concurrencyFor(size_t taskCount, unsigned maxConcurrency) noexcept
+static unsigned concurrencyFor(size_t taskCount, unsigned maxConcurrency) noexcept
 {
 	if (taskCount == 0)
 		return 0;

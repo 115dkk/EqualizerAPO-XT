@@ -85,6 +85,7 @@ namespace eapo::asio
 		{
 		public:
 			virtual ~IEndpointClient() = default;
+			virtual HRESULT getDevicePeriod(REFERENCE_TIME& normal, REFERENCE_TIME& minimum) noexcept = 0;
 			virtual HRESULT isFormatSupported(const WAVEFORMATEX* format) noexcept = 0;
 			virtual HRESULT initialize(const WAVEFORMATEX* format, REFERENCE_TIME period, UINT32 expectedFrames,
 				UINT32& actualFrames, REFERENCE_TIME& latency) noexcept = 0;
@@ -113,8 +114,6 @@ namespace eapo::asio
 			unsigned channels = 0;
 			unsigned long channelMask = 0;
 			unsigned sampleRate = 0;
-			REFERENCE_TIME minPeriodHns = 0;
-			REFERENCE_TIME defaultPeriodHns = 0;   // GetDevicePeriod's default; 0: unknown
 			Container container;
 			GUID containerId = GUID_NULL;   // PKEY_Device_ContainerId: the physical device the endpoint belongs to
 		};
@@ -333,16 +332,14 @@ namespace eapo::asio
 			unsigned staged_ = 0;
 		};
 
-		// A device that went away: AUDCLNT_E_DEVICE_INVALIDATED from a
-		// GetBuffer or ReleaseBuffer, or this many event waits of
-		// `eventWaitMs` in a row without an event.
+		// Count failed periods and timed-out waits together.
 		constexpr unsigned long eventWaitMs = 500;
 		constexpr unsigned deviceLostTimeouts = 4;
 
 		enum class StreamHealth
 		{
 			Continue,       // an event came; serve on
-			Retry,          // the wait timed out; wait again
+			Retry,          // failed period or timeout; wait again
 			DeviceLost,     // end the stream and ask the host for a reset
 		};
 
@@ -350,8 +347,7 @@ namespace eapo::asio
 		{
 		public:
 			// After each wait: whether it timed out, and the worst HRESULT the
-			// device calls of that event returned (S_OK after a timeout). An
-			// event resets the timeout count.
+			// device calls of that event returned. Only a good period resets the count.
 			StreamHealth judgeWait(bool timedOut, HRESULT deviceResult) noexcept;
 			unsigned consecutiveTimeouts() const noexcept {return timeouts_;}
 
@@ -481,6 +477,7 @@ namespace eapo::asio
 			unsigned bridge = 1;
 			wasapi::OutputStager stager;                // output: ASIO periods interleaved into block so far
 
+			bool readPeriod(char* message);
 			void closeStream() noexcept;
 			void releasePlanes() noexcept;
 			void closeDevice() noexcept;

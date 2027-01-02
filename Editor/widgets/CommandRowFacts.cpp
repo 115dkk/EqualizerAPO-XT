@@ -67,7 +67,7 @@ void CommandRowFacts::foldLoadFacts(CommandRowInfo& info, const QList<ConfigLoad
 			info.lineSkipped = true;
 			break;
 		case ConfigLoadTraceEntry::Kind::ParseError:
-			// Several can arrive for one line if a factory reports more than
+			// Several can arrive for one line if its reader reports more than
 			// once; the first is the one that stopped it.
 			if (info.parseError.isEmpty())
 				info.parseError = QString::fromStdWString(fact.text);

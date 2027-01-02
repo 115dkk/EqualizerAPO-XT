@@ -17,7 +17,6 @@ public:
 	explicit WineHostVstFilter(VSTPluginCommand command);
 	~WineHostVstFilter() override;
 	bool getInPlace() override { return false; }
-	bool producesTailFromSilentInput() const override { return true; }
 	std::vector<std::wstring> initialize(float sampleRate, unsigned maxFrameCount,
 		std::vector<std::wstring> channelNames) override;
 	void process(double** output, double** input, unsigned frameCount) noexcept override;

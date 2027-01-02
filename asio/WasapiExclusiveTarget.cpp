@@ -33,6 +33,12 @@ namespace eapo::asio
 	{
 		namespace
 		{
+			bool deviceLost(HRESULT hr) noexcept
+			{
+				return hr == AUDCLNT_E_DEVICE_INVALIDATED || hr == AUDCLNT_E_RESOURCES_INVALIDATED
+					|| hr == AUDCLNT_E_SERVICE_NOT_RUNNING;
+			}
+
 			const Container float32Container = {ASIOSTFloat32LSB, 32, 32, true};
 			const Container int32Container = {ASIOSTInt32LSB, 32, 32, false};
 			const Container int24Container = {ASIOSTInt24LSB, 24, 24, false};
@@ -258,7 +264,7 @@ namespace eapo::asio
 			// The median spacing, so a stray stall does not decide.
 			uint64_t sorted[bridgeCalibrationEvents];
 			std::memcpy(sorted, spacings_, sizeof(sorted));
-			std::sort(sorted, sorted + bridgeCalibrationEvents);
+			std::sort(std::begin(sorted), std::end(sorted));
 			const uint64_t typical = sorted[bridgeCalibrationEvents / 2];
 			const uint64_t devicePeriod = periodNanos_ * current_;
 			const uint64_t threshold = devicePeriod + devicePeriod * (bridgeThresholdNumerator - bridgeThresholdDenominator) / bridgeThresholdDenominator;
@@ -344,11 +350,11 @@ namespace eapo::asio
 			discarded_ += frames - plan.copyFrames;
 			if (plan.copyFrames == 0)
 				return;
-			unsigned char* at = storage_.data() + pendingFrames_ * frameBytes_;
+			const size_t offset = pendingFrames_ * frameBytes_;
 			if (silent || data == nullptr)
-				std::memset(at, 0, plan.copyFrames * frameBytes_);
+				std::memset(&storage_[offset], 0, plan.copyFrames * frameBytes_);
 			else
-				std::memcpy(at, data, plan.copyFrames * frameBytes_);
+				std::memcpy(&storage_[offset], data, plan.copyFrames * frameBytes_);
 			pendingFrames_ += plan.copyFrames;
 		}
 
@@ -398,9 +404,9 @@ namespace eapo::asio
 				std::memset(plane, 0, static_cast<size_t>(hold) * bytesPerSample_);
 				if (give == 0)
 					continue;
-				const unsigned char* from = storage_.data() + adjust.drop * frameBytes_ + c * bytesPerSample_;
+				const size_t offset = adjust.drop * frameBytes_ + c * bytesPerSample_;
 				for (unsigned f = 0; f < needed; f++)
-					std::memcpy(encoded_.data() + f * bytesPerSample_, from + f * frameBytes_, bytesPerSample_);
+					std::memcpy(&encoded_[f * bytesPerSample_], &storage_[offset + f * frameBytes_], bytesPerSample_);
 				codec_.toDouble(encoded_.data(), decoded_.data(), needed);
 				resampler_.process(decoded_.data(), converted_.data(), give, adjust.step);
 				codec_.fromDouble(converted_.data(), plane + hold * bytesPerSample_, give);
@@ -440,13 +446,14 @@ namespace eapo::asio
 				pendingFrames_ -= drop;
 				std::memmove(storage_.data(), storage_.data() + drop * frameBytes_, pendingFrames_ * frameBytes_);
 			}
-			const unsigned char* from = storage_.data();
+			size_t offset = 0;
 			for (unsigned f = 0; f < taken; f++)
 			{
 				for (unsigned c = 0; c < channels_; c++)
 				{
-					std::memcpy(static_cast<unsigned char*>(planes[c]) + static_cast<size_t>(hold + f) * bytesPerSample_, from, bytesPerSample_);
-					from += bytesPerSample_;
+					std::memcpy(static_cast<unsigned char*>(planes[c]) + static_cast<size_t>(hold + f) * bytesPerSample_,
+						&storage_[offset], bytesPerSample_);
+					offset += bytesPerSample_;
 				}
 			}
 			if (taken < give)
@@ -488,9 +495,9 @@ namespace eapo::asio
 
 		StreamHealth StreamHealthJudge::judgeWait(bool timedOut, HRESULT deviceResult) noexcept
 		{
-			if (deviceResult == AUDCLNT_E_DEVICE_INVALIDATED)
+			if (deviceLost(deviceResult))
 				return StreamHealth::DeviceLost;
-			if (!timedOut)
+			if (!timedOut && SUCCEEDED(deviceResult))
 			{
 				timeouts_ = 0;
 				return StreamHealth::Continue;
@@ -688,6 +695,11 @@ namespace eapo::asio
 				*client_.put() = client;
 			}
 
+			HRESULT getDevicePeriod(REFERENCE_TIME& normal, REFERENCE_TIME& minimum) noexcept override
+			{
+				return client_->GetDevicePeriod(&normal, &minimum);
+			}
+
 			HRESULT isFormatSupported(const WAVEFORMATEX* format) noexcept override
 			{
 				return client_ != nullptr ? client_->IsFormatSupported(AUDCLNT_SHAREMODE_EXCLUSIVE, format, nullptr) : E_FAIL;
@@ -775,7 +787,7 @@ namespace eapo::asio
 				if (frames == nullptr || qpcNanos == nullptr)
 					return E_POINTER;
 				if (clock_ == nullptr || frequency_ == 0)
-					return E_NOINTERFACE;
+					return S_FALSE; // No optional clock: the follower can still follow the queue.
 				UINT64 position = 0, qpc = 0;
 				const HRESULT hr = clock_->GetPosition(&position, &qpc);
 				if (hr == S_OK)
@@ -921,8 +933,6 @@ namespace eapo::asio
 			port.channels = setup.channels;
 			port.channelMask = setup.channelMask;
 			port.deviceRate = setup.sampleRate;
-			port.minPeriodHns = setup.minPeriodHns;
-			port.defaultPeriodHns = setup.defaultPeriodHns;
 			port.container = setup.container;
 			port.containerId = setup.containerId;
 			port.haveContainer = port.endpoint != nullptr;
@@ -1058,8 +1068,18 @@ namespace eapo::asio
 			return false;
 		}
 
-		client->GetDevicePeriod(&port.defaultPeriodHns, &port.minPeriodHns);
 		port.endpoint = std::make_unique<RealEndpointClient>(port.device.get(), client.get(), port.capture);
+		return port.readPeriod(message);
+	}
+
+	bool WasapiExclusiveTarget::Port::readPeriod(char* message)
+	{
+		const HRESULT hr = endpoint->getDevicePeriod(defaultPeriodHns, minPeriodHns);
+		if (FAILED(hr))
+		{
+			std::snprintf(message, errorMessageBytes, "The %s endpoint reports no device period (0x%08lx)", capture ? "recording" : "playback", static_cast<unsigned long>(hr));
+			return false;
+		}
 		return true;
 	}
 
@@ -1109,13 +1129,15 @@ namespace eapo::asio
 				}
 				pairRateChosen = true;
 			}
-			for (const Port& port : ports_)
+			for (Port& port : ports_)
 			{
 				if (port.endpoint != nullptr && (port.channels == 0 || (!pairRateChosen && port.deviceRate != rate_) || !port.haveContainer))
 				{
 					setError("The injected endpoints do not share a usable stream format");
 					return ASIOFalse;
 				}
+				if (port.endpoint != nullptr && !port.readPeriod(errorMessage_))
+					return ASIOFalse;
 			}
 			followerMode_ = twoClocks();
 			errorMessage_[0] = '\0';
@@ -1781,7 +1803,7 @@ namespace eapo::asio
 	// went away outranks any other failure of the same event.
 	void WasapiExclusiveTarget::noteDeviceResult(HRESULT hr) noexcept
 	{
-		if (FAILED(hr) && deviceResult_ != AUDCLNT_E_DEVICE_INVALIDATED)
+		if (FAILED(hr) && !wasapi::deviceLost(deviceResult_))
 			deviceResult_ = hr;
 	}
 
@@ -1799,7 +1821,7 @@ namespace eapo::asio
 		const size_t frameBytes = static_cast<size_t>(port.channels) * port.container.bytes();
 		const wasapi::OutputStager::Step step = port.stager.stage();
 		wasapi::interleave(port.planePointers[half].data(), port.channels, port.container.bytes(), static_cast<unsigned>(frames_),
-			port.block.data() + static_cast<size_t>(step.slot) * static_cast<size_t>(frames_) * frameBytes);
+			&port.block[static_cast<size_t>(step.slot) * static_cast<size_t>(frames_) * frameBytes]);
 		committed_.store(true, std::memory_order_release);
 		if (step.writeFrames == 0)
 			return;
@@ -2111,40 +2133,32 @@ namespace eapo::asio
 			DWORD waited = WaitForMultipleObjects(recorder != nullptr ? 3 : 2, waits, FALSE, wasapi::eventWaitMs);
 			if (waited == WAIT_OBJECT_0)
 				break;
+			deviceResult_ = S_OK;
 			if (waited == WAIT_OBJECT_0 + 2)
 			{
-				deviceResult_ = S_OK;
 				drainCapture(in);
-				// A recorder that went away ends the stream here as it does
-				// at a playback event.
-				if (deviceResult_ == AUDCLNT_E_DEVICE_INVALIDATED)
-				{
-					setError("The device went away; it may have been unplugged");
-					break;
-				}
 				// The recorder's events must not hide a playback device that
 				// stopped signalling: every `eventWaitMs` without a playback
 				// event still counts as one timeout, whichever wait noticed.
 				const uint64_t drained = Clock::nanoseconds();
-				if (drained - lastClockNanos < static_cast<uint64_t>(wasapi::eventWaitMs) * 1000000ull)
+				if (drained - lastClockNanos >= static_cast<uint64_t>(wasapi::eventWaitMs) * 1000000ull)
+					waited = WAIT_TIMEOUT;
+				else if (SUCCEEDED(deviceResult_))
 					continue;
-				waited = WAIT_TIMEOUT;
 			}
-			if (waited == WAIT_TIMEOUT)
+			if (waited == WAIT_TIMEOUT || FAILED(deviceResult_))
 			{
-				lastClockNanos = Clock::nanoseconds();
-				// A device that was unplugged stops signalling; after a
-				// few silent waits the stream ends and the host is asked
-				// for a reset below, as for any other device failure.
-				if (health.judgeWait(true, S_OK) == wasapi::StreamHealth::DeviceLost)
-				{
-					setError("The device stopped signalling; it may have been unplugged");
+				if (waited == WAIT_TIMEOUT)
+					lastClockNanos = Clock::nanoseconds();
+				if (health.judgeWait(waited == WAIT_TIMEOUT, deviceResult_) == wasapi::StreamHealth::DeviceLost)
 					break;
-				}
 				continue;
 			}
 			if (waited != WAIT_OBJECT_0 + 1)
+			{
+				setError("Waiting for the endpoint event failed");
 				break;
+			}
 			const uint64_t now = Clock::nanoseconds();
 			lastClockNanos = now;
 			bool calibrationDue = false;
@@ -2160,7 +2174,6 @@ namespace eapo::asio
 				calibrationDue = calibrator.addSpacing(interval);
 			}
 			previousEvent = now;
-			deviceResult_ = S_OK;
 			eventNanos_ = now;
 			if (inputReserve_ && followerMode_ && !follower_.clockless())
 			{
@@ -2169,8 +2182,7 @@ namespace eapo::asio
 				// S_FALSE is a delayed, inaccurate reading. Initial zeroes
 				// can also precede the first sample reaching the DAC.
 				follower_.playbackClock(played, hr == S_OK && (played != 0 || follower_.settled()) ? nanos : 0, submittedFrames_, outputLead_);
-				if (hr == AUDCLNT_E_DEVICE_INVALIDATED)
-					noteDeviceResult(hr);
+				noteDeviceResult(hr);
 			}
 			const unsigned bridge = bridge_.load(std::memory_order_acquire);
 			for (unsigned k = 0; k < bridge; k++)
@@ -2182,10 +2194,7 @@ namespace eapo::asio
 			if (served > serviceMax)
 				serviceMax = served;
 			if (health.judgeWait(false, deviceResult_) == wasapi::StreamHealth::DeviceLost)
-			{
-				setError("The device went away; it may have been unplugged");
 				break;
-			}
 			if (followerMode_)
 			{
 				// Settling on packets coarser than the period raises the
@@ -2222,10 +2231,18 @@ namespace eapo::asio
 		counters_.eventIntervalMaxUs = intervalMax / 1000;
 		counters_.serviceMaxUs = serviceMax / 1000;
 		counters_.bridge = bridge_.load(std::memory_order_acquire);
-		if (followerMode_ && enteredLoop)
-			closeFollowerRun(countersAtStart, captureAtStart, queueDiscardedAtStart);
-		if (enteredLoop && !stopRequested_.load(std::memory_order_acquire) && host_.supportsResetRequest)
-			host_.calls.asioMessage(kAsioResetRequest, 0, nullptr, nullptr);
+		const bool lost = enteredLoop && !stopRequested_.load(std::memory_order_acquire);
+		if (lost)
+		{
+			if (deviceResult_ == AUDCLNT_E_DEVICE_INVALIDATED)
+				setError("The device went away; it may have been unplugged");
+			else if (FAILED(deviceResult_))
+				std::snprintf(errorMessage_, sizeof(errorMessage_), "WASAPI endpoint failure (0x%08lx)", static_cast<unsigned long>(deviceResult_));
+			else if (health.consecutiveTimeouts() >= wasapi::deviceLostTimeouts)
+				setError("The device stopped signalling; it may have been unplugged");
+			if (host_.supportsResetRequest)
+				host_.calls.asioMessage(kAsioResetRequest, 0, nullptr, nullptr);
+		}
 
 		if (out.endpoint != nullptr)
 			out.endpoint->stop();
@@ -2238,6 +2255,10 @@ namespace eapo::asio
 		threadId_.store(0, std::memory_order_release);
 		if (SUCCEEDED(com))
 			CoUninitialize();
+		if (lost)
+			LogF(L"WASAPI exclusive: stream ended: %S", errorMessage_);
+		if (followerMode_ && enteredLoop)
+			closeFollowerRun(countersAtStart, captureAtStart, queueDiscardedAtStart);
 		threadAlive_.store(false, std::memory_order_release);
 	}
 }

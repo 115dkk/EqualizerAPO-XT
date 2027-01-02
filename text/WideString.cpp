@@ -12,8 +12,19 @@
 #include "stdafx.h"
 
 #include <cwctype>
+#include <iomanip>
+#include <locale>
+#include <sstream>
 
 #include "text/WideString.h"
+
+std::wstring text::number(double value, int significantDigits)
+{
+	std::wostringstream stream;
+	stream.imbue(std::locale::classic());
+	stream << std::setprecision(significantDigits) << value;
+	return stream.str();
+}
 
 std::wstring text::replaceCharacters(const std::wstring& value, const std::wstring& characters,
 	const std::wstring& replacement)

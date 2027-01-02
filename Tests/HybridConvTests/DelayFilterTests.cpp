@@ -57,8 +57,8 @@ Channels delayed(double delay, bool isMs, Channels input, unsigned block,
 		std::vector<double*> outputs;
 		for (size_t channel = 0; channel < input.size(); ++channel)
 		{
-			inputs.push_back(input[channel].data() + start);
-			outputs.push_back(target[channel].data() + start);
+			inputs.push_back(&input[channel][start]);
+			outputs.push_back(&target[channel][start]);
 		}
 		filter.process(outputs.data(), inputs.data(), (std::min)(block, frames - start));
 	}

@@ -201,5 +201,131 @@ function Invoke-ExternalProgram([string] $file, [string[]] $arguments, [int] $ti
     return $result
 }
 
-Export-ModuleMember -Function Invoke-ExternalProgram, Invoke-WithoutJobCredentials, Get-EndpointGuid, Wait-EndpointPair, Get-ApoEndpointContract, Export-ApoEndpointContract, Get-ApoFxValueNames, `
+function Get-ApoLogPath {
+    Join-Path $env:SystemRoot "ServiceProfiles\LocalService\AppData\Local\Temp\EqualizerAPO.log"
+}
+
+function Get-CableSettings([string] $Url, [string] $Sha256) {
+    $pin = (Import-PowerShellDataFile (Join-Path $PSScriptRoot "..\simd-variants.psd1")).Shared.VbCable
+    if (-not $Url) { $Url = $pin.Url }
+    if (-not $Sha256) { $Sha256 = $pin.Sha256 }
+    [pscustomobject]@{ Url = $Url; Sha256 = $Sha256; Render = "CABLE Input"; Capture = "CABLE Output" }
+}
+
+function Wait-CableEndpoints($Cable, [int] $TimeoutSeconds) {
+    Wait-EndpointPair -RenderConnection $Cable.Render -CaptureConnection $Cable.Capture -TimeoutSeconds $TimeoutSeconds
+}
+
+function Initialize-ApoCable {
+    param(
+        [Parameter(Mandatory)] $Cable,
+        [Parameter(Mandatory)] [string] $Gate,
+        [Parameter(Mandatory)] [int] $InfrastructureExitCode,
+        [switch] $SkipDriverInstall,
+        [switch] $SetMicrophonePolicy,
+        [string] $SnapshotDirectory
+    )
+    foreach ($service in @("AudioEndpointBuilder", "AudioSrv")) {
+        try { Set-Service -Name $service -StartupType Automatic -ErrorAction Stop } catch { Write-Warning "Set-Service ${service}: $($_.Exception.Message)" }
+        try { Start-Service -Name $service -ErrorAction Stop } catch { Write-Warning "Start-Service ${service}: $($_.Exception.Message)" }
+    }
+    Get-Service AudioEndpointBuilder, AudioSrv | Format-Table -AutoSize Name, Status | Out-String | Write-Host
+
+    # Server images deny desktop capture by default.
+    foreach ($hive in "HKLM", "HKCU") {
+        $root = "${hive}:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone"
+        foreach ($key in @($root, "$root\NonPackaged")) {
+            New-Item -Path $key -Force | Out-Null
+            Set-ItemProperty -Path $key -Name Value -Value "Allow" -Type String
+        }
+    }
+    if ($SetMicrophonePolicy) {
+        $policy = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy"
+        New-Item -Path $policy -Force | Out-Null
+        Set-ItemProperty -Path $policy -Name LetAppsAccessMicrophone -Value 1 -Type DWord
+    }
+
+    $endpoints = Wait-CableEndpoints $Cable 1
+    if ($endpoints) { return [pscustomobject]@{ Driver = "present"; Endpoints = $endpoints } }
+    if ($SkipDriverInstall) { throw "no VB-CABLE endpoints and -SkipDriverInstall was given" }
+
+    $work = Join-Path ([System.IO.Path]::GetTempPath()) ("vbcable-" + [guid]::NewGuid())
+    New-Item -ItemType Directory -Path $work | Out-Null
+    $zip = Join-Path $work "vbcable.zip"
+    for ($attempt = 1; ; $attempt++) {
+        try {
+            Invoke-WebRequest -Uri $Cable.Url -OutFile $zip -UseBasicParsing -TimeoutSec 120
+            break
+        } catch {
+            if ($attempt -ge 3) {
+                Write-Host "::error title=$Gate infrastructure::VB-CABLE could not be downloaded after $attempt attempts ($($_.Exception.Message)). This is not a product failure; re-run the failed job."
+                exit $InfrastructureExitCode
+            }
+            Write-Warning "download attempt $attempt failed: $($_.Exception.Message)"
+            Start-Sleep -Seconds 15
+        }
+    }
+    $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+    if ($hash -ne $Cable.Sha256) { throw "VB-CABLE download hash $hash does not match the pinned $($Cable.Sha256)" }
+    $unpacked = Join-Path $work "unpacked"
+    Expand-Archive -LiteralPath $zip -DestinationPath $unpacked -Force
+    # Trust the pinned pack's signer before setup to avoid an interactive prompt.
+    $catalog = Get-ChildItem -LiteralPath $unpacked -Filter "vbaudio_cable64_win7.cat" -Recurse | Select-Object -First 1
+    if ($catalog) {
+        $signature = Get-AuthenticodeSignature -LiteralPath $catalog.FullName
+        if ($signature.SignerCertificate) {
+            Write-Host "driver catalog signature: $($signature.Status) $($signature.SignerCertificate.Subject)"
+            $cer = Join-Path $work "vbaudio-signer.cer"
+            Export-Certificate -Cert $signature.SignerCertificate -FilePath $cer -Force | Out-Null
+            Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher | Out-Null
+        }
+    }
+    $setup = Get-ChildItem -LiteralPath $unpacked -Filter "VBCABLE_Setup_x64.exe" -Recurse | Select-Object -First 1
+    if (-not $setup) { throw "VBCABLE_Setup_x64.exe not found in the pack" }
+    $setupRun = Invoke-ExternalProgram $setup.FullName @("-i", "-h") 240 $setup.DirectoryName
+    Write-Host "VB-CABLE setup exit code $($setupRun.ExitCode)$(if ($setupRun.TimedOut) { ' (timed out)' })"
+    foreach ($service in @("AudioEndpointBuilder", "AudioSrv")) {
+        try { Start-Service -Name $service -ErrorAction Stop } catch { Write-Warning "Start-Service ${service}: $($_.Exception.Message)" }
+    }
+    try { Restart-Service -Name AudioEndpointBuilder -Force -ErrorAction Stop } catch { Write-Warning "Restart AudioEndpointBuilder: $($_.Exception.Message)" }
+    try { Start-Service -Name AudioSrv -ErrorAction Stop } catch { Write-Warning "Start-Service AudioSrv: $($_.Exception.Message)" }
+    $endpoints = Wait-CableEndpoints $Cable 90
+    if (-not $endpoints) {
+        if ($SnapshotDirectory) {
+            & pnputil /enum-devices /class MEDIA 2>&1 | Out-File -FilePath (Join-Path $SnapshotDirectory "pnputil-media-devices.txt") -Encoding utf8
+            $global:LASTEXITCODE = 0
+        }
+        throw "VB-CABLE produced no active '$($Cable.Render)' / '$($Cable.Capture)' endpoints (setup exit $($setupRun.ExitCode))"
+    }
+    [pscustomobject]@{ Driver = "installed"; Endpoints = $endpoints }
+}
+
+function Install-ApoTestProduct {
+    param(
+        [Parameter(Mandatory)] [string] $StageRoot,
+        [Parameter(Mandatory)] [string] $ArtifactPath,
+        [double] $PreampDb = -20,
+        [string[]] $AdditionalFiles = @()
+    )
+    $current = Join-Path $StageRoot "current"
+    if (Test-Path -LiteralPath $current) { Remove-Item -LiteralPath $current -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $current | Out-Null
+    Copy-Item -Path (Join-Path $ArtifactPath "*") -Destination $current -Recurse -Force
+    foreach ($file in @("EqualizerAPO.dll", "Editor.exe", "DeviceSelector.exe") + $AdditionalFiles) {
+        if (-not (Test-Path -LiteralPath (Join-Path $current $file))) { throw "artifact lacks $file" }
+    }
+    $hook = Invoke-ExternalProgram (Join-Path $current "Editor.exe") @("--veloapp-install") 180 $current
+    if ($hook.ExitCode -ne 0) { throw "Editor.exe --veloapp-install exited with $($hook.ExitCode)" }
+    $app = Get-ItemProperty -Path "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\EqualizerAPO"
+    if (-not $app.ConfigPath) { throw "the install hook left no ConfigPath" }
+    New-Item -ItemType Directory -Force -Path $app.ConfigPath | Out-Null
+    $configFile = Join-Path $app.ConfigPath "config.txt"
+    $config = "Preamp: $($PreampDb.ToString([cultureinfo]::InvariantCulture)) dB`r`n"
+    [System.IO.File]::WriteAllText($configFile, $config, (New-Object System.Text.UTF8Encoding($false)))
+    & reg add "HKLM\SOFTWARE\EqualizerAPO" /v EnableTrace /t REG_SZ /d true /f | Out-Null
+    [pscustomobject]@{ Current = $current; App = $app; ConfigFile = $configFile; Config = $config }
+}
+
+Export-ModuleMember -Function Get-ApoLogPath, Get-CableSettings, Wait-CableEndpoints, Initialize-ApoCable, Install-ApoTestProduct, `
+    Invoke-ExternalProgram, Invoke-WithoutJobCredentials, Get-EndpointGuid, Wait-EndpointPair, Get-ApoEndpointContract, Export-ApoEndpointContract, Get-ApoFxValueNames, `
     Get-ApoFxSlots, Get-ApoFxProperties, Format-ApoEffectChain, Test-ApoEqClsid

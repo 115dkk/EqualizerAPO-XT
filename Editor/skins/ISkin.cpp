@@ -22,7 +22,7 @@
 #include <QToolButton>
 #include <QtMath>
 
-#include "Editor/helpers/GUIHelper.h"
+#include "platform/qt/TintedIcon.h"
 #include "Editor/widgets/FilterPickerView.h"
 #include "Editor/widgets/cards/DefaultReferenceCardView.h"
 #include "Editor/widgets/cards/VSTSlotFillRail.h"
@@ -177,7 +177,7 @@ QIcon ISkin::powerToggleIcon(bool enabled, const SkinTokens& tokens) const
 	// on, muted off.
 	if (tokens.dark)
 		return QIcon();
-	return GUIHelper::tintedIcon(
+	return TintedIcon::make(
 		enabled ? QStringLiteral(":/icons/power_on.svg") : QStringLiteral(":/icons/power_off.svg"),
 		QColor(enabled ? tokens.text : tokens.mutedText), 16);
 }
@@ -577,15 +577,15 @@ void ISkin::styleMainToolbar(QToolBar* toolBar, const SkinTokens& tokens) const
 	for (QAction* action : toolBar->actions())
 	{
 		if (action->objectName() == QStringLiteral("actionNew"))
-			action->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/file-new.svg"), ink, 18));
+			action->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/file-new.svg"), ink, 18));
 		else if (action->objectName() == QStringLiteral("actionOpen"))
-			action->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/folder-open.svg"), ink, 18));
+			action->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/folder-open.svg"), ink, 18));
 		else if (action->objectName() == QStringLiteral("actionSave"))
-			action->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/save.svg"), ink, 18));
+			action->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/save.svg"), ink, 18));
 		else if (action->objectName() == QStringLiteral("actionUndo"))
-			action->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/undo.svg"), ink, 18));
+			action->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/undo.svg"), ink, 18));
 		else if (action->objectName() == QStringLiteral("actionRedo"))
-			action->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/redo.svg"), ink, 18));
+			action->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/redo.svg"), ink, 18));
 	}
 }
 
@@ -604,15 +604,14 @@ void ISkin::styleFileDialog(QFileDialog* dialog, const SkinTokens& tokens) const
 		QToolButton* toolButton = dialog->findChild<QToolButton*>(QLatin1String(button.name));
 		if (toolButton != nullptr)
 		{
-			toolButton->setIcon(GUIHelper::tintedIcon(QLatin1String(button.resource), ink, 18));
+			toolButton->setIcon(TintedIcon::make(QLatin1String(button.resource), ink, 18));
 			toolButton->setIconSize(QSize(18, 18));
 		}
 	}
 }
 
-PhoneControlMetrics ISkin::phoneControlMetrics(const PhoneControlProbe& probe, const SkinTokens& tokens) const
+PhoneControlMetrics ISkin::phoneControlMetrics(const PhoneControlProbe& probe)
 {
-	Q_UNUSED(tokens);
 	PhoneControlMetrics metrics;
 	metrics.slim = true;
 	metrics.control = probe.textHeight + 4;

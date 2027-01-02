@@ -23,7 +23,7 @@
 
 #include "Editor/phone/PhoneReflow.h"
 #include "Editor/guis/BiQuadWidthConversion.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "Editor/InterfacePreferences.h"
 #include "BiQuadFilterGUI.h"
 #include "ui_BiQuadFilterGUI.h"
 
@@ -71,7 +71,7 @@ BiQuadFilterGUI::BiQuadFilterGUI(const BiQuadCommand& command)
 	// The dial spans the user-configured comfort range (default ±20 dB) in
 	// 0.1 dB steps; the spin box still accepts the full command range and a
 	// larger typed gain just pegs the dial at its end.
-	const double knobRange = GUIHelper::knobGainRange();
+	const double knobRange = EditorSettings::knobGainRange();
 	ui->gainDial->setRange(qRound(-knobRange * 10.0), qRound(knobRange * 10.0));
 
 	ui->typeComboBox->addItem(tr("Peaking filter"), BiQuad::PEAKING);

@@ -5,7 +5,7 @@
 
 	Round-trip tests for the shared "LoudnessCorrection:" config-line codec
 	(filters/loudnessCorrection/LoudnessCorrectionCommand.{h,cpp}), which the
-	engine factory and the Editor GUI both consume.
+	engine reader and the Editor GUI both consume.
 */
 
 #include <string>

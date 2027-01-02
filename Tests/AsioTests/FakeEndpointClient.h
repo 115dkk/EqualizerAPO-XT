@@ -20,8 +20,8 @@ namespace asiotest
 	class FakeEndpointClient final : public eapo::asio::wasapi::IEndpointClient
 	{
 	public:
-		explicit FakeEndpointClient(DWORD cadenceMs, unsigned invalidateAfterReleases = 0)
-			: cadenceMs_(cadenceMs), invalidateAfterReleases_(invalidateAfterReleases),
+		explicit FakeEndpointClient(DWORD cadenceMs)
+			: cadenceMs_(cadenceMs),
 			event_(CreateEventW(nullptr, FALSE, FALSE, nullptr)), stop_(CreateEventW(nullptr, TRUE, FALSE, nullptr)),
 			timer_(CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS))
 		{
@@ -30,6 +30,16 @@ namespace asiotest
 		~FakeEndpointClient() override
 		{
 			stop();
+		}
+
+		HRESULT periodResult = S_OK;
+		REFERENCE_TIME minimumPeriod = 0;
+		REFERENCE_TIME defaultPeriod = 0;
+		HRESULT getDevicePeriod(REFERENCE_TIME& normal, REFERENCE_TIME& minimum) noexcept override
+		{
+			normal = defaultPeriod;
+			minimum = minimumPeriod;
+			return periodResult;
 		}
 
 		HRESULT isFormatSupported(const WAVEFORMATEX* format) noexcept override
@@ -58,7 +68,7 @@ namespace asiotest
 			buffer_.assign(bytes, 0);
 			if (captureSampleEnabled_)
 				for (size_t i = 0; i + 4 <= bytes; i += 4)
-					std::memcpy(buffer_.data() + i, captureSample_, 4);
+					std::memcpy(&buffer_[i], captureSample_, 4);
 			captureFrames_ = captureSampleEnabled_ ? expectedFrames : 0;
 			packetFrames_ = expectedFrames;
 			rate_ = format != nullptr ? format->nSamplesPerSec : 0;
@@ -152,11 +162,12 @@ namespace asiotest
 			return S_OK;
 		}
 
+		void setReleaseResults(std::vector<HRESULT> results) {releaseResults_ = std::move(results);}
+
 		HRESULT releaseRenderBuffer(UINT32, DWORD) noexcept override
 		{
-			const unsigned count = releaseCalls_.fetch_add(1, std::memory_order_relaxed) + 1;
-			return invalidateAfterReleases_ != 0 && count >= invalidateAfterReleases_
-				? AUDCLNT_E_DEVICE_INVALIDATED : S_OK;
+			const unsigned index = releaseCalls_.fetch_add(1, std::memory_order_relaxed);
+			return index < releaseResults_.size() ? releaseResults_[index] : S_OK;
 		}
 
 		void invalidateRecorder() noexcept {recorderInvalidated_.store(true, std::memory_order_relaxed);}
@@ -203,7 +214,7 @@ namespace asiotest
 					{
 						const float value = static_cast<float>(*position + f);
 						for (unsigned c = 0; c < channels_; c++)
-							std::memcpy(buffer_.data() + (f * channels_ + c) * sizeof(value), &value, sizeof(value));
+							std::memcpy(&buffer_[(f * channels_ + c) * sizeof(value)], &value, sizeof(value));
 					}
 					if (qpcPosition != nullptr)
 						*qpcPosition = (clock().epoch_ + *position * 1000000000ull / rate_) / 100;
@@ -286,7 +297,7 @@ namespace asiotest
 			std::memcpy(captureSample_, sample, 4);
 			captureSampleEnabled_ = true;
 			for (size_t i = 0; i + 4 <= buffer_.size(); i += 4)
-				std::memcpy(buffer_.data() + i, captureSample_, 4);
+				std::memcpy(&buffer_[i], captureSample_, 4);
 		}
 		const std::vector<BYTE>& buffer() const noexcept {return buffer_;}
 		unsigned validBits() const noexcept {return validBits_;}
@@ -399,7 +410,7 @@ namespace asiotest
 		unsigned rate_ = 0;
 		uint64_t epoch_ = 0;
 		DWORD cadenceMs_;
-		unsigned invalidateAfterReleases_;
+		std::vector<HRESULT> releaseResults_;
 		winutil::UniqueHandle event_;
 		winutil::UniqueHandle stop_;
 		winutil::UniqueHandle timer_;

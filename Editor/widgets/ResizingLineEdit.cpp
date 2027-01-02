@@ -22,7 +22,7 @@
 ResizingLineEdit::ResizingLineEdit(QWidget* parent)
 	: EscapableLineEdit(parent)
 {
-	connect(this, SIGNAL(textChanged(QString)), this, SLOT(readjustSize()));
+	connect(this, &QLineEdit::textChanged, this, &ResizingLineEdit::readjustSize);
 
 	readjustSize();
 }
@@ -30,7 +30,7 @@ ResizingLineEdit::ResizingLineEdit(QWidget* parent)
 ResizingLineEdit::ResizingLineEdit(const QString& text, bool forceWidth, QWidget* parent)
 	: EscapableLineEdit(text, parent), forceWidth(forceWidth)
 {
-	connect(this, SIGNAL(textChanged(QString)), this, SLOT(readjustSize()));
+	connect(this, &QLineEdit::textChanged, this, &ResizingLineEdit::readjustSize);
 
 	readjustSize();
 }

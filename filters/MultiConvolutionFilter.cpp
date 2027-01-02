@@ -86,8 +86,7 @@ vector<wstring> MultiConvolutionFilter::initialize(float sampleRate, unsigned ma
 	{
 		const ChannelLayout::Target target = ChannelLayout::resolveTarget(mappings[i].targetChannel, channelNames);
 
-		plans[i].outputSlot = (unsigned)(
-			find(outChannelNames.begin(), outChannelNames.end(), target.name) - outChannelNames.begin());
+		plans[i].outputSlot = static_cast<unsigned>(ChannelLayout::findName(target.name, outChannelNames));
 
 		// The mapping convolves its target's own pre-command signal; a target
 		// that does not exist yet reads silence.

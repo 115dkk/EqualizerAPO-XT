@@ -15,7 +15,7 @@ RowGuiDecision decideRowGui(bool modernCards, const QString& line,
 	if (modernCards)
 	{
 		// A pure comment has no "command: parameters" shape (with or without
-		// an inner colon), so it never reaches the factories. In card mode it
+		// an inner colon), so it is in neither row table. In card mode it
 		// still gets a real editor; the legacy path stays frozen (raw row).
 		if (descriptor->kind == FilterCardKind::Comment)
 			return RowGuiDecision::CommentCard;
@@ -33,7 +33,7 @@ RowGuiDecision decideRowGui(bool modernCards, const QString& line,
 
 	// Card editors take precedence over the legacy chain, so constructing a
 	// legacy GUI only to replace and delete it never happens for card-covered
-	// commands. The caller asks the card registry with rowGuiCardKey, so a
+	// commands. The caller queries the card table with rowGuiCardKey, so a
 	// commented line ("# Include: a.txt") is card-available exactly when its
 	// active form is, and the chain never runs for it.
 	if (modernCards && cardEditorAvailable)

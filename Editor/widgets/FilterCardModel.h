@@ -124,8 +124,8 @@ public:
 	static QString commandIconResource(const QString& command, const QString& parameters = QString());
 	static QString commandForLine(const QString& line, QString* parameters);
 	// The engine's own answer to "is this key a command the engine runs, and
-	// which one": FilterFactoryRegistry::canonicalCommand brought across the Qt
-	// boundary, empty when no factory claims the key. Every Editor decision that
+	// which one": config::canonicalCommand brought across the Qt
+	// boundary, empty when no reader claims the key. Every Editor decision that
 	// hinges on a line being a command asks this, so the card model, the card
 	// editor registry and the engine cannot end up with three different answers.
 	// Two properties carry the weight: only the first whitespace-delimited token
@@ -158,8 +158,8 @@ public:
 	// A Copy line opens the skin routing view only while its factors are
 	// static: the routing editor parses and re-serializes the parameters, so
 	// inline-expression factors must stay on the raw body or the first edit
-	// would serialize the expression away. Both deciders (the editor factory
-	// gate and the row's body construction) ask this one predicate.
+	// would serialize the expression away. Both deciders (the card table and the
+	// row's body construction) ask this one predicate.
 	static bool opensRoutingView(const FilterCardDescriptor& descriptor);
 	// The line an edited card writes back. `command` "#" is the note card's
 	// sentinel (a pure comment has no colon): "# text", or a bare "#" for an

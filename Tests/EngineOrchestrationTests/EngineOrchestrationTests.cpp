@@ -128,7 +128,7 @@ std::string toNarrow(const std::wstring& w)
 		return std::string();
 	int len = WideCharToMultiByte(CP_ACP, 0, w.data(), (int)w.size(), nullptr, 0, nullptr, nullptr);
 	std::string s((size_t)len, '\0');
-	WideCharToMultiByte(CP_ACP, 0, w.data(), (int)w.size(), &s[0], len, nullptr, nullptr);
+	WideCharToMultiByte(CP_ACP, 0, w.data(), (int)w.size(), s.data(), len, nullptr, nullptr);
 	return s;
 }
 

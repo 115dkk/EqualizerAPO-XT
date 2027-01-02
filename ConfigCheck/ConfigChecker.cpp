@@ -8,6 +8,7 @@
 #include "ReadBack.h"
 
 #include <algorithm>
+#include <exception>
 #include <cwctype>
 #include <filesystem>
 #include <iterator>
@@ -28,7 +29,7 @@
 #include "filters/CopyCommand.h"
 #include "filters/DeviceCommand.h"
 #include "filters/DitherCommand.h"
-#include "filters/FilterFactoryRegistry.h"
+#include "filters/ConfigCommands.h"
 #include "filters/HilbertCommand.h"
 #include "filters/MultiConvolutionCommand.h"
 #include "filters/NewChannelCommand.h"
@@ -53,7 +54,6 @@ using Kind = ConfigLoadTraceEntry::Kind;
 using Outcome = ConfigLineFacts::Outcome;
 using enum Severity;
 
-constexpr unsigned allPositions = 0x3ffff;
 constexpr unsigned maxChannels = 128;
 
 // Plug-in state can be both large and private. Drop the payload even when
@@ -166,7 +166,7 @@ wstring otherCommand(const wstring& word)
 	const auto found = spellings.find(text::toLower(word));
 	if (found == spellings.end())
 		return {};
-	const wstring known = closest(word, FilterFactoryRegistry::knownConfigCommands(), 0);
+	const wstring known = closest(word, config::knownConfigCommands(), 0);
 	if (!known.empty())
 		return L"The engine ignores this line. Write " + quote(known + L":") + L" instead.";
 	wstring message = L"XT has no command called " + quote(word) + L".";
@@ -213,7 +213,7 @@ bool looksLikeParameters(const wstring& command, const wstring& rest)
 	}
 	if (command == L"Channel")
 	{
-		static const auto positions = ChannelLayout::getChannelNames(18, allPositions);
+		static const auto positions = ChannelLayout::getChannelNames(ChannelLayout::namedPositionCount, ChannelLayout::namedPositionMask);
 		ChannelCommand selector;
 		ChannelCommand::parse(command, rest, selector);
 		return !ChannelCommand::selectedIndices(selector.channels, positions).empty();
@@ -241,7 +241,7 @@ wstring intendedCommand(const wstring& line)
 	const wstring word = firstWord(key);
 	if (word.empty())
 		return {};
-	const auto& commands = FilterFactoryRegistry::knownConfigCommands();
+	const auto& commands = config::knownConfigCommands();
 	if (colon == wstring::npos)
 	{
 		auto known = branchName(word);
@@ -288,7 +288,7 @@ bool looksLikeConfig(const vector<wstring>& lines)
 		if (exportHeading(line))
 			continue;
 		const auto colon = line.find(L':');
-		if (colon != wstring::npos && !FilterFactoryRegistry::canonicalCommand(line.substr(0, colon)).empty())
+		if (colon != wstring::npos && !config::canonicalCommand(line.substr(0, colon)).empty())
 			commands++;
 		else if (!intendedCommand(line).empty())
 			meant++;
@@ -391,7 +391,7 @@ Trace load(const wstring& path, const wstring& file, const string& bytes, unsign
 	setup.inputChannelCount = channels;
 	setup.realChannelCount = channels;
 	setup.outputChannelCount = channels;
-	setup.channelMask = channels == 2 ? ChannelLayout::getDefaultChannelMask(2) : allPositions;
+	setup.channelMask = channels == 2 ? ChannelLayout::getDefaultChannelMask(2) : ChannelLayout::namedPositionMask;
 	setup.maxFrameCount = 64;
 	setup.deviceName = L"High Definition Audio Device (USB)";
 	setup.connectionName = L"Speakers";
@@ -433,7 +433,7 @@ bool dependsOnDevice(const wstring& source)
 bool expressionFailed(const ConfigLoadTraceEntry& entry)
 {
 	return entry.kind == Kind::Eval || entry.kind == Kind::InlineValue
-		|| (entry.kind == Kind::ParseError && entry.text.starts_with(L"condition could not be evaluated"));
+		|| (entry.kind == Kind::ParseError && entry.refusal == ConfigRefusal::ConditionEvaluation);
 }
 
 void engineError(const ConfigLoadTraceEntry& entry, bool failedExpression, Diagnostics& out)
@@ -446,8 +446,8 @@ void engineError(const ConfigLoadTraceEntry& entry, bool failedExpression, Diagn
 		// Copy reports only its first unknown source, NewChannel combines
 		// names, and Stage includes comment words. Check them individually
 		// before intersecting the results from the two layouts.
-		if ((entry.text.starts_with(L"Copy source channel ") && entry.text.ends_with(L" does not exist here"))
-			|| entry.text.starts_with(L"invalid channel name(s): ") || entry.text.starts_with(L"unknown stage \""))
+		if (entry.refusal == ConfigRefusal::UnknownCopySource || entry.refusal == ConfigRefusal::InvalidChannelName
+			|| entry.refusal == ConfigRefusal::UnknownStage)
 			return;
 		// Keep the reason around a long quoted path, notably the file-open
 		// error after it. Only source excerpts are limited to 160 characters.
@@ -548,7 +548,7 @@ wstring likelyChannel(const wstring& name)
 	const auto alias = aliases.find(upper);
 	if (alias != aliases.end())
 		return alias->second;
-	static const auto positions = ChannelLayout::getChannelNames(18, allPositions);
+	static const auto positions = ChannelLayout::getChannelNames(ChannelLayout::namedPositionCount, ChannelLayout::namedPositionMask);
 	if (upper != name && ChannelLayout::getChannelIndex(upper, positions, true) >= 0)
 		return upper;
 	return {};
@@ -609,7 +609,7 @@ void checkSelection(const ConfigLineFacts& line, Diagnostics& out)
 		warnComment(line, out);
 	}
 	// Use the union for this sentence so it stays the same for both loads.
-	static const auto positions = ChannelLayout::getChannelNames(maxChannels, allPositions);
+	static const auto positions = ChannelLayout::getChannelNames(maxChannels, ChannelLayout::namedPositionMask);
 	// A virtual channel can occupy slot 129 in the synthetic wide load.
 	// Numeric selectors refer to device positions for this check.
 	const auto selects = [&](const wstring& word) {
@@ -1064,7 +1064,7 @@ CheckReport check(const CheckRequest& request)
 		// Only its place matters, not its text.
 		report.playing = isRoot || (tryRoot && load(request.root, request.file, {}, 2).reached(request.file));
 		report.findings.push_back({Error, request.file, 0, {},
-			L"The engine reads UTF-8 or the system code page and ignores every line of a UTF-16 file. "
+			L"On Windows the engine reads UTF-8 or the system code page and ignores every line of a UTF-16 file. "
 			L"Save as UTF-8; > and Out-File in Windows PowerShell 5.1 write UTF-16."});
 		return report;
 	}
@@ -1107,6 +1107,12 @@ CheckReport checkConfiguration(const CheckRequest& request)
 	try
 	{
 		return check(request);
+	}
+	catch (const std::exception& error)
+	{
+		CheckReport report;
+		report.readProblem = L"The engine could not finish reading the configuration: " + text::fromUtf8(error.what());
+		return report;
 	}
 	catch (...)
 	{

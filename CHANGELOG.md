@@ -14,6 +14,51 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **A VST plug-in that crashes while it is being closed no longer takes the
+  audio engine down.** v2.106.2 covered a plug-in that crashes while it opens.
+  The engine now also survives a crash while processing stops, while the
+  editor window closes, and while the plug-in is unloaded. A plug-in that
+  crashed is not loaded again with the same settings. One that crashed while it
+  was being unloaded stays out whatever its settings are: replace the plug-in
+  file or restart the audio service to try it again. Checked with test plug-ins
+  that crash at each of those calls; not checked inside a real `audiodg.exe`.
+  ([#712](https://github.com/115dkk/EqualizerAPO-XT/pull/712))
+- **A damaged impulse response file no longer stalls the engine.** One 172-byte
+  WAV that claimed a sample rate of 4.8 MHz stopped every configuration load for
+  five seconds and took 658 MiB of memory. Such a file is refused at once.
+  ([#712](https://github.com/115dkk/EqualizerAPO-XT/pull/712))
+- **The Editor follows channels by the engine's own rules.** Below an empty
+  `Channel:` line, a `Copy:` line with numbered targets, or a `NewChannel:` line
+  that comes after an alias, cards showed other channels than the engine uses.
+  ([#712](https://github.com/115dkk/EqualizerAPO-XT/pull/712))
+- **Lines the Editor stored wrongly, and problems it did not show.** Editing an
+  IIR card keeps the number of a line such as `Filter 99:`. An included file
+  that cannot be read is an error on its line. The Editor refuses a
+  configuration file over 16 MiB, as the engine does. The Bass shape card's
+  Compression stops at 100%, which is where the engine always stopped, and a
+  boost above 200 dB is a line error.
+  ([#712](https://github.com/115dkk/EqualizerAPO-XT/pull/712))
+- **An exclusive-mode ASIO stream no longer runs on in silence.** Losing the
+  device used to be the only error that ended it. A stopped audio service and
+  invalidated device resources now end it at once, and any other error ends it
+  after four in a row. The log says why. Not checked with a real device.
+  ([#712](https://github.com/115dkk/EqualizerAPO-XT/pull/712))
+- **The engine host and VoicemeeterClient leave a crash report too.** It is
+  saved in the same folder as the Editor's reports and is not sent anywhere.
+  ([#712](https://github.com/115dkk/EqualizerAPO-XT/pull/712))
+- **A new version appears only after all of its files are there.** A release used
+  to be visible while its files were still uploading, so an update check at that
+  moment could ask for an installer that did not exist yet.
+  ([#712](https://github.com/115dkk/EqualizerAPO-XT/pull/712))
+- **ConfigCheck and the benchmark report files they cannot read or write.**
+  ConfigCheck no longer passes over an unreadable file as if it had checked it,
+  and the benchmark ends with an error when it cannot save its CSV.
+  ([#712](https://github.com/115dkk/EqualizerAPO-XT/pull/712))
+- **Android beta: one plug-in can be edited while another one opens.** A Windows
+  plug-in can take long to open, and until it did no other plug-in could be
+  changed.
+  ([#712](https://github.com/115dkk/EqualizerAPO-XT/pull/712))
+
 ## v2.121.0 — 2026-12-28
 
 - **Bass shape: heavy bass notes no longer have to stick out.** The card has a

@@ -4,7 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 
 	The check load (EngineSetup::check): the engine reads a configuration with
-	its own factories and reports what every line came to, and nothing runs. The
+	its own readers and reports what every line came to, and nothing runs. The
 	tests hold it to that: lines behind a closed Device, If or Stage are read
 	too, no filter is initialized, no plug-in is loaded, the text about to be
 	saved stands in for the file, and the channel names on every line are the
@@ -12,6 +12,7 @@
 */
 
 #include <algorithm>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -19,7 +20,10 @@
 #include <windows.h>
 
 #include "engine/ConfigLoadTrace.h"
+#include "Editor/widgets/ChannelFlow.h"
 #include "runtime/ipc/SendRing.h"
+#include "runtime/lifetime/ScopeExit.h"
+#include "services/logging/Logging.h"
 
 #include "EngineOrchestrationTestSupport.h"
 
@@ -64,6 +68,16 @@ CheckCollector checkLoad(FilterEngine& engine, const std::wstring& path, const C
 	engine.initialize(setup);
 	engine.setLoadTraceSink(nullptr);
 	return collector;
+}
+
+std::vector<ChannelFlowAtLine> editorFlow(const CheckCollector& check)
+{
+	std::vector<ChannelFlowLine> lines;
+	for (const auto& facts : check.lines)
+		lines.push_back({facts.command, facts.parameters});
+	ChannelFlowContext context;
+	context.deviceChannels = {L"L", L"R"};
+	return computeChannelFlow(lines, context);
 }
 
 std::wstring besideThisProgram(const std::wstring& name)
@@ -135,7 +149,7 @@ TEST_CASE(CheckLoadTests, testNothingIsInitializedOrLoaded)
 		"VSTPlugin: Library \"" + toNarrow(plugin) + ".missing.dll\"\n"
 		"Convolution: check-not-audio.wav\n"
 		"Convolution: check-missing.wav\n");
-	FilterEngine engine;
+	FilterEngine engine(testConfigCommands());
 	const CheckCollector check = checkLoad(engine, path);
 
 	harness.expectTrue(GetModuleHandleW(L"TestVst2Plugin.dll") == nullptr, "the plug-in's code did not run");
@@ -254,6 +268,77 @@ TEST_CASE(CheckLoadTests, testChannelNamesMatchAnOrdinaryLoad)
 	harness.require(check.line(4) != nullptr, "the line after Channel: is reported");
 	harness.expectTrue(*check.line(4)->selection == std::vector<std::wstring>({L"R", L"SUB1"}),
 		"the selection on a line is the one the line above made");
+}
+
+TEST_CASE(CheckLoadTests, testEditorAndCheckLoadAgreeBeforeEveryLine)
+{
+	writeConfig(harness, L"flow-present.wav", "a check does not decode audio");
+	const auto compare = [&](const std::string& config) {
+		const auto path = writeConfig(harness, L"flow.txt", config + "Preamp: -1 dB\n");
+		FilterEngine engine;
+		const auto check = checkLoad(engine, path);
+		const auto flow = editorFlow(check);
+		harness.require(flow.size() == check.lines.size() && flow.size() > 1, "each command has a following line");
+		for (size_t i = 0; i < flow.size(); ++i)
+		{
+			const auto& facts = check.lines[i];
+			const auto position = config + "before line " + std::to_string(facts.line);
+			harness.expect(flow[i].namesInScope == *facts.channelNames, "channel names " + position);
+			harness.expect(flow[i].selected == *facts.selection, "selection " + position);
+		}
+	};
+	compare("Channel: R\nChannel:\n");
+	compare("Copy: V=L 3=R\n");
+	compare("NewChannel: RL\nNewChannel: SL\n");
+	compare("Channel: R\nMultiConvolution: Wet=0 3=1 flow-present.wav\nSpatialObjects: Layout 7.1.4\nChannel: ALL\n");
+}
+
+TEST_CASE(CheckLoadTests, testEditorApproximatesMultiConvolutionWithoutCheckingItsFile)
+{
+	const auto path = writeConfig(harness, L"flow-missing.txt",
+		"MultiConvolution: Wet=0 flow-missing.wav\n"
+		"MultiConvolution: Echo=1 \"" + toNarrow(testFilePath(L"flow-missing.wav")) + "\"\n"
+		"Preamp: -1 dB\n");
+	FilterEngine engine;
+	const auto check = checkLoad(engine, path);
+	const auto flow = editorFlow(check);
+	harness.require(flow.size() == 3 && check.rejected(1) && check.rejected(2), "the engine refuses both missing files");
+	harness.expect(*check.lines.back().channelNames == std::vector<std::wstring>({L"L", L"R"}),
+		"the refused lines declare no channels in the engine");
+	harness.expect(flow.back().namesInScope == std::vector<std::wstring>({L"L", L"R", L"Wet", L"Echo"}),
+		"the Editor declares both targets without checking either the relative or the absolute path");
+}
+
+TEST_CASE(CheckLoadTests, testEditorChannelFlowDoesNotWriteToTheLog)
+{
+	ChannelFlowContext context;
+	context.deviceChannels = {L"L", L"R"};
+	FILE* stream = nullptr;
+	harness.require(tmpfile_s(&stream) == 0 && stream != nullptr, "the log capture is available");
+	const std::unique_ptr<FILE, decltype(&std::fclose)> log(stream, std::fclose);
+	Logging::useStream(log.get(), true, true, false);
+	SCOPE_EXIT {Logging::useStream(stderr, false, false, false);};
+	computeChannelFlow({{L"Copy", L"V=1.0e999*R"}, {L"Channel", L"Missing"}}, context);
+	harness.expect(std::ftell(log.get()) == 0, "editing a bad Copy factor or unknown channel never writes to the log");
+}
+
+TEST_CASE(CheckLoadTests, testRefusalsAreIdentifiedWithoutReadingTheSentence)
+{
+	const auto path = writeConfig(harness, L"check-refusals.txt",
+		"If: nonsense(\nEndIf:\nCopy: R=Absent\nNewChannel: ALL\nStage: nowhere\nChannel:\n");
+	FilterEngine engine;
+	const auto check = checkLoad(engine, path);
+	const auto expect = [&](int line, ConfigRefusal code) {
+		harness.expect(std::any_of(check.entries.cbegin(), check.entries.cend(), [&](const auto& entry) {
+			return entry.line == line && entry.kind == ConfigLoadTraceEntry::Kind::ParseError
+				&& entry.refusal == code && !entry.text.empty();
+		}), "typed refusal on line " + std::to_string(line));
+	};
+	expect(1, ConfigRefusal::ConditionEvaluation);
+	expect(3, ConfigRefusal::UnknownCopySource);
+	expect(4, ConfigRefusal::InvalidChannelName);
+	expect(5, ConfigRefusal::UnknownStage);
+	expect(6, ConfigRefusal::Other);
 }
 
 TEST_CASE(CheckLoadTests, testVariablesWithoutAValueAreNamedOnce)

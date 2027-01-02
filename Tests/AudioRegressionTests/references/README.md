@@ -85,7 +85,7 @@ reference files are `iir_order2_lowpass.raw`, `channel_left_only.raw`, and
 `loudnesscorrection_bypassed.raw`.
 
 * `iir_order2_lowpass` (`configs/iir_order2_lowpass.txt`): exercises
-  `IIRFilterFactory` / `IIRFilter`. The config is
+  `config::readIIR` / `IIRFilter`. The config is
   `Filter 1: ON IIR Order 2 Coefficients 0.25 0.5 0.25 1 0 0`, a 3-tap
   symmetric smoothing response (`b = [0.25, 0.5, 0.25]`, `a = [1, 0, 0]`). With
   a stereo impulse input the first three output samples per channel reproduce
@@ -93,13 +93,13 @@ reference files are `iir_order2_lowpass.raw`, `channel_left_only.raw`, and
   `ImpulseStereo`, 48000 Hz, 2 channels, 256 frames.
 
 * `channel_left_only` (`configs/channel_left_only.txt`): exercises
-  `ChannelFilterFactory` / `ChannelFilter`. The config scopes a following
+  `config::readChannel` / `ChannelFilter`. The config scopes a following
   `Preamp: -6 dB` to the left channel only (`Channel: L`), so with a stereo DC
   input the left channel is attenuated to 10^(-6/20) ≈ 0.5012 while the right
   channel stays at 1.0. Input `DCStereo`, 48000 Hz, 2 channels, 256 frames.
 
 * `loudnesscorrection_bypassed` (`configs/loudnesscorrection_bypassed.txt`):
-  exercises `LoudnessCorrectionFilterFactory` and its `FilterParameters`
+  exercises `config::readLoudnessCorrection` and `LoudnessCorrectionFilter::FilterParameters`
   parsing. The config is `LoudnessCorrection: State 0 ReferenceLevel -20
   ReferenceOffset 0`. `State 0` makes the filter a deterministic pass-through
   (output equals input). `State 1` is intentionally avoided here: that path
@@ -184,6 +184,14 @@ dynamic renewal and host-block invariance.
 `newchannel_remix.raw` was generated on 2026-10-03 by the current `avx2` build,
 because no older build implements `NewChannel`. It uses `ImpulseStereo`, 48000 Hz,
 2 channels, 256 frames in 64-frame blocks.
+
+## `tone_converted_ir`
+
+This stereo impulse runs Contour, compressed BassShape, a 100.5-sample delay
+and `ir_short.wav`. The engine converts that 48 kHz response to 44.1 kHz.
+The x64 AVX2 runner generated `tone_converted_ir.raw` in a separate reference
+directory using one 4096-frame block. All variants compare 256-frame blocks
+against this same file.
 
 ## VST (not covered)
 

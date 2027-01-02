@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "dsp/IrRateConversion.h"
+#include "filters/IrCache.h"
 #include "../TestHarness.h"
 
 namespace
@@ -48,9 +49,34 @@ namespace
 
 	void checkPeakAndSum(const Channel& y, size_t peak)
 	{
-		harness.expectEqual(static_cast<size_t>(std::max_element(y.begin(), y.end()) - y.begin()), peak,
+		size_t maximum = 0;
+		for (size_t i = 1; i < y.size(); ++i)
+			if (y[i] > y[maximum])
+				maximum = i;
+		harness.expectEqual(maximum, peak,
 			"an impulse peaks at its device-rate position");
 		harness.expectNear(std::accumulate(y.begin(), y.end(), 0.0), 1, 1e-6, "an impulse keeps unity DC gain");
+	}
+
+	TEST_CASE(IrRateConversionTests, bothTermsOfTheReducedRateRatioAreBounded)
+	{
+		const std::vector<Channel> input{impulse(64, 0)};
+		const auto converted = convertIrRate(input, 64, 768000, 44100);
+		harness.expect(converted.frames == 4 && converted.channels.size() == 1, "147/2560 converts a 768 kHz impulse");
+		harness.require(!irRateConversionSupported(4800012, 44100), "reject 525/57143 before building a kernel");
+		harness.expect(convertIrRate(input, 64, 4800012, 44100).channels.empty(), "unsupported downsampling produces no samples");
+	}
+
+	TEST_CASE(IrRateConversionTests, failedCacheConversionKeepsTheExceptionText)
+	{
+		IrCacheEntry entry;
+		entry.sourceSampleRate = 44100;
+		entry.channels = 1;
+		entry.frames = 2;
+		entry.buffers = {{1.0}};
+		const auto problem = entry.convertTo(48000, JudgedPath{});
+		harness.expect(problem.find(L"IR channel is shorter than declared") != std::wstring::npos,
+			"the cache reports why rate conversion failed");
 	}
 
 	TEST_CASE(IrRateConversionTests, onlyDifferingWholeRatesWithAtMost4096PhasesConvert)

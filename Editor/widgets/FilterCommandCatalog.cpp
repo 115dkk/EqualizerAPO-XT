@@ -14,9 +14,6 @@ namespace FilterCommandCatalog
 {
 namespace
 {
-// Contexts are pinned to the pre-catalog owners of each string so existing
-// translations survive the move (see the header). The factory contexts are
-// spelled out per template entry below.
 constexpr const char* cardContext = "FilterCardModel";
 constexpr const char* pickerContext = "FilterPickerView";
 }
@@ -163,7 +160,7 @@ bool channelSelectionGatesType(const QString& type)
 
 QString badgeIconResource(const QString& type, const QString& badge)
 {
-	// Prefix matching folds the factory's long vocabulary onto the eight
+	// Prefix matching folds the command's long vocabulary onto the eight
 	// response-curve glyphs (LPQ rides with LP, LSC with LS, PEQ/MODAL with
 	// PK); an unparsed biquad ("BQUAD", "IIR") falls through to the Filter
 	// entry's generic peaking curve below, mirroring the picker's fallback.
@@ -216,86 +213,78 @@ const QList<TemplateEntry>& pickerTemplates()
 		// General: the two lines that process nothing themselves. Include stands
 		// here rather than in Control so that it is reached without scrolling
 		// past every filter.
-		{ QT_TRANSLATE_NOOP("CommentFilterGUIFactory", "Comment"), "CommentFilterGUIFactory",
+		{ QT_TRANSLATE_NOOP("CommentFilterTemplate", "Comment"), "CommentFilterTemplate",
 		  "# ", TemplateKind::Literal, nullptr, nullptr },
-		{ QT_TRANSLATE_NOOP("IncludeFilterGUIFactory", "Include (Include configuration file)"), "IncludeFilterGUIFactory",
+		{ QT_TRANSLATE_NOOP("IncludeFilterTemplate", "Include (Include configuration file)"), "IncludeFilterTemplate",
 		  "Include:", TemplateKind::Literal, nullptr, nullptr },
 		// Basic filters
-		{ QT_TRANSLATE_NOOP("PreampFilterGUIFactory", "Preamp (Preamplification)"), "PreampFilterGUIFactory",
+		{ QT_TRANSLATE_NOOP("PreampFilterTemplate", "Preamp (Preamplification)"), "PreampFilterTemplate",
 		  "Preamp: 0 dB", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("PreampFilterGUIFactory", "Basic filters"), "PreampFilterGUIFactory" },
-		// Dither's name has the catalogue's own context, where its translations
-		// are: the command came before its Legacy editor row (#597), so it has
-		// no factory context of its own. The section reuses Preamp's.
+		  QT_TRANSLATE_NOOP("PreampFilterTemplate", "Basic filters"), "PreampFilterTemplate" },
 		{ QT_TRANSLATE_NOOP("FilterCommandCatalog", "Dither (Dither to the device's PCM depth)"), "FilterCommandCatalog",
 		  "Dither: TPDF auto", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("PreampFilterGUIFactory", "Basic filters"), "PreampFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("CopyFilterGUIFactory", "Copy (Copy between channels)"), "CopyFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("PreampFilterTemplate", "Basic filters"), "PreampFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("CopyFilterTemplate", "Copy (Copy between channels)"), "CopyFilterTemplate",
 		  "Copy: ", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("CopyFilterGUIFactory", "Basic filters"), "CopyFilterGUIFactory" },
-		// NewChannel has no legacy factory (the legacy rows are frozen), so
-		// its name has a context of its own; the section reuses Copy's. An
-		// empty "NewChannel:" is a parse error, so the template names one.
+		  QT_TRANSLATE_NOOP("CopyFilterTemplate", "Basic filters"), "CopyFilterTemplate" },
+		// An empty "NewChannel:" is a parse error, so the template names one.
 		{ QT_TRANSLATE_NOOP("FilterCommandCatalog", "NewChannel (Create virtual channels)"), "FilterCommandCatalog",
 		  "NewChannel: VC", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("CopyFilterGUIFactory", "Basic filters"), "CopyFilterGUIFactory" },
+		  QT_TRANSLATE_NOOP("CopyFilterTemplate", "Basic filters"), "CopyFilterTemplate" },
 		// Parametric filters
-		{ QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "Peaking filter"), "BiQuadFilterGUIFactory",
+		{ QT_TRANSLATE_NOOP("BiQuadFilterTemplate", "Peaking filter"), "BiQuadFilterTemplate",
 		  "Filter: ON PK Fc 100 Hz Gain 0 dB Q 10", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "Parametric filters"), "BiQuadFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "Low-pass filter"), "BiQuadFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("BiQuadFilterTemplate", "Parametric filters"), "BiQuadFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("BiQuadFilterTemplate", "Low-pass filter"), "BiQuadFilterTemplate",
 		  "Filter: ON LP Fc 100 Hz", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "Parametric filters"), "BiQuadFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "High-pass filter"), "BiQuadFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("BiQuadFilterTemplate", "Parametric filters"), "BiQuadFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("BiQuadFilterTemplate", "High-pass filter"), "BiQuadFilterTemplate",
 		  "Filter: ON HP Fc 100 Hz", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "Parametric filters"), "BiQuadFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "Band-pass filter"), "BiQuadFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("BiQuadFilterTemplate", "Parametric filters"), "BiQuadFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("BiQuadFilterTemplate", "Band-pass filter"), "BiQuadFilterTemplate",
 		  "Filter: ON BP Fc 100 Hz Q 10", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "Parametric filters"), "BiQuadFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "Low-shelf filter"), "BiQuadFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("BiQuadFilterTemplate", "Parametric filters"), "BiQuadFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("BiQuadFilterTemplate", "Low-shelf filter"), "BiQuadFilterTemplate",
 		  "Filter: ON LS Fc 100 Hz Gain 0 dB", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "Parametric filters"), "BiQuadFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "High-shelf filter"), "BiQuadFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("BiQuadFilterTemplate", "Parametric filters"), "BiQuadFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("BiQuadFilterTemplate", "High-shelf filter"), "BiQuadFilterTemplate",
 		  "Filter: ON HS Fc 100 Hz Gain 0 dB", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "Parametric filters"), "BiQuadFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "Notch filter"), "BiQuadFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("BiQuadFilterTemplate", "Parametric filters"), "BiQuadFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("BiQuadFilterTemplate", "Notch filter"), "BiQuadFilterTemplate",
 		  "Filter: ON NO Fc 100 Hz", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "Parametric filters"), "BiQuadFilterGUIFactory" },
-		// Phase & Time. The all-pass pair moved out of "Parametric filters"
-		// by design (the factory's comment records why); the section holds
-		// the phase-shaping tools wherever their command lives.
-		{ QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "1st-order all-pass"), "BiQuadFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("BiQuadFilterTemplate", "Parametric filters"), "BiQuadFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("BiQuadFilterTemplate", "1st-order all-pass"), "BiQuadFilterTemplate",
 		  "Filter: ON AP Fc 100 Hz Order 1", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "Phase & Time"), "BiQuadFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "2nd-order all-pass"), "BiQuadFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("BiQuadFilterTemplate", "Phase & Time"), "BiQuadFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("BiQuadFilterTemplate", "2nd-order all-pass"), "BiQuadFilterTemplate",
 		  "Filter: ON AP Fc 100 Hz Q 0.707 Order 2", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("BiQuadFilterGUIFactory", "Phase & Time"), "BiQuadFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("DelayFilterGUIFactory", "Delay"), "DelayFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("BiQuadFilterTemplate", "Phase & Time"), "BiQuadFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("DelayFilterTemplate", "Delay"), "DelayFilterTemplate",
 		  "Delay: 0 ms", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("DelayFilterGUIFactory", "Phase & Time"), "DelayFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("SpatialFilterGUIFactory", "Hilbert transform"), "SpatialFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("DelayFilterTemplate", "Phase & Time"), "DelayFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("SpatialFilterTemplate", "Hilbert transform"), "SpatialFilterTemplate",
 		  "Hilbert: Shift=ALL Direction=-90", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("SpatialFilterGUIFactory", "Phase & Time"), "SpatialFilterGUIFactory" },
+		  QT_TRANSLATE_NOOP("SpatialFilterTemplate", "Phase & Time"), "SpatialFilterTemplate" },
 		// Graphic equalizers
-		{ QT_TRANSLATE_NOOP("GraphicEQFilterGUIFactory", "15-band graphic equalizer"), "GraphicEQFilterGUIFactory",
+		{ QT_TRANSLATE_NOOP("GraphicEQFilterTemplate", "15-band graphic equalizer"), "GraphicEQFilterTemplate",
 		  nullptr, TemplateKind::GraphicEQBands15,
-		  QT_TRANSLATE_NOOP("GraphicEQFilterGUIFactory", "Graphic equalizers"), "GraphicEQFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("GraphicEQFilterGUIFactory", "31-band graphic equalizer"), "GraphicEQFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("GraphicEQFilterTemplate", "Graphic equalizers"), "GraphicEQFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("GraphicEQFilterTemplate", "31-band graphic equalizer"), "GraphicEQFilterTemplate",
 		  nullptr, TemplateKind::GraphicEQBands31,
-		  QT_TRANSLATE_NOOP("GraphicEQFilterGUIFactory", "Graphic equalizers"), "GraphicEQFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("GraphicEQFilterGUIFactory", "Graphic equalizer with variable bands"), "GraphicEQFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("GraphicEQFilterTemplate", "Graphic equalizers"), "GraphicEQFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("GraphicEQFilterTemplate", "Graphic equalizer with variable bands"), "GraphicEQFilterTemplate",
 		  "GraphicEQ: ", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("GraphicEQFilterGUIFactory", "Graphic equalizers"), "GraphicEQFilterGUIFactory" },
+		  QT_TRANSLATE_NOOP("GraphicEQFilterTemplate", "Graphic equalizers"), "GraphicEQFilterTemplate" },
 		// Advanced filters
-		{ QT_TRANSLATE_NOOP("ConvolutionFilterGUIFactory", "Convolution (Convolution with impulse response)"), "ConvolutionFilterGUIFactory",
+		{ QT_TRANSLATE_NOOP("ConvolutionFilterTemplate", "Convolution (Convolution with impulse response)"), "ConvolutionFilterTemplate",
 		  "Convolution:", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("ConvolutionFilterGUIFactory", "Advanced filters"), "ConvolutionFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("MultiConvolutionFilterGUIFactory", "MultiConvolution (BRIR / multi-input synthesis convolution)"), "MultiConvolutionFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("ConvolutionFilterTemplate", "Advanced filters"), "ConvolutionFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("MultiConvolutionFilterTemplate", "MultiConvolution (BRIR / multi-input synthesis convolution)"), "MultiConvolutionFilterTemplate",
 		  "MultiConvolution:", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("MultiConvolutionFilterGUIFactory", "Advanced filters"), "MultiConvolutionFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("LoudnessCorrectionFilterGUIFactory", "Loudness correction"), "LoudnessCorrectionFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("MultiConvolutionFilterTemplate", "Advanced filters"), "MultiConvolutionFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("LoudnessCorrectionFilterTemplate", "Loudness correction"), "LoudnessCorrectionFilterTemplate",
 		  "LoudnessCorrection: State 1 ReferenceLevel 0 ReferenceOffset 0 Attenuation 1.0", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("LoudnessCorrectionFilterGUIFactory", "Advanced filters"), "LoudnessCorrectionFilterGUIFactory" },
+		  QT_TRANSLATE_NOOP("LoudnessCorrectionFilterTemplate", "Advanced filters"), "LoudnessCorrectionFilterTemplate" },
 		// Effects. Every row has the catalogue's own section context: the
 		// pickers group by the translated text, so one section must be one
 		// string.
@@ -320,52 +309,48 @@ const QList<TemplateEntry>& pickerTemplates()
 		{ QT_TRANSLATE_NOOP("FilterCommandCatalog", "Limiter"), "FilterCommandCatalog",
 		  "Limiter: Ceiling -3 dB Release 70 ms", TemplateKind::Literal,
 		  QT_TRANSLATE_NOOP("FilterCommandCatalog", "Effects"), "FilterCommandCatalog" },
-		{ QT_TRANSLATE_NOOP("SpatialFilterGUIFactory", "Velvet decorrelator"), "SpatialFilterGUIFactory",
+		{ QT_TRANSLATE_NOOP("SpatialFilterTemplate", "Velvet decorrelator"), "SpatialFilterTemplate",
 		  "Velvet: Mode=Dynamic Amount=100% Length=27.5625ms Density=1088.435/s Evolution=5s Transition=250ms Decay=-60dB Variation=2050083136",
 		  TemplateKind::Literal,
 		  QT_TRANSLATE_NOOP("FilterCommandCatalog", "Effects"), "FilterCommandCatalog" },
 		// Plugins
-		{ QT_TRANSLATE_NOOP("VSTPluginFilterGUIFactory", "VST plugin"), "VSTPluginFilterGUIFactory",
+		{ QT_TRANSLATE_NOOP("VSTPluginFilterTemplate", "VST plugin"), "VSTPluginFilterTemplate",
 		  "VSTPlugin:", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("VSTPluginFilterGUIFactory", "Plugins"), "VSTPluginFilterGUIFactory" },
+		  QT_TRANSLATE_NOOP("VSTPluginFilterTemplate", "Plugins"), "VSTPluginFilterTemplate" },
 		// Speaker management
-		{ QT_TRANSLATE_NOOP("SubwooferRoutingFilterGUIFactory", "Subwoofer routing (crossover + LFE routing)"), "SubwooferRoutingFilterGUIFactory",
+		{ QT_TRANSLATE_NOOP("SubwooferRoutingFilterTemplate", "Subwoofer routing (crossover + LFE routing)"), "SubwooferRoutingFilterTemplate",
 		  nullptr, TemplateKind::SubwooferRoutingDefaultState,
-		  QT_TRANSLATE_NOOP("SubwooferRoutingFilterGUIFactory", "Speaker management"), "SubwooferRoutingFilterGUIFactory" },
+		  QT_TRANSLATE_NOOP("SubwooferRoutingFilterTemplate", "Speaker management"), "SubwooferRoutingFilterTemplate" },
 		{ QT_TRANSLATE_NOOP("FilterCommandCatalog", "Spatial objects (spatial sound on your speaker layout)"), "FilterCommandCatalog",
 		  "SpatialObjects: Layout 7.1.4", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("SubwooferRoutingFilterGUIFactory", "Speaker management"), "SubwooferRoutingFilterGUIFactory" },
-		// Control and Branching close the list (the sort-last rule the
-		// Expression factory used to carry).
-		{ QT_TRANSLATE_NOOP("ExpressionFilterGUIFactory", "Eval (Evaluate expression)"), "ExpressionFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("SubwooferRoutingFilterTemplate", "Speaker management"), "SubwooferRoutingFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("ExpressionFilterTemplate", "Eval (Evaluate expression)"), "ExpressionFilterTemplate",
 		  "Eval: ", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("ExpressionFilterGUIFactory", "Control"), "ExpressionFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("DeviceFilterGUIFactory", "Device (Select device)"), "DeviceFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("ExpressionFilterTemplate", "Control"), "ExpressionFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("DeviceFilterTemplate", "Device (Select device)"), "DeviceFilterTemplate",
 		  "Device: all", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("DeviceFilterGUIFactory", "Control"), "DeviceFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("ChannelFilterGUIFactory", "Channel (Select channels)"), "ChannelFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("DeviceFilterTemplate", "Control"), "DeviceFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("ChannelFilterTemplate", "Channel (Select channels)"), "ChannelFilterTemplate",
 		  "Channel: all", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("ChannelFilterGUIFactory", "Control"), "ChannelFilterGUIFactory" },
-		// Send sits with Device and Channel (maintainer decision 4); it has no
-		// legacy factory either, so its name has the catalogue's own context.
+		  QT_TRANSLATE_NOOP("ChannelFilterTemplate", "Control"), "ChannelFilterTemplate" },
 		{ QT_TRANSLATE_NOOP("FilterCommandCatalog", "Send (Send channels to another endpoint)"), "FilterCommandCatalog",
 		  "Send:", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("ChannelFilterGUIFactory", "Control"), "ChannelFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("StageFilterGUIFactory", "Stage (Select processing stage)"), "StageFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("ChannelFilterTemplate", "Control"), "ChannelFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("StageFilterTemplate", "Stage (Select processing stage)"), "StageFilterTemplate",
 		  "Stage: post-mix", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("StageFilterGUIFactory", "Control"), "StageFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("ExpressionFilterGUIFactory", "If (Begin conditional section)"), "ExpressionFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("StageFilterTemplate", "Control"), "StageFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("ExpressionFilterTemplate", "If (Begin conditional section)"), "ExpressionFilterTemplate",
 		  "If: ", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("ExpressionFilterGUIFactory", "Branching"), "ExpressionFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("ExpressionFilterGUIFactory", "ElseIf (Alternative condition)"), "ExpressionFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("ExpressionFilterTemplate", "Branching"), "ExpressionFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("ExpressionFilterTemplate", "ElseIf (Alternative condition)"), "ExpressionFilterTemplate",
 		  "ElseIf: ", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("ExpressionFilterGUIFactory", "Branching"), "ExpressionFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("ExpressionFilterGUIFactory", "Else (Fallback section)"), "ExpressionFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("ExpressionFilterTemplate", "Branching"), "ExpressionFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("ExpressionFilterTemplate", "Else (Fallback section)"), "ExpressionFilterTemplate",
 		  "Else:", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("ExpressionFilterGUIFactory", "Branching"), "ExpressionFilterGUIFactory" },
-		{ QT_TRANSLATE_NOOP("ExpressionFilterGUIFactory", "EndIf (End conditional section)"), "ExpressionFilterGUIFactory",
+		  QT_TRANSLATE_NOOP("ExpressionFilterTemplate", "Branching"), "ExpressionFilterTemplate" },
+		{ QT_TRANSLATE_NOOP("ExpressionFilterTemplate", "EndIf (End conditional section)"), "ExpressionFilterTemplate",
 		  "EndIf:", TemplateKind::Literal,
-		  QT_TRANSLATE_NOOP("ExpressionFilterGUIFactory", "Branching"), "ExpressionFilterGUIFactory" }
+		  QT_TRANSLATE_NOOP("ExpressionFilterTemplate", "Branching"), "ExpressionFilterTemplate" }
 	};
 	return entries;
 }

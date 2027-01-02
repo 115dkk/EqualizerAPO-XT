@@ -13,6 +13,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <utility>
@@ -30,6 +31,8 @@
 #include "asio/HostEditServer.h"
 #include "filters/VSTPluginCommand.h"
 #include "platform/windows/WindowsPath.h"
+#include "runtime/lifetime/ScopeExit.h"
+#include "vst/PluginUiThread.h"
 #include "vst/winehost/EditWire.h"
 
 namespace
@@ -121,6 +124,34 @@ TEST_CASE(HostEditServerTests, openRetriesModuleRefusalsButNotFaults)
 		expectStatus(harness, requireExchange(harness, client, static_cast<uint32_t>(RequestKind::Open),
 			encodeOpenRequest(request), "module Open"), ReplyStatus::PluginFailed, "Open reports module failure");
 	});
+	closeSession(harness, client);
+}
+
+TEST_CASE(HostEditServerTests, aHostDispatchExceptionDoesNotBlameThePlugin)
+{
+	struct BrokenRunner final : PluginUiThread::Runner
+	{
+		bool isUiThread() const override { return false; }
+		bool call(const std::function<void()>&) override { throw std::runtime_error("dispatch failed"); }
+		bool post(std::function<void()>) override { return false; }
+	} runner;
+	PluginUiThread::setRunner(&runner);
+	SCOPE_EXIT { PluginUiThread::setRunner(nullptr); };
+	EditServerFixture fixture;
+	EditClient client = fixture.connect();
+	hello(harness, client);
+	const auto payload = encodeOpenRequest({48000.0, 2, 0,
+		toWire(commandText(pathutil::exeDirectory() + L"\\TestVst2Plugin.dll"))});
+	const auto open = [&] {
+		return requireExchange(harness, client, static_cast<uint32_t>(RequestKind::Open), payload, "Open");
+	};
+	const auto legacy = open();
+	expectStatus(harness, legacy, ReplyStatus::PluginFailed, "old clients recognize a failure");
+	harness.expect(decodeFailure(legacy.payload) == u"The edit host could not process the request.",
+		"the error identifies the host");
+	expectStatus(harness, requireExchange(harness, client, static_cast<uint32_t>(RequestKind::EnableExtendedStatus),
+		encodeEmptyPayload(), "extended status"), ReplyStatus::Ok, "status extension succeeds");
+	harness.expectEqual(open().kindOrStatus, uint32_t{6}, "new clients can distinguish host and plug-in faults");
 	closeSession(harness, client);
 }
 

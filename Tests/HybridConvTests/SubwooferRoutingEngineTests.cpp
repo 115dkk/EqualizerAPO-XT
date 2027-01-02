@@ -20,7 +20,7 @@
 #include <windows.h>
 
 #include "engine/FilterEngine.h"
-#include "filters/FilterFactoryRegistry.h"
+#include "filters/ConfigCommands.h"
 #include "SubwooferRouting/Preset.h"
 #include "SubwooferRouting/StateCodec.h"
 #include "SubwooferRouting/State.h"
@@ -143,8 +143,8 @@ std::vector<double> runEngine(
 		const size_t offset =
 			static_cast<size_t>(block) * kBlockFrames * channels;
 		engine.process(
-			output.data() + offset,
-			input.data() + offset,
+			&output[offset],
+			&input[offset],
 			kBlockFrames);
 	}
 
@@ -354,12 +354,12 @@ private:
 TEST_CASE(SubwooferRoutingEngineTests, testCommandRecognition)
 {
 	harness.expectTrue(
-		FilterFactoryRegistry::canonicalCommand(L"SubwooferRouting")
+		config::canonicalCommand(L"SubwooferRouting")
 			== std::wstring(L"SubwooferRouting"),
 		"SubwooferRouting must resolve to its canonical engine command");
 
 	const std::set<std::wstring>& commands =
-		FilterFactoryRegistry::knownConfigCommands();
+		config::knownConfigCommands();
 	harness.expectTrue(
 		commands.find(L"SubwooferRouting") != commands.end(),
 		"knownConfigCommands must contain SubwooferRouting");
@@ -632,8 +632,8 @@ void testInvalidStateDoesNotMute(const SuiteFixture& fixture)
 		const size_t offset =
 			static_cast<size_t>(block) * kBlockFrames * kFiveChannels;
 		engine.process(
-			output.data() + offset,
-			input.data() + offset,
+			&output[offset],
+			&input[offset],
 			kBlockFrames);
 	}
 

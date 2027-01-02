@@ -67,6 +67,9 @@ inline constexpr char OpenFiles[] = "openFiles";
 inline constexpr char TabIndex[] = "tabIndex";
 inline constexpr char RecentFiles[] = "recentFiles";
 inline constexpr char MigrationNoticeShown[] = "interface/migrationNoticeShown";
+inline constexpr char RowPrefs[] = "rowPrefs";
+inline constexpr char ScrollX[] = "scrollX";
+inline constexpr char ScrollY[] = "scrollY";
 inline constexpr char VstLastDir[] = "vst/lastDir";
 }
 
@@ -91,6 +94,15 @@ inline void setTemporaryRoot(const QString& root)
 {
 	temporaryRoot() = QDir::cleanPath(root);
 	QDir().mkpath(temporaryRoot());
+}
+
+inline QString configDirectory()
+{
+	const QString directory = temporaryRoot().isEmpty()
+		? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/config")
+		: QDir(temporaryRoot()).filePath(QStringLiteral("config"));
+	QDir().mkpath(directory);
+	return directory;
 }
 
 inline QString path(const wchar_t* registryPath)

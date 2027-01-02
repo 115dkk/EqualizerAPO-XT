@@ -22,7 +22,7 @@
 #include <vector>
 
 // Single owner of the "MultiConvolution:" config-line grammar, shared by the
-// engine factory and the Editor GUI. Two forms are accepted:
+// engine reader and the Editor GUI. Two forms are accepted:
 //
 //   MultiConvolution: <target>=<summand>[+<summand>...] [<target>=... ...] <path>
 //   MultiConvolution: <target> <path>                        (simple form)
@@ -89,13 +89,6 @@ struct MultiConvolutionCommand
 	// Returns true only when command is "MultiConvolution" and the parameters
 	// carry at least one mapping and a non-empty path.
 	static bool parse(const std::wstring& command, const std::wstring& parameters, MultiConvolutionCommand& out);
-
-	// Adds the channels this line writes to a configuration's channel list,
-	// as MultiConvolutionFilter declares them to the engine: every mapping's
-	// target, an existing channel or a new virtual one
-	// (ChannelLayout::declare). The Editor's channel propagation calls this,
-	// so a line below can select a channel this line created (audit #348 A2).
-	void declareChannels(std::vector<std::wstring>& channelNames) const;
 
 private:
 	// serialize() returns a reference, so the composed string is cached here.

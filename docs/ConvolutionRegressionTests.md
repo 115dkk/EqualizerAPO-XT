@@ -14,11 +14,13 @@ This project now has a small framework-free regression test executable at
 
 ## Local Run
 
-Build the common library, build the test executable, then run it:
+After [setting up the dependencies](LocalDependencySetup.md), run these
+commands from the repository root in a Visual Studio 2026 Developer PowerShell:
 
 ```powershell
-& 'C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\MSBuild\Current\Bin\amd64\MSBuild.exe' Common.vcxproj /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m
-& 'C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\MSBuild\Current\Bin\amd64\MSBuild.exe' Tests\HybridConvTests\HybridConvTests.vcxproj /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m
+msbuild Common.vcxproj /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m
+msbuild SubwooferRoutingCore\SubwooferRoutingCore.vcxproj /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m
+msbuild Tests\HybridConvTests\HybridConvTests.vcxproj /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m
 & .\Tests\HybridConvTests\x64\Release\HybridConvTests.exe
 ```
 

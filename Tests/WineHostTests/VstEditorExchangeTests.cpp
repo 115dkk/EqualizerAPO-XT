@@ -7,6 +7,10 @@
 #include "../TestHarness.h"
 #include "Editor/widgets/cards/VstEditorExchange.h"
 
+#include <filesystem>
+#include <fstream>
+#include <string>
+
 namespace
 {
 using namespace eapo::vst::editwire;
@@ -154,6 +158,27 @@ TEST_CASE(EditWireTests, editorStateIsReadAfterAnEndedChange)
 		exchange.stateRead();
 	}
 }
+
+#ifndef __ANDROID__
+TEST_CASE(EditWireTests, runtimePictureMatchesTheEditor)
+{
+	// The Linux suite cannot import the Android app or run the patched Wine display driver.
+	const auto root = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path();
+	const auto contains = [&](const char* file, const char* declaration) {
+		std::ifstream input(root / file);
+		for (std::string line; std::getline(input, line); )
+			if (line.find(declaration) != std::string::npos)
+				return true;
+		return false;
+	};
+	harness.expect(contains("Editor/android/src/dev/eqapoxt/app/VstEditTransfer.kt", "panelPictureBytes = 2560 * 1600 * 4"),
+		"the shared picture holds the runtime desktop");
+	harness.expect(contains("android/runtime/wine-app-layout.patch", "mode.dmPelsWidth = 2560;")
+		&& contains("android/runtime/wine-app-layout.patch", "mode.dmPelsHeight = 1600;"), "Wine uses the same desktop");
+	harness.expect(!fittingEditorScale({2560, 1600}, 2.0) && fittingEditorScale({2560, 1601}, 2.0)
+		&& fittingEditorScale({2561, 1600}, 2.0), "the editor fits the whole desktop and no more");
+}
+#endif
 
 TEST_CASE(EditWireTests, editorThatDoesNotFitOpensSmaller)
 {

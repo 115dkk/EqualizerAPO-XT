@@ -20,6 +20,7 @@
 #include <QTemporaryDir>
 
 #include "Editor/ConfigFileCodec.h"
+#include "engine/ConfigurationFileReader.h"
 #include "platform/windows/FileSharingRetry.h"
 #include "platform/windows/Win32Resource.h"
 
@@ -169,6 +170,23 @@ TEST_CASE(EditorLogicTests, testConfigFileCodecPreservesExistingFileWhenAtomicRe
 	QFile preserved(path);
 	requireTrue(preserved.open(QIODevice::ReadOnly), "atomic-save test reopens the original file");
 	expectEqual(QString::fromUtf8(preserved.readAll()), "original", "failed atomic replacement preserves the original contents");
+}
+
+TEST_CASE(EditorLogicTests, testConfigFileCodecRejectsOversizedFile)
+{
+	QTemporaryDir dir;
+	requireTrue(dir.isValid(), "temporary configuration folder created");
+	const QString path = dir.filePath("oversized.txt");
+	constexpr qint64 bytes = configfile::kMaximumConfigurationBytes + 1;
+	QFile file(path);
+	requireTrue(file.open(QIODevice::WriteOnly) && file.resize(bytes), "oversized configuration created");
+	file.close();
+
+	const auto result = ConfigFileCodec::readConfig(path);
+	expectFalse(result.ok, "readConfig refuses a file larger than the engine limit");
+	expectTrue(result.lines.isEmpty(), "an oversized file supplies no editable lines");
+	expectEqual(result.errorMessage, QString::fromStdWString(configfile::configurationSizeProblem(path.toStdWString(), bytes)),
+		"the error dialog receives the engine's size refusal");
 }
 
 TEST_CASE(EditorLogicTests, testConfigFileCodecRejectsPartialRead)

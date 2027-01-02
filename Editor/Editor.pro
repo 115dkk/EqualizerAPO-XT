@@ -5,7 +5,7 @@
 #-------------------------------------------------
 
 QT       += core gui
-# QGuiApplicationPrivate::qtGuiThreadPool (helpers/PluginLoadQueue.cpp).
+# QGuiApplicationPrivate::qtGuiThreadPool (vst/PluginLoadQueue.cpp).
 win32: QT += gui-private
 
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
@@ -66,12 +66,10 @@ SOURCES += main.cpp\
 	../services/update/VelopackBootstrap.cpp \
 	../services/update/UpdateLeftovers.cpp \
 	../parser/LogicalOperators.cpp \
-	IFilterGUIFactory.cpp \
-	FilterGUIFactoryRegistry.cpp \
+	guis/LegacyRows.cpp \
+	guis/VolumeWatcher.cpp \
 	IFilterGUI.cpp \
 	guis/PreampFilterGUI.cpp \
-	guis/PreampFilterGUIFactory.cpp \
-	guis/CommentFilterGUIFactory.cpp \
 	guis/CommentFilterGUI.cpp \
 	FilterTable.cpp \
 	FilterTableParts/FilterTable.Clipboard.cpp \
@@ -81,10 +79,11 @@ SOURCES += main.cpp\
 	FilterTableParts/FilterTable.Mouse.cpp \
 	../filters/PreampCommand.cpp \
 	../filters/PreampFilter.cpp \
-	../filters/PreampFilterFactory.cpp \
+	../filters/ReadPreamp.cpp \
 	../runtime/ipc/SendRing.cpp \
 	../runtime/ipc/SendResampler.cpp \
 	../runtime/ipc/EngineBeacon.cpp \
+	../runtime/ipc/NamedSection.cpp \
 	../runtime/ipc/TailBeacon.cpp \
 	../runtime/ipc/SpatialBeacon.cpp \
 	../runtime/ipc/SendRingWin32.cpp \
@@ -105,7 +104,6 @@ SOURCES += main.cpp\
 	FilterTableRow.cpp \
 	FilterTemplate.cpp \
 	guis/DeviceFilterGUI.cpp \
-	guis/DeviceFilterGUIFactory.cpp \
 	../devices/DeviceAPOInfo.cpp \
 	../devices/DeviceAPOInfo.Change.cpp \
 	../devices/DeviceUninstallSweep.cpp \
@@ -123,78 +121,74 @@ SOURCES += main.cpp\
 	../devices/ReportedOperation.cpp \
 	guis/DeviceFilterGUIDialog.cpp \
 	../filters/DeviceCommand.cpp \
-	../filters/DeviceFilterFactory.cpp \
+	../filters/ReadDevice.cpp \
 	guis/ChannelFilterGUIDialog.cpp \
 	guis/ChannelFilterGUI.cpp \
-	guis/ChannelFilterGUIFactory.cpp \
 	guis/BiQuadFilterGUI.cpp \
 	guis/BiQuadWidthConversion.cpp \
 	../filters/BiQuad.cpp \
 	../filters/BiQuadCommand.cpp \
 	../filters/BiQuadFilter.cpp \
-	../filters/BiQuadFilterFactory.cpp \
-	guis/BiQuadFilterGUIFactory.cpp \
-	guis/CopyFilterGUIFactory.cpp \
+	../filters/ReadBiQuad.cpp \
 	guis/CopyFilterGUI.cpp \
 	guis/CopyFilterGUIConnectionItem.cpp \
 	guis/CopyFilterGUIChannelItem.cpp \
 	../filters/CopyCommand.cpp \
 	../filters/CopyFilter.cpp \
-	../filters/CopyFilterFactory.cpp \
+	../filters/ReadCopy.cpp \
 	../filters/SendCommand.cpp \
 	../filters/SendFilter.cpp \
-	../filters/SendFilterFactory.cpp \
+	../filters/ReadSend.cpp \
 	../filters/SpatialObjectsCommand.cpp \
 	../filters/SpatialObjectsFilter.cpp \
-	../filters/SpatialObjectsFilterFactory.cpp \
+	../filters/ReadSpatialObjects.cpp \
 	../filters/SendLink.cpp \
 	../filters/DitherCommand.cpp \
 	../filters/DitherFilter.cpp \
 	../filters/DynamicsCommand.cpp \
 	../filters/DynamicsFilter.cpp \
-	../filters/DitherFilterFactory.cpp \
+	../filters/ReadDynamics.cpp \
+	../filters/ReadDither.cpp \
 	../filters/dither/AirwindowsDither.cpp \
 	../filters/dither/DitherKernels.cpp \
-	../engine/IFilter.cpp \
 	guis/CopyFilterGUIScene.cpp \
 	guis/CopyFilterGUIForm.cpp \
 	guis/CopyFilterGUIRow.cpp \
-	helpers/GUIChannelHelper.cpp \
+	devices/ChannelConfigurations.cpp \
 	../audio/ChannelPairs.cpp \
 	../audio/ChannelLayout.cpp \
 	guis/DelayFilterGUI.cpp \
-	guis/DelayFilterGUIFactory.cpp \
 	guis/DitherFilterGUI.cpp \
-	guis/DitherFilterGUIFactory.cpp \
 	../filters/DelayCommand.cpp \
 	../filters/DelayFilter.cpp \
-	../filters/DelayFilterFactory.cpp \
+	../filters/ReadDelay.cpp \
 	guis/IncludeFilterGUI.cpp \
-	guis/IncludeFilterGUIFactory.cpp \
-	helpers/GUIHelper.cpp \
+	dialogs/FileDialogs.cpp \
+	ColorScheme.cpp \
+	InterfacePreferences.cpp \
 	../platform/qt/TintedIcon.cpp \
-	helpers/FileDialogShellMenu.cpp \
-	helpers/PanelFeedEngine.cpp \
-	helpers/PanelPreviewFeeder.cpp \
-	helpers/PluginUiThreadBridge.cpp \
-	helpers/PluginLoadQueue.cpp \
-	helpers/BackgroundProbe.cpp \
-	helpers/PointSizeDpi.cpp \
-	helpers/SpinBoxEditFieldFix.cpp \
+	dialogs/FileDialogShellMenu.cpp \
+	vst/PanelFeedEngine.cpp \
+	vst/PanelPreviewFeeder.cpp \
+	vst/PluginUiThreadBridge.cpp \
+	vst/PluginLoadQueue.cpp \
+	widgets/cards/BackgroundProbe.cpp \
+	widgets/PointSizeDpi.cpp \
+	widgets/SpinBoxEditFieldFix.cpp \
 	../services/app/QtAppBootstrap.cpp \
-	helpers/VstChunkScan.cpp \
-	helpers/VstChunkState.cpp \
-	helpers/VstPanelCrashMarker.cpp \
+	../services/app/EditorStartup.cpp \
+	vst/VstChunkScan.cpp \
+	vst/VstChunkState.cpp \
+	vst/VstPanelCrashMarker.cpp \
 	widgets/ResizingLineEdit.cpp \
 	widgets/ChannelGraphScene.cpp \
 	widgets/ChannelGraphItem.cpp \
 	guis/ChannelFilterGUIScene.cpp \
 	guis/ChannelFilterGUIChannelItem.cpp \
-	guis/GraphicEQFilterGUIFactory.cpp \
 	guis/GraphicEQFilterGUI.cpp \
 	../filters/GraphicEQCommand.cpp \
 	../filters/GraphicEQFilter.cpp \
-	../filters/GraphicEQFilterFactory.cpp \
+	../filters/ReadGraphicEQ.cpp \
 	../libHybridConv-0.1.1/libHybridConv_eapo.cpp \
 	../dsp/FftwPlanningPolicy.cpp \
 	../dsp/DelayLine.cpp \
@@ -212,13 +206,9 @@ SOURCES += main.cpp\
 	guis/GraphicEQFilterGUIView.cpp \
 	widgets/FrequencyPlotScene.cpp \
 	widgets/CompactToolBar.cpp \
-	guis/ConvolutionFilterGUIFactory.cpp \
 	guis/ConvolutionFilterGUI.cpp \
-	guis/MultiConvolutionFilterGUIFactory.cpp \
 	guis/MultiConvolutionFilterGUI.cpp \
-	guis/SpatialFilterGUIFactory.cpp \
-	guis/SubwooferRoutingFilterGUIFactory.cpp \
-	helpers/DisableWheelFilter.cpp \
+	widgets/DisableWheelFilter.cpp \
 	widgets/EscapableLineEdit.cpp \
 	MainWindow.cpp \
 	MainWindowParts/MainWindow.Analysis.cpp \
@@ -247,9 +237,8 @@ SOURCES += main.cpp\
 	diagnostics/FrameHitTestProbe.cpp \
 	diagnostics/SkinSwitchStorm.cpp \
 	ConfigFileCodec.cpp \
+	ConfigFileCodecWindows.cpp \
 	guis/StageFilterGUI.cpp \
-	guis/StageFilterGUIFactory.cpp \
-	guis/ExpressionFilterGUIFactory.cpp \
 	widgets/ResizeCorner.cpp \
 	analysis/AnalysisRequestFence.cpp \
 	analysis/AnalysisResponse.cpp \
@@ -260,24 +249,24 @@ SOURCES += main.cpp\
 	../engine/FilterEngine.Process.cpp \
 	../engine/FilterEngine.Runtime.cpp \
 	../engine/ConfigWatcher.cpp \
-	../filters/FilterFactoryRegistry.cpp \
+	../filters/ConfigCommands.cpp \
 	../engine/FilterConfiguration.cpp \
 	../engine/ChannelRoutingPlan.cpp \
 	../filters/ChannelCommand.cpp \
-	../filters/ChannelFilterFactory.cpp \
+	../filters/ReadChannel.cpp \
 	../filters/ExpressionCommand.cpp \
-	../filters/ExpressionFilterFactory.cpp \
+	../filters/ReadExpression.cpp \
 	../filters/IfCommand.cpp \
-	../filters/IfFilterFactory.cpp \
+	../filters/ReadIf.cpp \
 	../filters/StageCommand.cpp \
-	../filters/StageFilterFactory.cpp \
+	../filters/ReadStage.cpp \
 	../filters/ConvolutionCommand.cpp \
-	../filters/ConvolutionFilterFactory.cpp \
+	../filters/ReadConvolution.cpp \
 	../filters/IIRCommand.cpp \
 	../filters/IIRFilter.cpp \
-	../filters/IIRFilterFactory.cpp \
+	../filters/ReadIIR.cpp \
 	../filters/IncludeCommand.cpp \
-	../filters/IncludeFilterFactory.cpp \
+	../filters/ReadInclude.cpp \
 	../filters/ChannelFilter.cpp \
 	../filters/ConvolutionFilter.cpp \
 	../filters/ImpulseResponseConvolver.cpp \
@@ -285,13 +274,13 @@ SOURCES += main.cpp\
 	../services/security/ConfigPathPolicy.cpp \
 	../filters/MultiConvolutionCommand.cpp \
 	../filters/MultiConvolutionFilter.cpp \
-	../filters/MultiConvolutionFilterFactory.cpp \
+	../filters/ReadMultiConvolution.cpp \
 	../filters/NewChannelCommand.cpp \
 	../filters/NewChannelFilter.cpp \
-	../filters/NewChannelFilterFactory.cpp \
+	../filters/ReadNewChannel.cpp \
 	../filters/subwooferRouting/SubwooferRoutingCommand.cpp \
 	../filters/subwooferRouting/SubwooferRoutingFilter.cpp \
-	../filters/subwooferRouting/SubwooferRoutingFilterFactory.cpp \
+	../filters/subwooferRouting/ReadSubwooferRouting.cpp \
 	../SubwooferRoutingCore/src/Compiler.cpp \
 	../SubwooferRoutingCore/src/Crossover.cpp \
 	../SubwooferRoutingCore/src/Graph.cpp \
@@ -302,9 +291,9 @@ SOURCES += main.cpp\
 	../SubwooferRoutingCore/src/Text.cpp \
 	../filters/HilbertCommand.cpp \
 	../filters/HilbertFilter.cpp \
-	../filters/HilbertFilterFactory.cpp \
+	../filters/ReadHilbert.cpp \
 	../filters/EffectCommands.cpp \
-	../filters/EffectFilterFactory.cpp \
+	../filters/ReadEffect.cpp \
 	../filters/ToneEffectFilter.cpp \
 	../filters/HarmonicsFilter.cpp \
 	../filters/StereoWidthFilter.cpp \
@@ -316,7 +305,7 @@ SOURCES += main.cpp\
 	../filters/effects/HalfBand.cpp \
 	../filters/VelvetCommand.cpp \
 	../filters/VelvetFilter.cpp \
-	../filters/VelvetFilterFactory.cpp \
+	../filters/ReadVelvet.cpp \
 	../filters/velvet/VelvetProcessor.cpp \
 	../engine/ConfigurationFileReader.cpp \
 	../engine/ConfigurationFileReaderCommon.cpp \
@@ -345,16 +334,16 @@ SOURCES += main.cpp\
 	../vst/VST3Lifecycle.cpp \
 	../vst/VST3SpeakerMapping.cpp \
 	guis/VSTPluginFilterGUI.cpp \
-	guis/VSTPluginFilterGUIFactory.cpp \
 	guis/VSTPluginFilterGUIDialog.cpp \
 	../filters/VSTPluginCommand.cpp \
 	../filters/VSTChannelPlan.cpp \
 	../filters/VSTPluginFilter.cpp \
-	../filters/VSTPluginFilterFactory.cpp \
+	../filters/ReadVSTPlugin.cpp \
 	../vst/PluginUiThread.cpp \
 	../vst/FaultQuarantine.cpp \
 	../vst/InstanceBringUp.cpp \
 	../vst/PanelOpening.cpp \
+	../vst/PluginOpening.cpp \
 	../vst/VSTPluginInstance.cpp \
 	../vst/VST2Instance.cpp \
 	../vst/VST3Instance.cpp \
@@ -363,14 +352,13 @@ SOURCES += main.cpp\
 	../vst/VST3Instance.State.cpp \
 	../diagnostics/performance/PerfProfile.cpp \
 	guis/LoudnessCorrectionFilterGUI.cpp \
-	guis/LoudnessCorrectionFilterGUIFactory.cpp \
 	../filters/loudnessCorrection/LoudnessCorrectionCommand.cpp \
 	../filters/loudnessCorrection/LoudnessCorrectionFilter.cpp \
-	../filters/loudnessCorrection/LoudnessCorrectionFilterFactory.cpp \
+	../filters/loudnessCorrection/ReadLoudnessCorrection.cpp \
 	../filters/loudnessCorrection/VolumeController.cpp \
 	guis/LoudnessCorrectionFilterGUIDialog.cpp \
-	helpers/CrashHandler.cpp \
-	helpers/QtSndfileHandle.cpp \
+	../services/diagnostics/CrashHandler.cpp \
+	audio/QtSndfileHandle.cpp \
 	gallery/GalleryAnalysisPointer.cpp \
 	gallery/GalleryGates.cpp \
 	gallery/GalleryKnobSpecimen.cpp \
@@ -426,9 +414,9 @@ SOURCES += main.cpp\
 	widgets/cards/SpatialObjectsCardEditor.cpp \
 	widgets/cards/SpatialObjectsCardModel.cpp \
 	widgets/cards/DeviceSelectionModel.cpp \
-	widgets/cards/FilterCardEditorFactory.cpp \
+	widgets/cards/CardEditors.cpp \
 	widgets/cards/DelayCardEditor.cpp \
-	widgets/cards/FilterCardEditorRegistry.cpp \
+	widgets/cards/CardSelection.cpp \
 	widgets/cards/FileReferenceController.Dialogs.cpp \
 	widgets/cards/FileReferenceController.Probe.cpp \
 	widgets/cards/FileReferenceController.cpp \
@@ -462,6 +450,8 @@ SOURCES += main.cpp\
 	widgets/cards/VSTSlotFillRail.cpp \
 	widgets/cards/VSTRowDocument.cpp \
 	widgets/cards/VSTPluginSession.cpp \
+	widgets/cards/VSTPluginStatus.cpp \
+	widgets/cards/VSTLibraryReplacement.cpp \
 	widgets/cards/VSTPanelIntent.cpp \
 	widgets/cards/VSTCardEditor.cpp \
 	widgets/ElidedLabel.cpp \
@@ -548,41 +538,43 @@ HEADERS  += \
 	../services/update/VelopackBootstrap.h \
 	../services/update/UpdateLeftovers.h \
 	../parser/LogicalOperators.h \
-	IFilterGUIFactory.h \
-	FilterGUIFactoryRegistry.h \
+	guis/LegacyRows.h \
+	guis/VolumeWatcher.h \
 	../services/settings/EditorSettings.h \
-	helpers/GUIHelper.h \
-	helpers/FileDialogShellMenu.h \
-	helpers/PanelFeedEngine.h \
-	helpers/PanelMonitorGate.h \
-	helpers/PanelPreviewFeeder.h \
-	helpers/PluginUiThreadBridge.h \
-	helpers/PluginLoadQueue.h \
-	helpers/BackgroundProbe.h \
-	helpers/TroubleshootingNotices.h \
-	helpers/WindowFrameHitTest.h \
-	helpers/PointSizeDpi.h \
-	helpers/SpinBoxEditFieldFix.h \
+	dialogs/FileDialogs.h \
+	ColorScheme.h \
+	InterfacePreferences.h \
+	dialogs/FileDialogShellMenu.h \
+	vst/PanelFeedEngine.h \
+	vst/PanelMonitorGate.h \
+	vst/PanelPreviewFeeder.h \
+	vst/PluginUiThreadBridge.h \
+	vst/PluginLoadQueue.h \
+	widgets/cards/BackgroundProbe.h \
+	diagnostics/TroubleshootingNotices.h \
+	widgets/WindowFrameHitTest.h \
+	widgets/PointSizeDpi.h \
+	widgets/SpinBoxEditFieldFix.h \
 	../services/app/QtAppBootstrap.h \
 	../platform/qt/MotionPreference.h \
 	../platform/qt/TintedIcon.h \
-	helpers/VstChunkScan.h \
-	helpers/VstChunkState.h \
-	helpers/VstPanelCall.h \
-	helpers/VstPanelCrashMarker.h \
+	vst/VstChunkScan.h \
+	vst/VstChunkState.h \
+	vst/VstPanelCall.h \
+	vst/VstPanelCrashMarker.h \
 	stable.h \
 	IFilterGUI.h \
 	guis/PreampFilterGUI.h \
-	guis/PreampFilterGUIFactory.h \
-	guis/CommentFilterGUIFactory.h \
 	guis/CommentFilterGUI.h \
 	FilterTable.h \
 	../filters/PreampCommand.h \
 	../filters/PreampFilter.h \
-	../filters/PreampFilterFactory.h \
+	../filters/ConfigCommands.h \
+	../filters/ConfigReaders.h \
 	../runtime/ipc/SendRing.h \
 	../runtime/ipc/SendResampler.h \
 	../runtime/ipc/EngineBeacon.h \
+	../runtime/ipc/NamedSection.h \
 	../runtime/ipc/TailBeacon.h \
 	../runtime/ipc/SpatialBeacon.h \
 	../runtime/ipc/SendRingWin32.h \
@@ -599,7 +591,6 @@ HEADERS  += \
 	FilterTableRow.h \
 	FilterTemplate.h \
 	guis/DeviceFilterGUI.h \
-	guis/DeviceFilterGUIFactory.h \
 	../devices/ApoRuntimeFacts.h \
 	../devices/HostAutoStart.h \
 	../devices/ResidentHostLauncher.h \
@@ -616,18 +607,13 @@ HEADERS  += \
 	../runtime/errors/WideError.h \
 	guis/DeviceFilterGUIDialog.h \
 	../filters/DeviceCommand.h \
-	../filters/DeviceFilterFactory.h \
 	guis/ChannelFilterGUIDialog.h \
 	guis/ChannelFilterGUI.h \
-	guis/ChannelFilterGUIFactory.h \
 	guis/BiQuadFilterGUI.h \
 	guis/BiQuadWidthConversion.h \
 	../filters/BiQuad.h \
 	../filters/BiQuadCommand.h \
 	../filters/BiQuadFilter.h \
-	../filters/BiQuadFilterFactory.h \
-	guis/BiQuadFilterGUIFactory.h \
-	guis/CopyFilterGUIFactory.h \
 	guis/CopyFilterGUI.h \
 	guis/CopyFilterGUIConnectionItem.h \
 	guis/CopyFilterGUIChannelItem.h \
@@ -635,49 +621,40 @@ HEADERS  += \
 	../filters/CopyFilter.h \
 	../filters/SendCommand.h \
 	../filters/SendFilter.h \
-	../filters/SendFilterFactory.h \
+	../filters/SendLinks.h \
 	../filters/SpatialObjectsCommand.h \
 	../filters/SpatialObjectsFilter.h \
-	../filters/SpatialObjectsFilterFactory.h \
 	../filters/SendLink.h \
 	../filters/DitherCommand.h \
 	../filters/DitherFilter.h \
 	../filters/DynamicsFilter.h \
 	../filters/DynamicsCommand.h \
-	../filters/DitherFilterFactory.h \
 	../filters/dither/AirwindowsDither.h \
 	../filters/dither/DitherKernels.h \
-	../filters/CopyFilterFactory.h \
 	../engine/IFilter.h \
-	../engine/IFilterFactory.h \
+	../engine/ConfigCommand.h \
 	../engine/LatencyMath.h \
 	guis/CopyFilterGUIScene.h \
 	guis/CopyFilterGUIForm.h \
 	guis/CopyFilterGUIRow.h \
-	helpers/GUIChannelHelper.h \
+	devices/ChannelConfigurations.h \
 	../audio/ChannelPairs.h \
 	../audio/ChannelLayout.h \
 	../audio/SampleFormat.h \
 	../audio/SilenceLevel.h \
 	guis/DelayFilterGUI.h \
-	guis/DelayFilterGUIFactory.h \
 	guis/DitherFilterGUI.h \
-	guis/DitherFilterGUIFactory.h \
 	../filters/DelayCommand.h \
 	../filters/DelayFilter.h \
-	../filters/DelayFilterFactory.h \
 	guis/IncludeFilterGUI.h \
-	guis/IncludeFilterGUIFactory.h \
 	widgets/ResizingLineEdit.h \
 	widgets/ChannelGraphScene.h \
 	widgets/ChannelGraphItem.h \
 	guis/ChannelFilterGUIScene.h \
 	guis/ChannelFilterGUIChannelItem.h \
-	guis/GraphicEQFilterGUIFactory.h \
 	guis/GraphicEQFilterGUI.h \
 	../filters/GraphicEQCommand.h \
 	../filters/GraphicEQFilter.h \
-	../filters/GraphicEQFilterFactory.h \
 	../libHybridConv-0.1.1/libHybridConv_eapo.h \
 	../dsp/FftwPlanningPolicy.h \
 	../dsp/DelayLine.h \
@@ -697,14 +674,10 @@ HEADERS  += \
 	guis/GraphicEQFilterGUIView.h \
 	widgets/FrequencyPlotScene.h \
 	widgets/CompactToolBar.h \
-	guis/ConvolutionFilterGUIFactory.h \
 	guis/ConvolutionFilterGUI.h \
-	guis/MultiConvolutionFilterGUIFactory.h \
 	guis/MultiConvolutionFilterGUI.h \
-	guis/SpatialFilterGUIFactory.h \
-	guis/SubwooferRoutingFilterGUIFactory.h \
-	helpers/AnalysisWorkerRecovery.h \
-	helpers/DisableWheelFilter.h \
+	analysis/AnalysisWorkerRecovery.h \
+	widgets/DisableWheelFilter.h \
 	widgets/EscapableLineEdit.h \
 	../version.h \
 	../stdafx.h \
@@ -725,8 +698,6 @@ HEADERS  += \
 	MainWindowParts/OpenDocument.h \
 	ConfigFileCodec.h \
 	guis/StageFilterGUI.h \
-	guis/StageFilterGUIFactory.h \
-	guis/ExpressionFilterGUIFactory.h \
 	widgets/ResizeCorner.h \
 	analysis/AnalysisMetric.h \
 	analysis/AnalysisRequestFence.h \
@@ -739,25 +710,17 @@ HEADERS  += \
 	../engine/ConfigWatcher.h \
 	../engine/FilterConfiguration.h \
 	../engine/ChannelRoutingPlan.h \
-	../filters/ChannelFilterFactory.h \
 	../filters/ExpressionCommand.h \
-	../filters/ExpressionFilterFactory.h \
 	../filters/IfCommand.h \
-	../filters/IfFilterFactory.h \
 	../filters/StageCommand.h \
-	../filters/StageFilterFactory.h \
 	../services/security/ConfigFileReference.h \
 	../services/security/ConfigPathPolicy.h \
-	../filters/ConvolutionFilterFactory.h \
 	../filters/IIRCommand.h \
 	../filters/IIRFilter.h \
-	../filters/IIRFilterFactory.h \
 	../filters/IncludeCommand.h \
-	../filters/IncludeFilterFactory.h \
 	../filters/ChannelCommand.h \
 	../filters/NewChannelCommand.h \
 	../filters/NewChannelFilter.h \
-	../filters/NewChannelFilterFactory.h \
 	../filters/ChannelFilter.h \
 	../filters/ConvolutionCommand.h \
 	../filters/ConvolutionFilter.h \
@@ -775,12 +738,9 @@ HEADERS  += \
 	../services/power/ProcessorFloor.h \
 	../filters/subwooferRouting/SubwooferRoutingCommand.h \
 	../filters/subwooferRouting/SubwooferRoutingFilter.h \
-	../filters/subwooferRouting/SubwooferRoutingFilterFactory.h \
 	../filters/HilbertCommand.h \
 	../filters/HilbertFilter.h \
-	../filters/HilbertFilterFactory.h \
 	../filters/EffectCommands.h \
-	../filters/EffectFilterFactory.h \
 	../filters/ToneEffectFilter.h \
 	../filters/HarmonicsFilter.h \
 	../filters/StereoWidthFilter.h \
@@ -792,7 +752,6 @@ HEADERS  += \
 	../filters/effects/HalfBand.h \
 	../filters/VelvetCommand.h \
 	../filters/VelvetFilter.h \
-	../filters/VelvetFilterFactory.h \
 	../filters/velvet/VelvetProcessor.h \
 	../parser/RegexFunctions.h \
 	../parser/RegistryFunctions.h \
@@ -816,17 +775,16 @@ HEADERS  += \
 	../vst/VSTPluginLibrary.h \
 	../vst/PluginResidency.h \
 	guis/VSTPluginFilterGUI.h \
-	guis/VSTPluginFilterGUIFactory.h \
 	guis/VSTPluginFilterGUIDialog.h \
 	../filters/VSTPluginCommand.h \
 	../filters/VSTChannelPlan.h \
 	../filters/VSTPluginFilter.h \
-	../filters/VSTPluginFilterFactory.h \
 	../vst/PluginUiThread.h \
 	../vst/PluginCallGuard.h \
 	../vst/FaultQuarantine.h \
 	../vst/InstanceBringUp.h \
 	../vst/PanelOpening.h \
+	../vst/PluginOpening.h \
 	../vst/VSTPluginInstance.h \
 	../vst/VST3Instance.h \
 	../vst/VST3HostContext.h \
@@ -837,17 +795,15 @@ HEADERS  += \
 	../vst/VST3Lifecycle.h \
 	../vst/VST3SpeakerMapping.h \
 	guis/LoudnessCorrectionFilterGUI.h \
-	guis/LoudnessCorrectionFilterGUIFactory.h \
 	../filters/loudnessCorrection/LoudnessCorrectionCommand.h \
 	../filters/loudnessCorrection/LoudnessCorrectionFilter.h \
-	../filters/loudnessCorrection/LoudnessCorrectionFilterFactory.h \
 	../filters/loudnessCorrection/VolumeController.h \
 	guis/LoudnessCorrectionFilterGUIDialog.h \
-	helpers/CrashHandler.h \
+	../services/diagnostics/CrashHandler.h \
 	diagnostics/ToolbarPixelProbe.h \
 	diagnostics/FrameHitTestProbe.h \
 	diagnostics/SkinSwitchStorm.h \
-	helpers/QtSndfileHandle.h \
+	audio/QtSndfileHandle.h \
 	EditorGates.h \
 	EditorGateArguments.h \
 	SkinGallery.h \
@@ -910,9 +866,9 @@ HEADERS  += \
 	widgets/cards/SpatialObjectsCardEditor.h \
 	widgets/cards/SpatialObjectsCardModel.h \
 	widgets/cards/DeviceSelectionModel.h \
-	widgets/cards/FilterCardEditorFactory.h \
+	widgets/cards/CardEditors.h \
 	widgets/cards/DelayCardEditor.h \
-	widgets/cards/FilterCardEditorRegistry.h \
+	widgets/cards/CardCreators.h \
 	widgets/cards/FilterLineCard.h \
 	widgets/cards/FileReferenceController.h \
 	widgets/cards/IrRateVerdict.h \
@@ -942,6 +898,8 @@ HEADERS  += \
 	widgets/cards/VSTSlotFillRail.h \
 	widgets/cards/VSTRowDocument.h \
 	widgets/cards/VSTPluginSession.h \
+	widgets/cards/VSTPluginStatus.h \
+	widgets/cards/VSTLibraryReplacement.h \
 	widgets/cards/VSTAutomatedRead.h \
 	widgets/cards/VSTPanelIntent.h \
 	widgets/cards/VSTCardEditor.h \
@@ -1103,8 +1061,8 @@ win32: QMAKE_LIBDIR += $$LIBSNDFILE_LIB $$FFTW_LIB $$MUPARSERX_LIB $$VELOPACK_LI
 HEADERS += widgets/cards/VstCardBackend.h
 win32: SOURCES += widgets/cards/VstCardBackendWin.cpp
 # One Editor per session; the POSIX Editor has its own main and no such rule.
-win32: HEADERS += helpers/SingleInstance.h
-win32: SOURCES += helpers/SingleInstance.cpp
+win32: HEADERS += SingleInstance.h
+win32: SOURCES += SingleInstance.cpp
 android: include(android.pri)
 linux:!android: include(linuxhost.pri)
 

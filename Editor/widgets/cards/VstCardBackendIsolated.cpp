@@ -15,7 +15,7 @@
 #include "VstEditorPanel.h"
 #include "VstForeignRuntime.h"
 #include "VstParameterPanel.h"
-#include "filters/VSTPluginCommand.h"
+#include "EditRecovery.h"
 #include "phone/AndroidVstHostEdit.h"
 #include "services/logging/Logging.h"
 #include "vst/isolated/EditSession.h"
@@ -51,7 +51,8 @@ namespace editbridge = eapo::vst::editbridge;
 using editbridge::BridgeReply;
 using editwire::ReplyStatus;
 
-constexpr size_t maximumStateBytes = size_t{16} << 20;
+using editbridge::maximumStateBytes;
+using editbridge::windowsFailure;
 
 void logLoadException(const QString& file)
 {
@@ -66,61 +67,20 @@ void logLoadException(const QString& file)
 	}
 }
 
-bool hasStatus(const BridgeReply& reply, ReplyStatus status)
-{
-	return reply.status == static_cast<uint32_t>(status);
-}
-
-BridgeReply windowsFailure(std::u16string_view message)
-{
-	return {static_cast<uint32_t>(ReplyStatus::PluginFailed),
-		editwire::encodeFailure(message).value_or(std::vector<uint8_t>())};
-}
-
 QString fromUtf16(std::u16string_view text)
 {
 	return QString::fromUtf16(text.data(), static_cast<qsizetype>(text.size()));
 }
 
-QString stateBody(const std::wstring& chunk, const VstCardBackend::Parameters& parameters)
+editbridge::EditHost windowsHost()
 {
-	VSTPluginCommand command;
-	command.chunkData = chunk;
-	command.paramMap = parameters;
-	return QString::fromStdWString(command.serialize());
-}
-
-// The one refusal of PanelOpen that passes: the host shows one editor at a time,
-// and one that was cut off can hold its place for a moment (HostEditServer.cpp).
-bool anotherEditorOpen(const BridgeReply& reply)
-{
-	return editwire::decodeFailure(reply.payload) == u"Another plug-in editor is open.";
-}
-
-struct WindowsSession
-{
-	explicit WindowsSession(quint64 handle) : handle(handle) {}
-	~WindowsSession()
-	{
-		closePanel();
-		if (handle != 0)
-			androidvsthostedit::close(handle);
-	}
-	WindowsSession(const WindowsSession&) = delete;
-	WindowsSession& operator=(const WindowsSession&) = delete;
-	void closePanel()
-	{
-		if (std::exchange(panelOpen, false))
-			androidvsthostedit::panelClose(handle);
-	}
-	quint64 handle;
-	bool panelOpen = false;
-};
-
-// The session or its transport is gone; opening it again can help.
-bool sessionLost(const BridgeReply& reply)
-{
-	return hasStatus(reply, ReplyStatus::NotOpen) || hasStatus(reply, ReplyStatus::PluginFailed);
+	return {
+		[](const std::wstring& file, const std::wstring& body) {
+			return androidvsthostedit::open(QString::fromStdWString(file), QString::fromStdWString(body));
+		},
+		androidvsthostedit::list, androidvsthostedit::set, androidvsthostedit::read,
+		androidvsthostedit::close, androidvsthostedit::panelOpen, androidvsthostedit::panelClose
+	};
 }
 
 QSize toSize(const editwire::PanelSize& size)
@@ -134,8 +94,6 @@ struct EditorRun
 	quint64 ticket = 0;
 	quint64 generation = 0;
 	QString file;
-	// The state the card holds, which a reopened session starts from.
-	QString body;
 	double scale = 1.0;
 	std::shared_ptr<VstEditorInputs> inputs;
 	// Set while the session named by handle shows the panel.
@@ -143,8 +101,6 @@ struct EditorRun
 	quint64 handle = 0;
 	std::span<const uint8_t> picture;
 	QSize sentEditorSize;
-	// Set until an exchange succeeds after the session was opened again.
-	bool reopened = false;
 };
 
 // A changed part of the canvas on its way to the GUI thread. Without pixels
@@ -188,10 +144,8 @@ FileIdentity fileIdentity(const QString& path)
 	return {false, info.size(), info.lastModified().toMSecsSinceEpoch()};
 }
 
-struct SnapshotValues
+struct SnapshotValues : editbridge::SavedState
 {
-	std::wstring chunk;
-	VstCardBackend::Parameters parameters;
 	QList<VstParameterSource::Parameter> parametersForPanel;
 };
 
@@ -203,6 +157,7 @@ struct PreparedSnapshot
 	// so those copies cannot copy a large wstring on the GUI thread. The worker
 	// never accesses it after publication; the sole receiver moves its values.
 	std::shared_ptr<SnapshotValues> values;
+	EditError isolatedError = EditError::None;
 };
 }
 
@@ -269,10 +224,7 @@ public:
 	// on this object's thread, including when that thread finishes.
 	std::atomic<quint64> generation{0};
 	std::unique_ptr<EditSession> session;
-	std::unique_ptr<WindowsSession> windowsSession;
-	// Successful sets since the last read are not in the card's saved body yet.
-	// Reapply them after reopening, including a set whose following read failed.
-	QMap<quint32, double> windowsUnstored;
+	std::unique_ptr<editbridge::EditRecovery> windowsSession;
 	std::unique_ptr<EditorRun> editor;
 	// Pieces the GUI thread has not painted yet. The worker counts up, the GUI
 	// thread down.
@@ -288,7 +240,6 @@ public:
 		session.reset();
 		editor.reset();
 		windowsSession.reset();
-		windowsUnstored.clear();
 	}
 
 	PreparedSnapshot failWindows(const BridgeReply& reply)
@@ -296,69 +247,6 @@ public:
 		resetSessions();
 		const auto message = editbridge::firstLine(editwire::decodeFailure(reply.payload).value_or(u""));
 		return {false, fromUtf16(message).toUtf8().toStdString(), {}};
-	}
-
-	BridgeReply openWindows(const QString& file, const QString& body)
-	{
-		windowsSession.reset();
-		auto opened = std::make_unique<WindowsSession>(0);
-		auto reply = androidvsthostedit::open(file, body);
-		if (!hasStatus(reply, ReplyStatus::Ok))
-			return reply;
-		const auto decoded = editbridge::decodeOpened(reply.payload);
-		if (!decoded || decoded->handle == 0)
-			return windowsFailure(u"The plug-in host returned an invalid session.");
-		opened->handle = decoded->handle;
-		windowsSession = std::move(opened);
-		return reply;
-	}
-
-	static BridgeReply noSession()
-	{
-		return {static_cast<uint32_t>(ReplyStatus::NotOpen),
-			editwire::encodeFailure(u"The edit session has closed").value_or(std::vector<uint8_t>())};
-	}
-
-	// Reads the session's state into values. A reply that is not Ok comes back
-	// for the caller to fail with.
-	BridgeReply readWindowsState(quint64 ticket, const QString& file, const QString& body, SnapshotValues& values)
-	{
-		auto reply = androidvsthostedit::read(windowsSession->handle);
-		if (sessionLost(reply) && !cancelled(ticket))
-		{
-			reply = recoverWindows(ticket, file, body, values.parametersForPanel);
-			if (hasStatus(reply, ReplyStatus::Ok) && !cancelled(ticket))
-				reply = androidvsthostedit::read(windowsSession->handle);
-		}
-		return takeWindowsState(std::move(reply), file, values);
-	}
-
-	// Puts the state of a Read reply into values.
-	BridgeReply takeWindowsState(BridgeReply reply, const QString& file, SnapshotValues& values)
-	{
-		if (!hasStatus(reply, ReplyStatus::Ok))
-			return reply;
-		if (reply.payload.size() > maximumStateBytes)
-			return windowsFailure(u"The plug-in state is too large to store.");
-		const auto text = editwire::decodeReadReply(reply.payload);
-		if (!text)
-			return windowsFailure(u"The plug-in host returned invalid state text.");
-		QString quotedFile = file;
-		quotedFile.replace(QLatin1Char('"'), QStringLiteral("\"\""));
-		auto command = VSTPluginCommand::parse((QStringLiteral("Library \"") + quotedFile
-			+ QLatin1Char('"') + fromUtf16(*text)).toStdWString());
-		if (!command.valid)
-			return windowsFailure(u"The plug-in state could not be read.");
-		values.chunk = std::move(command.chunkData);
-		values.parameters = std::move(command.paramMap);
-		windowsUnstored.clear();
-		if (editor)
-		{
-			editor->body = stateBody(values.chunk, values.parameters);
-			if (editor->exchange)
-				editor->exchange->stateRead();
-		}
-		return reply;
 	}
 
 	static QList<VstParameterSource::Parameter> listedParameters(const std::vector<editwire::Parameter>& listed)
@@ -381,96 +269,38 @@ public:
 	PreparedSnapshot loadWindows(quint64 ticket, const QString& file, const std::wstring& savedChunk,
 		const VstCardBackend::Parameters& savedParameters, bool readState)
 	{
-		const QString body = stateBody(savedChunk, savedParameters);
-		auto reply = openWindows(file, body);
-		if (!hasStatus(reply, ReplyStatus::Ok))
-			return failWindows(reply);
-		if (cancelled(ticket))
-			return {};
-		reply = androidvsthostedit::list(windowsSession->handle);
-		if (hasStatus(reply, ReplyStatus::NotOpen) && !cancelled(ticket))
-		{
-			reply = openWindows(file, body);
-			if (hasStatus(reply, ReplyStatus::Ok) && !cancelled(ticket))
-				reply = androidvsthostedit::list(windowsSession->handle);
-		}
-		if (!hasStatus(reply, ReplyStatus::Ok))
-			return failWindows(reply);
-		const auto listed = editwire::decodeListReply(reply.payload);
-		if (!listed)
-			return failWindows(windowsFailure(u"The plug-in host returned an invalid parameter list."));
+		windowsSession = std::make_unique<editbridge::EditRecovery>(windowsHost(), file.toStdWString(),
+			[this, ticket] { return cancelled(ticket); });
 		auto values = std::make_shared<SnapshotValues>();
 		values->chunk = savedChunk;
 		values->parameters = savedParameters;
-		values->parametersForPanel = listedParameters(*listed);
-		if (readState && !cancelled(ticket))
-		{
-			reply = readWindowsState(ticket, file, body, *values);
-			if (!hasStatus(reply, ReplyStatus::Ok))
-				return failWindows(reply);
-		}
+		std::vector<editwire::Parameter> listed;
+		const auto reply = windowsSession->load(*values, listed, readState);
+		if (!hasStatus(reply, ReplyStatus::Ok))
+			return failWindows(reply);
+		values->parametersForPanel = listedParameters(listed);
 		return {true, {}, std::move(values)};
 	}
 
-	BridgeReply setWindows(quint32 id, double value, QList<VstParameterSource::Parameter>& panel)
+	PreparedSnapshot changeWindows(quint32 id, double value, bool readState, std::shared_ptr<SnapshotValues> values)
 	{
-		// The editor's own recovery can leave no session behind.
 		if (!windowsSession)
-			return noSession();
-		auto reply = androidvsthostedit::set(windowsSession->handle, id, value);
-		if (!hasStatus(reply, ReplyStatus::Ok))
-			return reply;
-		const auto changed = editwire::decodeSetReply(reply.payload);
-		if (!changed || !std::isfinite(changed->value) || changed->value < 0.0 || changed->value > 1.0)
-			return windowsFailure(u"The plug-in host returned an invalid parameter value.");
-		for (auto& parameter : panel)
-		{
-			if (parameter.id != id)
-				continue;
-			parameter.value = changed->value;
-			parameter.display = fromUtf16(changed->display);
-			break;
-		}
-		return reply;
-	}
-
-	BridgeReply recoverWindows(quint64 ticket, const QString& file, const QString& body,
-		QList<VstParameterSource::Parameter>& panel)
-	{
-		auto reply = openWindows(file, body);
-		if (!hasStatus(reply, ReplyStatus::Ok))
-			return reply;
-		for (auto it = windowsUnstored.cbegin(); it != windowsUnstored.cend(); ++it)
-		{
-			if (cancelled(ticket))
+			return failWindows(windowsFailure(u"The edit session has closed"));
+		const auto update = [&](uint32_t changedId, const editwire::SetReply& changed) {
+			for (auto& parameter : values->parametersForPanel)
+			{
+				if (parameter.id != changedId)
+					continue;
+				parameter.value = changed.value;
+				parameter.display = fromUtf16(changed.display);
 				break;
-			reply = setWindows(it.key(), it.value(), panel);
-			if (!hasStatus(reply, ReplyStatus::Ok))
-				return reply;
-		}
-		return reply;
-	}
-
-	PreparedSnapshot changeWindows(quint64 ticket, const QString& file, quint32 id, double value,
-		bool readState, std::shared_ptr<SnapshotValues> values)
-	{
-		const QString body = stateBody(values->chunk, values->parameters);
-		auto reply = setWindows(id, value, values->parametersForPanel);
-		if ((hasStatus(reply, ReplyStatus::NotOpen) || hasStatus(reply, ReplyStatus::PluginFailed))
-			&& !cancelled(ticket))
-		{
-			reply = recoverWindows(ticket, file, body, values->parametersForPanel);
-			if (hasStatus(reply, ReplyStatus::Ok) && !cancelled(ticket))
-				reply = setWindows(id, value, values->parametersForPanel);
-		}
+			}
+		};
+		const auto reply = windowsSession->change(id, value, *values, update, readState);
 		if (!hasStatus(reply, ReplyStatus::Ok))
 			return failWindows(reply);
-		windowsUnstored[id] = value;
-		if (!readState || cancelled(ticket))
-			return {true, {}, std::move(values)};
-		reply = readWindowsState(ticket, file, body, *values);
-		if (!hasStatus(reply, ReplyStatus::Ok))
-			return failWindows(reply);
+		if (readState && editor && editor->exchange)
+			editor->exchange->stateRead();
 		return {true, {}, std::move(values)};
 	}
 
@@ -481,8 +311,6 @@ public:
 		editor = std::move(run);
 		editorPaused = false;
 		auto reply = openPanel();
-		if (sessionLost(reply) && !cancelled(editor->generation))
-			reply = reopenEditor(std::move(reply));
 		if (cancelled(editor->generation))
 			return;
 		if (!hasStatus(reply, ReplyStatus::Ok))
@@ -490,9 +318,8 @@ public:
 			// With a session open this is the host's answer to a valid PanelOpen:
 			// this plug-in or this host has no editor to show, and asking again
 			// changes nothing.
-			failEditor(reply, windowsSession != nullptr
-				&& (hasStatus(reply, ReplyStatus::BadRequest) || hasStatus(reply, ReplyStatus::Unsupported))
-				&& !anotherEditorOpen(reply));
+			failEditor(reply, windowsSession && windowsSession->handle() != 0
+				&& (hasStatus(reply, ReplyStatus::BadRequest) || hasStatus(reply, ReplyStatus::Unsupported)));
 			return;
 		}
 		editor->sentEditorSize = toSize(editor->exchange->editorSize());
@@ -543,10 +370,10 @@ public:
 		if (snapshot.state.size() > maximumStateBytes)
 		{
 			resetSessions();
-			return {false, "The plug-in state is too large to store.", {}};
+			return {false, {}, {}, EditError::StateTooLarge};
 		}
 		if (!snapshot.loaded)
-			return {false, snapshot.error.substr(0, snapshot.error.find_first_of("\r\n")), {}};
+			return {false, {}, {}, snapshot.error};
 		try
 		{
 			auto values = std::make_shared<SnapshotValues>();
@@ -563,7 +390,7 @@ public:
 		catch (...)
 		{
 			resetSessions();
-			return {false, "The plug-in state could not be read.", {}};
+			return {false, {}, {}, EditError::ReadState};
 		}
 	}
 
@@ -579,49 +406,21 @@ signals:
 private:
 	bool panelConnected() const
 	{
-		return windowsSession && editor->exchange && editor->handle == windowsSession->handle;
+		return windowsSession && editor->exchange && editor->handle == windowsSession->handle();
 	}
 
-	BridgeReply openPanel()
+	BridgeReply openPanel(BridgeReply lost = {})
 	{
+		if (!windowsSession)
+			return windowsFailure(u"The edit session has closed");
 		editor->exchange.reset();
 		editor->picture = {};
-		if (!windowsSession)
-			return noSession();
-		auto reply = androidvsthostedit::panelOpen(windowsSession->handle, editor->scale);
+		editwire::PanelSize size;
+		auto reply = windowsSession->showPanel(editor->scale, fittingEditorScale, size, std::move(lost));
 		if (!hasStatus(reply, ReplyStatus::Ok))
 			return reply;
-		windowsSession->panelOpen = true;
-		auto size = editwire::decodePanelOpenReply(reply.payload);
-		if (const auto fitting = size ? fittingEditorScale(*size, editor->scale) : std::nullopt)
-		{
-			// A lost session opens at the smaller scale at once.
-			editor->scale = *fitting;
-			androidvsthostedit::panelClose(windowsSession->handle);
-			windowsSession->panelOpen = false;
-			reply = androidvsthostedit::panelOpen(windowsSession->handle, editor->scale);
-			if (!hasStatus(reply, ReplyStatus::Ok))
-				return reply;
-			windowsSession->panelOpen = true;
-			size = editwire::decodePanelOpenReply(reply.payload);
-		}
-		if (!size)
-			return windowsFailure(u"The plug-in host returned an invalid editor size.");
-		editor->handle = windowsSession->handle;
-		editor->exchange.emplace(*size);
-		return reply;
-	}
-
-	// Opens the session with the stored state and the panel in it. A session
-	// that is lost again before any exchange succeeded returns lost.
-	BridgeReply reopenEditor(BridgeReply lost)
-	{
-		if (std::exchange(editor->reopened, true))
-			return lost;
-		QList<VstParameterSource::Parameter> unused;
-		auto reply = recoverWindows(editor->generation, editor->file, editor->body, unused);
-		if (hasStatus(reply, ReplyStatus::Ok) && !cancelled(editor->generation))
-			reply = openPanel();
+		editor->handle = windowsSession->handle();
+		editor->exchange.emplace(size);
 		return reply;
 	}
 
@@ -649,7 +448,7 @@ private:
 			&& !editbridge::panelPictureFits(update->width, update->height, exchanged.picture.size())))
 			return windowsFailure(u"The plug-in host returned an invalid editor picture.");
 		editor->picture = exchanged.picture;
-		editor->reopened = false;
+		windowsSession->exchanged();
 		exchange.accept(*update, clock.elapsed());
 		return std::move(exchanged.reply);
 	}
@@ -683,13 +482,12 @@ private:
 	BridgeReply readEditorState()
 	{
 		auto values = std::make_shared<SnapshotValues>();
-		auto reply = takeWindowsState(androidvsthostedit::read(windowsSession->handle), editor->file, *values);
+		std::vector<editwire::Parameter> listed;
+		auto reply = windowsSession->readPanel(*values, listed);
 		if (!hasStatus(reply, ReplyStatus::Ok))
 			return reply;
-		const auto list = androidvsthostedit::list(windowsSession->handle);
-		if (hasStatus(list, ReplyStatus::Ok))
-			if (const auto listed = editwire::decodeListReply(list.payload))
-				values->parametersForPanel = listedParameters(*listed);
+		editor->exchange->stateRead();
+		values->parametersForPanel = listedParameters(listed);
 		emit editorStateRead(editor->generation, {true, {}, std::move(values)});
 		return reply;
 	}
@@ -738,8 +536,7 @@ private:
 		{
 			// A parameter change found the session lost and opened another one, or
 			// could not.
-			auto reply = openPanel();
-			return sessionLost(reply) ? reopenEditor(std::move(reply)) : reply;
+			return openPanel();
 		}
 		sendPiece();
 		auto inputs = editor->inputs->take();
@@ -751,7 +548,7 @@ private:
 		}
 		auto reply = exchangeInputs(std::move(inputs));
 		if (sessionLost(reply))
-			return cancelled(editor->generation) ? reply : reopenEditor(std::move(reply));
+			return openPanel(std::move(reply));
 		if (!hasStatus(reply, ReplyStatus::Ok))
 			return reply;
 		if (editor->exchange->pictureMissed() && editor->exchange->canvas().width == 0)
@@ -1103,11 +900,11 @@ public:
 					}
 					catch (const std::exception&)
 					{
-						result.error = "The saved plug-in state is not valid base64.";
+						result.error = EditError::InvalidState;
 					}
 					if (target->cancelled(ticket))
 						return;
-					if (result.error.empty())
+					if (result.error == EditError::None)
 					{
 						std::vector<std::pair<std::string, double>> named;
 						for (const auto& [name, value] : savedParameters)
@@ -1124,7 +921,7 @@ public:
 				{
 					logLoadException(file);
 					target->resetSessions();
-					result.error = "The plug-in could not be loaded.";
+					result.error = EditError::Load;
 				}
 			}
 			if (target->cancelled(ticket))
@@ -1149,22 +946,25 @@ private:
 		return path.isEmpty() ? QString() : QDir(defaultPluginsDirectory()).absoluteFilePath(path);
 	}
 
-	QString errorText(const std::string& first) const
+	QString errorText(EditError error) const
 	{
-		// The worker sends only the session's plain first line, never details.
-		if (first == "The saved plug-in state could not be restored.")
+		switch (error)
+		{
+		case EditError::Restore:
 			return tr("The saved plug-in state could not be restored.");
-		if (first == "The plug-in parameters could not be read or changed.")
+		case EditError::Parameters:
 			return tr("The plug-in parameters could not be read or changed.");
-		if (first == "The plug-in state could not be read.")
+		case EditError::ReadState:
 			return tr("The plug-in state could not be read.");
-		if (first == "The plug-in state is too large to store.")
+		case EditError::StateTooLarge:
 			return tr("The plug-in state is too large to store.");
-		if (first == "The plug-in is not loaded.")
+		case EditError::NotLoaded:
 			return tr("The plug-in is not loaded.");
-		if (first == "The saved plug-in state is not valid base64.")
+		case EditError::InvalidState:
 			return tr("The saved plug-in state is invalid.");
-		return tr("The plug-in could not be loaded.");
+		default:
+			return tr("The plug-in could not be loaded.");
+		}
 	}
 
 	void applySnapshot(PreparedSnapshot snapshot)
@@ -1180,7 +980,7 @@ private:
 			else
 			{
 				currentStatus.critical = true;
-				currentStatus.text = errorText(snapshot.error);
+				currentStatus.text = errorText(snapshot.isolatedError);
 			}
 			source.values.clear();
 			return;
@@ -1241,23 +1041,30 @@ private:
 		// each id instead of extending shutdown by an unbounded queue of calls.
 		if (windowsPlugin)
 		{
-			const QString file = pluginFile();
 			auto values = std::make_shared<SnapshotValues>();
 			values->chunk = chunk;
 			values->parameters = parameters;
 			values->parametersForPanel = source.values;
 			const bool readState = pending.isEmpty();
-			QMetaObject::invokeMethod(worker, [target = worker, ticket, file, id, value, readState, values] {
+			QMetaObject::invokeMethod(worker, [target = worker, ticket, id, value, readState, values] {
 				if (target->cancelled(ticket))
 					return;
 				PreparedSnapshot prepared;
+				const auto failed = [target, id](const char* reason) {
+					LogFStatic(L"[Editor] change of plug-in parameter %u failed: %hs", id, reason);
+					return target->failWindows(windowsFailure(u"The plug-in parameters could not be read or changed."));
+				};
 				try
 				{
-					prepared = target->changeWindows(ticket, file, id, value, readState, values);
+					prepared = target->changeWindows(id, value, readState, values);
+				}
+				catch (const std::exception& error)
+				{
+					prepared = failed(error.what());
 				}
 				catch (...)
 				{
-					prepared = target->failWindows(windowsFailure(u"The plug-in parameters could not be read or changed."));
+					prepared = failed("unknown exception");
 				}
 				if (!target->cancelled(ticket))
 					emit target->changeFinished(ticket, std::move(prepared));
@@ -1300,23 +1107,32 @@ private:
 		const double hostScale = std::isfinite(scale)
 			? std::clamp(scale, editwire::minPanelScale, editwire::maxPanelScale) : 1.0;
 		QMetaObject::invokeMethod(worker, [target = worker, ticket, load = generation, file = pluginFile(),
-			savedChunk = chunk, savedParameters = parameters, hostScale, inputs = editorInputs] {
+			hostScale, inputs = editorInputs] {
+			QString reason;
 			try
 			{
 				auto run = std::make_unique<EditorRun>();
 				run->ticket = ticket;
 				run->generation = load;
 				run->file = file;
-				run->body = stateBody(savedChunk, savedParameters);
 				run->scale = hostScale;
 				run->inputs = inputs;
 				target->startEditor(std::move(run));
+				return;
+			}
+			catch (const std::exception& error)
+			{
+				LogFStatic(L"[Editor] opening the editor for %ls failed: %hs", file.toStdWString().c_str(), error.what());
+				reason = fromUtf16(editbridge::firstLine(QString::fromUtf8(error.what()).toStdU16String())).trimmed();
 			}
 			catch (...)
 			{
-				target->dropEditor();
-				emit target->editorFailed(ticket, {}, false);
+				LogFStatic(L"[Editor] opening the editor for %ls failed: unknown exception", file.toStdWString().c_str());
 			}
+			target->dropEditor();
+			if (reason.isEmpty())
+				reason = QStringLiteral("The plug-in editor could not be shown.");
+			emit target->editorFailed(ticket, reason, false);
 		}, Qt::QueuedConnection);
 	}
 
@@ -1329,11 +1145,17 @@ private:
 			try
 			{
 				target->stopEditor(ticket);
+				return;
+			}
+			catch (const std::exception& error)
+			{
+				LogFStatic(L"[Editor] closing the plug-in editor failed: %hs", error.what());
 			}
 			catch (...)
 			{
-				target->dropEditor();
+				LogFStatic(L"[Editor] closing the plug-in editor failed: unknown exception");
 			}
+			target->dropEditor();
 		}, Qt::QueuedConnection);
 	}
 

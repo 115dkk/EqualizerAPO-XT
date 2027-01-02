@@ -105,62 +105,7 @@ jobs:
     - name: Commit and read version
       id: commit
       shell: pwsh
-      run: |
-        $ErrorActionPreference = "Stop"
-
-        # Canonical version.h reader, shared with the create-release job.
-        . .\.github\scripts\Get-VersionPart.ps1
-
-        # version.h has already been bumped (or left as-is) by the previous
-        # step; read the resulting version so the changelog and the job outputs
-        # agree with it.
-        $major = Get-VersionPart "MAJOR"
-        $minor = Get-VersionPart "MINOR"
-        $revision = Get-VersionPart "REVISION"
-        $baseVersion = "$major.$minor.$revision"
-
-        git diff --quiet -- version.h
-        $diffExit = $LASTEXITCODE
-        $global:LASTEXITCODE = 0
-
-        if ($diffExit -eq 1) {
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # File the accumulated "## Unreleased" entries under the version being
-          # cut, so the release ships with its own changelog section. A no-op
-          # when Unreleased is empty; only reached on a real bump, so a
-          # non-bumping push (docs/ci/chore/refactor) leaves the entries
-          # accumulating for the next release - the manual convention this
-          # automates (CLAUDE.md).
-          $releaseDate = [DateTime]::UtcNow.ToString('yyyy-MM-dd')
-          .\.github\scripts\Update-Changelog.ps1 -Version $baseVersion -Date $releaseDate
-          # Audit #422 TD-03: each git call is checked. A rejected push used to
-          # leave bumped=true with a SHA that existed only on this runner, so
-          # the build job failed later on an unrelated checkout error and the
-          # version.h/CHANGELOG edits were lost.
-          git add version.h CHANGELOG.md CHANGELOG.ko.md ConfigCheck/claude-plugin/.claude-plugin/plugin.json
-          if ($LASTEXITCODE -ne 0) { throw "git add of the version bump failed" }
-          # [skip ci] keeps the deploy-key push from starting a second run on
-          # this commit; the current workflow keeps going regardless.
-          git commit -m "chore(version): bump version [skip ci]"
-          if ($LASTEXITCODE -ne 0) { throw "git commit of the version bump failed" }
-          git push
-          if ($LASTEXITCODE -ne 0) { throw "git push of the version bump failed" }
-          "bumped=true" >> $env:GITHUB_OUTPUT
-        }
-        else {
-          "bumped=false" >> $env:GITHUB_OUTPUT
-          Write-Host "::notice::No version bump for this push, so no new release is possible. Skipping the build matrix; use workflow_dispatch to build it anyway."
-        }
-
-        $sha = (& git rev-parse HEAD).Trim()
-        if ($LASTEXITCODE -ne 0) { throw "git rev-parse HEAD failed" }
-
-        Write-Host "Bumped HEAD: $sha"
-        Write-Host "Base version: $baseVersion"
-
-        "sha=$sha" >> $env:GITHUB_OUTPUT
-        "base_version=$baseVersion" >> $env:GITHUB_OUTPUT
+      run: .\.github\scripts\Commit-Version.ps1
 
   # The variant matrix is authored once in .github/simd-variants.psd1 and expanded
   # here, so adding or renaming a variant cannot silently diverge between the
@@ -656,9 +601,8 @@ jobs:
 
     # EQ APO XT Benchmark, offscreen: its review pictures, and one real
     # measurement of a known configuration on a stand-in device (the runner
-    # has none). A build that lost the filter factories at link time would
-    # measure every configuration as an empty one; the peak output of
-    # "Preamp: -6 dB" tells the two apart. Buffer times are not judged.
+    # has none). The peak output of "Preamp: -6 dB" shows that the
+    # configuration was applied. Buffer times are not judged.
     - name: Run benchmark app gate (offscreen)
       if: matrix.primary == true
       timeout-minutes: 10
@@ -972,84 +916,7 @@ jobs:
 
     - name: Install Pester 5
       shell: pwsh
-      run: |
-        # Fetching the pinned Pester from the PowerShell Gallery has failed on
-        # the runner twice for reasons on the runner's side, never the same
-        # one: an image without PSGallery registered (2026-07-09, "No
-        # repository with the name 'PSGallery' was found") and PowerShellGet's
-        # nuget.exe call breaking (2026-08-29, "Missing option value for:
-        # '-source'", then "Unable to resolve package source"). So: prefer
-        # PSResourceGet, which talks to the gallery without nuget.exe, fall
-        # back to PowerShellGet with the repository re-registered, and give
-        # the pair three rounds before failing the gate. The gallery itself
-        # went down on 2026-10-23 (site and API answering 404) while its
-        # package CDN kept serving, so the last resort downloads the package
-        # from the CDN and unpacks it only when it matches the pinned hash.
-        # A package that does not match is not a failed download: the name
-        # and version are right and the bytes are not. Nothing else is tried
-        # after that, because the gallery installers that would come next
-        # are not checked against the hash at all (TECH_DEBT_AUDIT TD-69).
-        $ErrorActionPreference = "Stop"
-        $version = $env:PESTER_VERSION
-        $script:hashMismatch = $null
-        $installers = @(
-          @{ Name = "PSResourceGet"; Run = {
-            Install-PSResource Pester -Version $version -Repository PSGallery -TrustRepository -Scope CurrentUser -Reinstall -Quiet -ErrorAction Stop
-          } },
-          @{ Name = "PowerShellGet"; Run = {
-            if ($null -eq (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) {
-              Register-PSRepository -Default
-            }
-            Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
-            Install-Module Pester -RequiredVersion $version -Force -SkipPublisherCheck -Scope CurrentUser -ErrorAction Stop
-          } },
-          @{ Name = "Gallery CDN"; Run = {
-            $archive = Join-Path $env:RUNNER_TEMP "pester.$version.zip"
-            Invoke-WebRequest "https://cdn.powershellgallery.com/packages/pester.$version.nupkg" -OutFile $archive -ErrorAction Stop
-            $hash = (Get-FileHash $archive -Algorithm SHA256).Hash
-            if ($hash -ne $env:PESTER_NUPKG_SHA256) {
-              $script:hashMismatch = "pester.$version.nupkg is $hash, not the pinned $env:PESTER_NUPKG_SHA256"
-              throw $script:hashMismatch
-            }
-            $target = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "PowerShell\Modules\Pester\$version"
-            Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue
-            Expand-Archive -LiteralPath $archive -DestinationPath $target -Force
-            foreach ($packaging in "_rels", "package", "[Content_Types].xml", "Pester.nuspec") {
-              Remove-Item -LiteralPath (Join-Path $target $packaging) -Recurse -Force -ErrorAction SilentlyContinue
-            }
-          } }
-        )
-        # The CDN download is the one path held to a pinned hash, so it goes
-        # first; the gallery installers stay as fallbacks for a CDN outage and
-        # are named in the log when one of them supplied the module
-        # (TECH_DEBT_AUDIT TD-69).
-        $installers = @($installers | Where-Object { $_.Name -eq "Gallery CDN" }) +
-          @($installers | Where-Object { $_.Name -ne "Gallery CDN" })
-        $installed = $false
-        for ($round = 1; $round -le 3 -and -not $installed; $round++) {
-          foreach ($installer in $installers) {
-            if ($installer.Name -eq "PSResourceGet" -and -not (Get-Command Install-PSResource -ErrorAction SilentlyContinue)) {
-              continue
-            }
-            try {
-              & $installer.Run
-              if (Get-Module -ListAvailable Pester | Where-Object { $_.Version -eq [version]$version }) {
-                Write-Host "Pester $version installed via $($installer.Name) (round $round)"
-                if ($installer.Name -ne "Gallery CDN") {
-                  Write-Host "::warning::Pester $version came from $($installer.Name), which is not checked against the pinned hash."
-                }
-                $installed = $true
-                break
-              }
-              Write-Host "$($installer.Name) returned without installing Pester $version"
-            } catch {
-              if ($script:hashMismatch) { throw "Pester was not installed: $script:hashMismatch" }
-              Write-Host "$($installer.Name) failed (round $round): $($_.Exception.Message)"
-            }
-          }
-          if (-not $installed -and $round -lt 3) { Start-Sleep -Seconds 30 }
-        }
-        if (-not $installed) { throw "Pester $version could not be installed from the PowerShell Gallery or its CDN" }
+      run: .\.github\scripts\Install-CiPester.ps1 -Version $env:PESTER_VERSION -Sha256 $env:PESTER_NUPKG_SHA256
 
     - name: Run the build-script tests (Pester)
       shell: pwsh
@@ -1421,10 +1288,16 @@ jobs:
         "base_version=$baseVersion" >> $env:GITHUB_OUTPUT
         "pack_version=$packVersion" >> $env:GITHUB_OUTPUT
         "tag=$tag" >> $env:GITHUB_OUTPUT
-        .\.github\scripts\Publish-Release.ps1 `
+        $plan = .\.github\scripts\Publish-Release.ps1 `
           -Repository "${{ github.repository }}" `
           -Tag $tag `
-          -PackVersion $packVersion
+          -PackVersion $packVersion -PassThru
+        # A public release that lacks files was not made by these steps. Take it
+        # out of "latest" while they complete it.
+        if ($plan.ReleaseExists -and -not $plan.Complete -and -not $plan.IsPrerelease -and -not $plan.IsDraft) {
+          gh release edit $tag --repo "${{ github.repository }}" --prerelease
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        }
 
         Write-Host "Base version: $baseVersion"
         Write-Host "Release version: $packVersion"
@@ -1522,70 +1395,11 @@ jobs:
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
-        # EqualizerAPO-XT-Setup.exe is the x86 front-door installer: it detects the
-        # CPU (architecture + AVX level) and downloads/runs the matching per-channel
-        # Setup. It has no external dependencies, so it builds standalone here.
-        # See docs/AutoDetectInstaller.md.
-        $tag = "${{ steps.version.outputs.tag }}"
-
-        # Asset name from the grammar module, not a fourth literal spelling
-        # (audit #275 TD-14). ReleaseAssets.Tests.ps1 keeps the vcxproj
-        # TargetName and the .rc OriginalFilename aligned with the grammar.
-        Import-Module .\.github\scripts\ReleaseAssets.psm1
-        $assetName = Get-UniversalSetupAssetName
-
-        # Reputation preservation: the binary resolves /releases/latest, so it
-        # only truly changes when its inputs change. When they have not, ship
-        # the previous release's exact bytes - Defender/SmartScreen reputation
-        # is per file hash, and an unsigned binary that re-hashes every release
-        # restarts at zero reputation every time (the Wacatac.B!ml reports).
-        # Any anomaly falls back to a fresh build. See the script's header.
-        # gh release upload names the asset after the local file, so the
-        # reused copy must carry the canonical asset name. v2.39.0 first
-        # exercised this path and shipped the front door as
-        # "reused-EqualizerAPO-XT-Setup.exe" because the prefix was spelled
-        # into the file name; a subdirectory keeps the copy apart instead.
-        $reuseDir = Join-Path "${{ github.workspace }}" "reused-installer"
-        New-Item -ItemType Directory -Force -Path $reuseDir | Out-Null
-        $reusePath = Join-Path $reuseDir $assetName
-        $decision = .\.github\scripts\Get-PreviousInstallerAsset.ps1 `
+        .\.github\scripts\Publish-Installer.ps1 `
           -Repository "${{ github.repository }}" `
-          -Tag $tag `
+          -Tag "${{ steps.version.outputs.tag }}" `
           -ReleaseSha "${{ needs.version-bump.outputs.bumped_sha || github.sha }}" `
-          -AssetName $assetName `
-          -OutputPath $reusePath
-        Write-Host ("Installer reuse decision: reuse={0} previous='{1}' ({2})" -f `
-          $decision.Reuse, $decision.PreviousTag, $decision.Reason)
-
-        if ($decision.Reuse) {
-          $setupExe = $reusePath
-        }
-        else {
-          # Built with the arguments Build-Solution.ps1 gives the same project
-          # on the primary leg, not a hand-written msbuild line: the published
-          # installer used to be built with different properties from the one
-          # pull requests build (TECH_DEBT_AUDIT TD-71, audit #467).
-          Import-Module .\.github\scripts\BuildModel.psm1 -Force
-          $installerPlan = .\.github\scripts\Build-Solution.ps1 -WorkspaceRoot "${{ github.workspace }}" -Platform x64 -PlanOnly
-          $installerParams = Get-EapoMsBuildArguments -Platform Win32 -Configuration Release `
-            -PlatformToolset $installerPlan.PlatformToolset -ToolArchitecture $installerPlan.ToolArchitecture -Dependencies None
-          Invoke-EapoMsBuild -Project $installerPlan.InstallerProject -Arguments $installerParams
-          $setupExe = Join-Path "${{ github.workspace }}\Installer\Release" $assetName
-        }
-
-        if (-not (Test-Path $setupExe)) {
-          Write-Error "Auto-detect installer was not produced at $setupExe"
-          exit 1
-        }
-        if ((Split-Path $setupExe -Leaf) -ne $assetName) {
-          Write-Error "Installer file '$setupExe' must be named '$assetName'; gh release upload names the asset after the local file"
-          exit 1
-        }
-
-        gh release upload $tag $setupExe --clobber --repo "${{ github.repository }}"
-        if ($LASTEXITCODE -ne 0) {
-          exit $LASTEXITCODE
-        }
+          -WorkspaceRoot "${{ github.workspace }}"
 
     # The auto-detect installer refuses to run a downloaded per-channel Setup.exe
     # whose SHA-256 does not match this file (Installer/AutoInstaller.cpp), so it
@@ -1621,16 +1435,23 @@ jobs:
           exit $LASTEXITCODE
         }
 
-        # --prerelease=false: the clean X.Y.Z tag is a full release; make sure vpk's
-        # upload (which may default to prerelease) does not leave it marked as one.
         gh release edit "${{ steps.version.outputs.tag }}" `
           --repo "${{ github.repository }}" `
-          --notes-file $notesPath `
-          --prerelease=false `
-          --latest
+          --notes-file $notesPath
         if ($LASTEXITCODE -ne 0) {
           exit $LASTEXITCODE
         }
+
+    - name: Publish the finished draft
+      if: steps.version.outputs.complete != 'true'
+      shell: pwsh
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        .\.github\scripts\Complete-Release.ps1 `
+          -Repository "${{ github.repository }}" `
+          -Tag "${{ steps.version.outputs.tag }}" `
+          -PackVersion "${{ steps.version.outputs.pack_version }}"
 
     # Every step above is gated on a `needs_*` output consumed as a string, so
     # a renamed output would skip its step while the job stays green (audit
@@ -1650,7 +1471,7 @@ jobs:
           throw ("Release ${{ steps.version.outputs.tag }} is incomplete after the release steps ran: " +
             "missing channels='$($plan.MissingChannels -join ',')', " +
             "needsSource=$($plan.NeedsSource), needsInstaller=$($plan.NeedsInstaller), " +
-            "needsChecksums=$($plan.NeedsChecksums), needsNotes=$($plan.NeedsNotes). " +
+            "needsChecksums=$($plan.NeedsChecksums), needsNotes=$($plan.NeedsNotes), draft=$($plan.IsDraft), prerelease=$($plan.IsPrerelease). " +
             "A release step was skipped or its outputs drifted; see Publish-Release.ps1.")
         }
         Write-Host "Release ${{ steps.version.outputs.tag }} is complete."

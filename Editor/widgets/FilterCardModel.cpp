@@ -11,7 +11,7 @@
 #include <utility>
 
 #include "filters/ExpressionCommand.h"
-#include "filters/FilterFactoryRegistry.h"
+#include "filters/ConfigCommands.h"
 #include "filters/BiQuadCommand.h"
 #include "filters/ChannelCommand.h"
 #include "filters/HilbertCommand.h"
@@ -111,11 +111,11 @@ QString FilterCardModel::canonicalCommand(const QString& key)
 {
 	// The one QString <-> std::wstring crossing for command classification, and
 	// nothing more. The rule lives in the engine
-	// (FilterFactoryRegistry::canonicalCommand) so that the Editor cannot hold a
+	// (config::canonicalCommand) so that the Editor cannot hold a
 	// second opinion about what a line is - which is exactly how "preamp:" came
 	// to open a live card for a line the engine never ran.
 	return QString::fromStdWString(
-		FilterFactoryRegistry::canonicalCommand(key.toStdWString()));
+		config::canonicalCommand(key.toStdWString()));
 }
 
 QString FilterCardModel::assembleLine(const QString& command, const QString& parameters,

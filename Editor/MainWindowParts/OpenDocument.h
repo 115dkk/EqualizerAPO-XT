@@ -7,10 +7,7 @@
 /*
 	One open configuration tab's document (audit #422 D5): the title and path
 	its tab shows, whether it has unsaved changes, and its instant-mode save
-	debounce. MainWindow used to read these back from the tab text (a
-	trailing '*'), the tab tooltip and a timer child found by name; the tab
-	now only shows what this holds. DocumentState and the recent-files rule
-	have no widgets, so EditorLogicTests pins them.
+	debounce. The tab displays the document state, not the other way around.
 */
 
 #pragma once
@@ -94,14 +91,13 @@ struct DocumentSaveTransition
 // The widget-free document-save decision (audit #467 TD-44). MainWindow owns
 // the file write and presents any error; this core decides the resulting
 // title, path, dirty flag and analysis restart without touching widgets.
-class DocumentSaveCore
+namespace DocumentSaveCore
 {
-public:
-	static QString targetPath(const DocumentState& document, DocumentSaveReason reason,
-		const QString& newPath = QString());
-	static DocumentSaveTransition transition(const DocumentState& document,
-		DocumentSaveReason reason, const QString& newPath, const DocumentWriteResult& writeResult);
-};
+QString targetPath(const DocumentState& document, DocumentSaveReason reason,
+	const QString& newPath = QString());
+DocumentSaveTransition transition(const DocumentState& document,
+	DocumentSaveReason reason, const QString& newPath, const DocumentWriteResult& writeResult);
+}
 
 namespace RecentFiles
 {

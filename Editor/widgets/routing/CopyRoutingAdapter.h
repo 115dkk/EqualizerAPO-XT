@@ -26,7 +26,7 @@ class CopyRoutingAdapter
 {
 public:
 	// Parse "L=R VSL=0.866*L+-0.5*R" into assignments. Mirrors the engine's
-	// CopyFilterFactory::createFilter parsing so the editor and runtime agree.
+	// config::readCopy parsing so the editor and runtime agree.
 	static std::vector<Assignment> parse(const QString& parameters);
 
 	// Serialise assignments back to a parameter string. Mirrors

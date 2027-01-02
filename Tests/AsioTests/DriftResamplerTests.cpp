@@ -37,7 +37,7 @@ namespace
 			for (unsigned i = 0; i < frames; i += 512)
 			{
 				const unsigned count = std::min(512u, frames - i);
-				resampler.process(input.data() + offset, output.data() + i, count, step);
+				resampler.process(&input[offset], &output[i], count, step);
 				offset += step.consumed(count);
 				step.phase = step.nextPhase(count);
 			}

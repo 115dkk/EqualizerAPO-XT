@@ -7,7 +7,7 @@
 #include <QSettings>
 #include <QTemporaryDir>
 
-#include "Editor/helpers/VstPanelCrashMarker.h"
+#include "Editor/vst/VstPanelCrashMarker.h"
 #include "EditorLogicTestSupport.h"
 
 TEST_CASE(EditorLogicTests, testVstPanelCrashMarkerWritesClearsAndConsumesLeftovers)

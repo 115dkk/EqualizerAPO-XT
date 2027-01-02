@@ -45,10 +45,14 @@ private:
 	};
 	using Value = std::variant<std::wstring, unsigned long, Qword,
 		std::vector<std::wstring>, std::vector<unsigned char>>;
-	using Values = std::map<std::wstring, Value>;
+	struct NameLess
+	{
+		bool operator()(const std::wstring& left, const std::wstring& right) const;
+	};
+	using Values = std::map<std::wstring, Value, NameLess>;
 	const Values& requireKey(const std::wstring& key) const;
 	Values& requireKey(const std::wstring& key);
 	const Value& requireValue(const std::wstring& key, const std::wstring& name) const;
 	mutable std::mutex mutex_;
-	std::map<std::wstring, Values> keys_;
+	std::map<std::wstring, Values, NameLess> keys_;
 };

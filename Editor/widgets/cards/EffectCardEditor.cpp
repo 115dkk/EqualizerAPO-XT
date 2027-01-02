@@ -163,10 +163,16 @@ QWidget* EffectCardEditor::modeBlock()
 	//: one half of a two-way switch.
 	const QString punch = tr("Punch");
 	segment->setLabels({ deep, punch });
-	segment->setCurrentIndex(model.mode() == BassShapeCommand::Mode::Punch ? 1 : 0);
-	connect(segment, &SegmentedControl::currentIndexChanged, this, [this](int index) {
+	const auto showMode = [this, segment] {
+		const QSignalBlocker blocker(segment);
+		segment->setCurrentIndex(model.mode() == BassShapeCommand::Mode::Punch ? 1 : 0);
+	};
+	showMode();
+	connect(segment, &SegmentedControl::currentIndexChanged, this, [this, showMode](int index) {
 		if (model.setMode(index == 1 ? BassShapeCommand::Mode::Punch : BassShapeCommand::Mode::Deep))
 			commit();
+		else
+			showMode();
 	});
 	layout->setSpacing(segment->captionSpacing());
 	layout->addWidget(segment);
@@ -309,24 +315,13 @@ void EffectCardEditor::commit()
 	emit updateModel();
 }
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 
-namespace
-{
 // Every line of these commands opens the card, a refused one included: a
 // refused line would otherwise fall back to raw text.
-IFilterGUI* createEffectCard(FilterTable*, const QString& command, const QString& parameters)
+IFilterGUI* CardEditors::createEffect(FilterTable*, const QString& command, const QString& parameters)
 {
 	if (EffectCardModel(command, parameters).command() != command)
 		return nullptr;
 	return new EffectCardEditor(command, parameters);
 }
-}
-
-REGISTER_FILTER_CARD_EDITOR(Contour, createEffectCard)
-REGISTER_FILTER_CARD_EDITOR(BassShape, createEffectCard)
-REGISTER_FILTER_CARD_EDITOR(TrebleLift, createEffectCard)
-REGISTER_FILTER_CARD_EDITOR(Harmonics, createEffectCard)
-REGISTER_FILTER_CARD_EDITOR(StereoWidth, createEffectCard)
-REGISTER_FILTER_CARD_EDITOR(Compressor, createEffectCard)
-REGISTER_FILTER_CARD_EDITOR(Limiter, createEffectCard)

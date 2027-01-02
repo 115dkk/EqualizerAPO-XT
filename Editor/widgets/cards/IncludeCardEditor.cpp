@@ -36,7 +36,7 @@
 #include "Editor/FilterTable.h"
 #include "Editor/SkinManager.h"
 #include "Editor/skins/ISkin.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "platform/qt/TintedIcon.h"
 #include "Editor/import/ConfigDependencyScanner.h"
 #include "Editor/import/ImportDialog.h"
 #include "Editor/import/ImportExecutor.h"
@@ -57,8 +57,8 @@ IncludeCardEditor::IncludeCardEditor(FilterTable* filterTable, const QString& pa
 
 	view = SkinManager::instance()->createReferenceCardView(ReferenceCardKind::Include, this);
 	rowBody.reference = view;
-	connect(view, SIGNAL(nameActivated()), this, SLOT(openFile()));
-	connect(view, SIGNAL(pathCommitted(QString)), this, SLOT(pathCommitted(QString)));
+	connect(view, &ReferenceCardView::nameActivated, this, &IncludeCardEditor::openFile);
+	connect(view, &ReferenceCardView::pathCommitted, this, &IncludeCardEditor::pathCommitted);
 	layout->addWidget(view);
 
 	const SkinTokens& tokens = SkinManager::instance()->tokens();
@@ -66,23 +66,23 @@ IncludeCardEditor::IncludeCardEditor(FilterTable* filterTable, const QString& pa
 
 	chooseButton = new QToolButton(view);
 	chooseButton->setObjectName(QStringLiteral("FilterCardIconButton"));
-	chooseButton->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/folder-open.svg"), actionColor, 18));
-	connect(chooseButton, SIGNAL(clicked()), this, SLOT(chooseFile()));
+	chooseButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/folder-open.svg"), actionColor, 18));
+	connect(chooseButton, &QToolButton::clicked, this, &IncludeCardEditor::chooseFile);
 	view->addActionButton(ReferenceCardView::ActionRole::Browse, chooseButton);
 
 	importButton = new QToolButton(view);
 	importButton->setObjectName(QStringLiteral("FilterCardIconButton"));
-	importButton->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/import.svg"), actionColor, 18));
+	importButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/import.svg"), actionColor, 18));
 	importButton->setToolTip(tr("Copy this file and its dependencies into the config directory"));
 	importButton->setVisible(false);
-	connect(importButton, SIGNAL(clicked()), this, SLOT(importToConfig()));
+	connect(importButton, &QToolButton::clicked, this, &IncludeCardEditor::importToConfig);
 	view->addActionButton(ReferenceCardView::ActionRole::Import, importButton);
 
 	editButton = new QToolButton(view);
 	editButton->setObjectName(QStringLiteral("FilterCardIconButton"));
-	editButton->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/pencil.svg"), actionColor, 18));
+	editButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/pencil.svg"), actionColor, 18));
 	editButton->setToolTip(tr("Edit the included file in the editor"));
-	connect(editButton, SIGNAL(clicked()), this, SLOT(openFile()));
+	connect(editButton, &QToolButton::clicked, this, &IncludeCardEditor::openFile);
 	view->addActionButton(ReferenceCardView::ActionRole::OpenTarget, editButton);
 
 	// Let the active skin decorate this Include body (the row is recreated on
@@ -221,8 +221,9 @@ void IncludeCardEditor::importToConfig()
 	table->reportImportedFiles(placed);
 }
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 
-REGISTER_FILTER_CARD_EDITOR(Include, [](FilterTable* filterTable, const QString&, const QString& parameters) -> IFilterGUI* {
+IFilterGUI* CardEditors::createInclude(FilterTable* filterTable, const QString&, const QString& parameters)
+{
 	return new IncludeCardEditor(filterTable, parameters);
-})
+}

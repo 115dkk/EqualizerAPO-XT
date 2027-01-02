@@ -29,6 +29,7 @@
 #include <vector>
 
 #include "platform/windows/Win32Resource.h"
+#include "FaultQuarantine.h"
 #include "PluginCallGuard.h"
 #include "VST3BusLayout.h"
 #include "runtime/memory/AlignedMemory.h"
@@ -47,8 +48,12 @@ class VSTPluginInstance
 public:
 	enum class ProcessLevel { User = 1, Realtime = 2 };
 	// Picks the format once. This header deliberately includes no VST SDK.
-	static VSTPluginInstancePtr create(
-		const std::shared_ptr<VSTPluginLibrary>& library, VSTPluginInstance::ProcessLevel processLevel);
+	// The key names the module and the saved state the instance stands for.
+	// Outside tests and probes, vst::openInstance is the only caller.
+	static VSTPluginInstancePtr create(const std::shared_ptr<VSTPluginLibrary>& library,
+		VSTPluginInstance::ProcessLevel processLevel, vst::FaultKey key = {});
+	// For a host whose saved state moves on while the instance lives.
+	void setFaultKey(vst::FaultKey key) { faultKey = std::move(key); }
 	bool isVST3() const;
 
 	virtual ~VSTPluginInstance() = default;
@@ -61,13 +66,22 @@ public:
 		StructuredException
 	};
 	bool initialize();
-	void detachAfterSetupFault()
+	// Drops every plug-in object without a call into the plug-in.
+	void detach()
 	{
 		if (!isDetached)
 		{
 			isDetached = true;
 			detachImpl();
 		}
+	}
+	// The state is refused from now on, here and in every other host of this
+	// process. A fault while processing goes through detach() alone: the user
+	// can choose to have those retried.
+	void detachAfterSetupFault()
+	{
+		faultKey.record();
+		detach();
 	}
 	bool detached() const noexcept { return isDetached; }
 	const PluginSetupFault& setupFault() const { return lastSetupFault; }
@@ -204,12 +218,20 @@ private:
 	virtual void process(float** inputArray, float** outputArray, int frameCount) = 0;
 public:
 	virtual void stopProcessing() = 0;
-	void stopProcessingSafely() noexcept
+	// These leave the plug-in, or a part of it. False when it died in the call
+	// or earlier: the fault is recorded under the key, the instance is detached
+	// and nothing calls the plug-in again. The caller has nothing left to do.
+	bool stopProcessingSafely()
 	{
-		// Cleanup is best effort across a third-party native-code boundary.
-		// A caught overflow consumes the thread's guard page; re-arm it after SEH unwinds.
-		pluginCallGuarded([&] { stopProcessing(); });
+		return leavePlugin(L"stopProcessing", [&] { stopProcessing(); });
 	}
+	bool stopEditingSafely()
+	{
+		return leavePlugin(L"stopEditing", [&] { stopEditing(); });
+	}
+	// Closes the editor and hands every plug-in object back. The destructor does
+	// the same; a caller that needs the outcome calls it first.
+	virtual bool releasePlugin() { return true; }
 
 	bool startEditing(HWND hWnd, short* width, short* height, double scaleFactor = 1.0);
 	// Re-scales an open editor after its host frame moves to a display
@@ -258,6 +280,24 @@ protected:
 		automateFunc = nullptr;
 		sizeWindowFunc = nullptr;
 	}
+	// Every call that leaves the plug-in, or a part of it, is made in here.
+	// audit #711 TD-181: FaultDeactivate.vst3 and FaultTerminate.vst3 die on the
+	// way out, and audiodg must outlive them
+	// (aTeardownFaultLeavesTheEngineAndTheConfigurationUsable).
+	template<class Call>
+	bool leavePlugin(const wchar_t* step, const Call& call)
+	{
+		if (detached() || detachBesideDead())
+			return false;
+		const PluginCallResult result = pluginCallGuarded(call);
+		if (!result)
+			abandonPlugin(step, result);
+		return static_cast<bool>(result);
+	}
+	// Gives the windows an abandoned editor left under its parent the system's
+	// window procedure: their timers and paint messages keep arriving until the
+	// parent goes.
+	static void silenceEditorWindows(HWND parent);
 	static constexpr int defaultEditorWidth = 400;
 	static constexpr int defaultEditorHeight = 300;
 	static short logicalEditorSize(int physical, double scaleFactor);
@@ -287,6 +327,13 @@ protected:
 	std::function<void(int, int)> sizeWindowFunc;
 
 private:
+	// Another instance of this module and state died on its way out: this one
+	// would take the same way, so it stays behind as well. A fault while
+	// processing says nothing about that way.
+	bool detachBesideDead();
+	void abandonPlugin(const wchar_t* step, const PluginCallResult& fault);
+
+	vst::FaultKey faultKey;
 	bool isDetached = false;
 	bool metadataValid() const;
 	std::shared_ptr<ProcessingWorkspace> workspace;

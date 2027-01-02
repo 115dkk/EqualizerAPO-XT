@@ -13,7 +13,7 @@
 
 #include <QFileInfo>
 
-#include "Editor/helpers/BackgroundProbe.h"
+#include "Editor/widgets/cards/BackgroundProbe.h"
 
 bool FileReferenceController::askPresence(std::function<void()> answered)
 {

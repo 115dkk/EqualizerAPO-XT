@@ -16,10 +16,8 @@ using std::wstring;
 
 std::vector<Assignment> CopyRoutingAdapter::parse(const QString& parameters)
 {
-	// Delegate to the single shared owner of the Copy grammar (parseCopyAssignments
-	// in filters/CopyFilter.cpp) so the editor, the runtime factory and the round-trip
-	// tests all parse through one routine - the editor and engine stay in
-	// lock-step by construction.
+	// The Copy grammar has one owner (filters/CopyCommand.cpp), which the engine
+	// and the round-trip tests read lines with too.
 	return parseCopyAssignments(parameters.toStdWString());
 }
 

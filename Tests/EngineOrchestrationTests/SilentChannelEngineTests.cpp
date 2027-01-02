@@ -108,6 +108,7 @@ TEST_CASE(EngineOrchestrationTests, testSilentChannelsChangeNoSample)
 			"Channel: 3\nFilter: ON PK Fc 500 Hz Gain 2 dB Q 1\n"},
 		{"IIR", "Filter: ON IIR Order 4 Coefficients 0.1 0.2 0.1 0 0 1 -0.5 0.1 0 0\n"},
 		{"tone effects", "Contour: Amount=50%\nBassShape: Mode=Punch Amount=40%\nTrebleLift: Amount=40%\n"},
+		{"compressed BassShape", "BassShape: Mode=Punch Amount=40% Compression=50%\n"},
 		{"Harmonics", "Harmonics: Amount=40% From=3000Hz\n"},
 		{"fractional Delay", "Delay: 100.5 samples\n"},
 		{"a chain", "Preamp: -3 dB\nFilter: ON PK Fc 1000 Hz Gain -3 dB Q 2\nDelay: 1.01 ms\n"
@@ -154,27 +155,31 @@ TEST_CASE(EngineOrchestrationTests, testUnusedChannelsCostLess)
 	for (const Case& tested : cases)
 	{
 		const std::wstring config = writeConfig(harness, L"unused-channels.txt", tested.text);
-		const auto cost = [&](bool skipping) {
+		std::vector<double> input(static_cast<size_t>(channels) * kFrames, 0.0);
+		std::vector<double> output(input.size());
+		for (unsigned frame = 0; frame < kFrames; ++frame)
+			input[static_cast<size_t>(frame) * channels] = 0.25 * std::sin(0.1 * frame);
+		FilterEngine skippingEngine;
+		FilterEngine computingEngine;
+		initializeEngine(skippingEngine, 48000, channels, kFrames, config);
+		initializeEngine(computingEngine, 48000, channels, kFrames, config);
+		const auto cost = [&](FilterEngine& engine, bool skipping) {
 			silence::setSkippingEnabledForTests(skipping);
-			FilterEngine engine;
-			initializeEngine(engine, 48000, channels, kFrames, config);
-			std::vector<double> input(static_cast<size_t>(channels) * kFrames, 0.0);
-			std::vector<double> output(input.size());
-			for (unsigned frame = 0; frame < kFrames; ++frame)
-				input[static_cast<size_t>(frame) * channels] = 0.25 * std::sin(0.1 * frame);
-			double best = std::numeric_limits<double>::infinity();
-			for (int run = 0; run < 5; ++run)
-			{
-				const auto start = std::chrono::steady_clock::now();
-				for (int block = 0; block < 60; ++block)
-					engine.process(output.data(), input.data(), kFrames);
-				best = (std::min)(best, std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
-			}
+			const auto start = std::chrono::steady_clock::now();
+			for (int block = 0; block < 60; ++block)
+				engine.process(output.data(), input.data(), kFrames);
+			const std::chrono::duration<double> taken = std::chrono::steady_clock::now() - start;
 			silence::setSkippingEnabledForTests(true);
-			return best;
+			return taken.count();
 		};
-		const double skipped = cost(true);
-		const double computed = cost(false);
+		// In turns, so that a shared runner's slow moment meets both.
+		double skipped = std::numeric_limits<double>::infinity();
+		double computed = skipped;
+		for (int run = 0; run < 20; ++run)
+		{
+			skipped = (std::min)(skipped, cost(skippingEngine, true));
+			computed = (std::min)(computed, cost(computingEngine, false));
+		}
 		std::printf("One of 20 channels in use, %s: %.2f ms, %.2f ms without skipping\n",
 			tested.name.c_str(), skipped * 1e3, computed * 1e3);
 		harness.expectTrue(skipped * 1.5 < computed,

@@ -41,7 +41,9 @@ namespace eapo::vst::editwire
 		// the session, so they need no new protocol version.
 		PanelOpen = 7,
 		PanelExchange = 8,
-		PanelClose = 9
+		PanelClose = 9,
+		// Older clients treat a status above Unsupported as a broken connection.
+		EnableExtendedStatus = 10
 	};
 
 	enum class ReplyStatus : uint32_t
@@ -50,7 +52,9 @@ namespace eapo::vst::editwire
 		BadRequest = 1,
 		NotOpen = 2,
 		PluginFailed = 3,
-		Unsupported = 4
+		Unsupported = 4,
+		EditorBusy = 5,
+		HostFailed = 6
 	};
 
 	inline constexpr uint32_t parameterFlagWritable = 1u << 0;
@@ -59,6 +63,8 @@ namespace eapo::vst::editwire
 
 	inline constexpr double minPanelScale = 0.5;
 	inline constexpr double maxPanelScale = 4.0;
+	// PanelOpen reports the size the editor asked for, which can be more than a
+	// picture holds: the client then opens it again at a smaller scale.
 	inline constexpr uint32_t maxPanelSide = 8192;
 	// A whole canvas of this size fits maxEditPayload.
 	inline constexpr uint32_t maxPanelCanvasWidth = 4096;
@@ -195,8 +201,10 @@ namespace eapo::vst::editwire
 		return result;
 	}
 
-	inline std::string wireTextToUtf8(std::u16string_view value)
+	inline std::wstring utf16ToWide(std::u16string_view value)
 	{
+		if constexpr (sizeof(wchar_t) == 2)
+			return std::wstring(value.begin(), value.end());
 		std::string bytes;
 		bytes.reserve(value.size() * 2);
 		for (char16_t unit : value)
@@ -204,8 +212,14 @@ namespace eapo::vst::editwire
 			bytes.push_back(static_cast<char>(unit));
 			bytes.push_back(static_cast<char>(unit >> 8));
 		}
-		return text::toUtf8(text::fromUtf16Le(bytes));
+		return text::fromUtf16Le(bytes);
 	}
+
+	inline std::string wireTextToUtf8(std::u16string_view value)
+	{
+		return text::toUtf8(utf16ToWide(value));
+	}
+
 	namespace detail
 	{
 		class Writer
@@ -412,6 +426,13 @@ namespace eapo::vst::editwire
 		return value >= 1 && value <= maxPanelSide;
 	}
 
+	// Whether a picture holds all of it.
+	inline bool validPanelSize(PanelSize size) noexcept
+	{
+		return size.width >= 1 && size.width <= maxPanelCanvasWidth
+			&& size.height >= 1 && size.height <= maxPanelCanvasHeight;
+	}
+
 	inline bool validPanelInput(const PanelInput& input) noexcept
 	{
 		switch (input.type)
@@ -435,8 +456,7 @@ namespace eapo::vst::editwire
 
 	inline bool validPanelReply(const PanelExchangeReply& reply) noexcept
 	{
-		if (reply.width < 1 || reply.width > maxPanelCanvasWidth
-			|| reply.height < 1 || reply.height > maxPanelCanvasHeight
+		if (!validPanelSize({reply.width, reply.height})
 			|| (reply.dirtyWidth == 0) != (reply.dirtyHeight == 0)
 			|| reply.left < 0 || reply.top < 0)
 			return false;

@@ -41,14 +41,14 @@
 #include "SkinManager.h"
 #include "FilterTableRow.h"
 #include "FilterTableMimeData.h"
-#include "FilterGUIFactoryRegistry.h"
+#include "guis/LegacyRows.h"
+#include "guis/VolumeWatcher.h"
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"
 #include "services/registry/IRegistry.h"
 #include "FilterTable.h"
 #include "FilterTemplate.h"
 #include "IFilterGUI.h"
-#include "IFilterGUIFactory.h"
 #include "devices/AbstractAPOInfo.h"
 #include <memory>
 #include "Editor/widgets/FilterCardModel.h"
@@ -58,7 +58,7 @@
 #include "Editor/widgets/FilterRowGuiPolicy.h"
 #include "Editor/widgets/FilterCardRow.h"
 #include "Editor/widgets/cards/CommentCardEditor.h"
-#include "Editor/widgets/cards/FilterCardEditorFactory.h"
+#include "Editor/widgets/cards/CardEditors.h"
 
 using std::list;
 using std::max;
@@ -79,11 +79,6 @@ FilterTable::FilterTable(QWidget* parent)
 	insertArrow = new QLabel(this);
 	insertArrow->setPixmap(icon.pixmap(QSize(24, 15)));
 	insertArrow->setVisible(false);
-
-	// The roster and its matching order live in the factory translation units
-	// themselves via REGISTER_FILTER_GUI_FACTORY (see FilterGUIFactoryRegistry).
-	// FilterTable owns the returned instances through the collection.
-	factories = FilterGUIFactoryRegistry::createFactories();
 
 	// Every mutation - structural (add/delete/paste/drop) or in-row (knob
 	// drag, text edit, enable toggle) - already announces itself through
@@ -116,9 +111,16 @@ void FilterTable::initialize(QScrollArea* scrollArea, const QList<shared_ptr<Abs
 	// per scroll gesture in wheelEvent().
 	scrollArea->installEventFilter(this);
 
-	for (const auto& factory : factories)
-		factory->initialize(this);
+	initialRate = deviceSampleRate();
 }
+
+#ifdef Q_OS_WIN
+void FilterTable::watchVolume()
+{
+	if (!volumeWatcher)
+		volumeWatcher = std::make_unique<VolumeWatcher>(*this);
+}
+#endif
 
 void FilterTable::updateDeviceAndChannelMask(shared_ptr<AbstractAPOInfo> selectedDevice, int channelMask)
 {
@@ -143,14 +145,8 @@ void FilterTable::releaseRowFocus(QWidget* row)
 
 void FilterTable::clearRows()
 {
-	// The view stays where it was across a rebuild. Deleting every row
-	// collapses the scroll range, and the rebuilt rows used to come back with
-	// the view thrown to the top of the document - on a long document every
-	// multi-row edit, undo or skin switch cost a scroll back down to the spot
-	// being edited. Captured here, not in updateGuis(): the skin switch
-	// tears the rows down first and rebuilds later, by which time the range
-	// is already gone. Only a table that still has rows has a position
-	// worth keeping (the second teardown of that sequence finds none).
+	// A skin switch clears the rows before updateGuis. Save the position
+	// before that first teardown collapses the scroll range.
 	if (gridLayout != nullptr && scrollArea != nullptr)
 	{
 		rebuildScrollX = scrollArea->horizontalScrollBar()->value();
@@ -211,8 +207,7 @@ void FilterTable::updateGuis()
 	gridLayout->setColumnStretch(0, 0);
 	gridLayout->setColumnStretch(1, 1);
 
-	for (const auto& factory : factories)
-		factory->startOfFile(getConfigPath());
+	rowPath = getConfigPath();
 
 	// Phase accounting for the "Create took" log below; large configs spend
 	// seconds here, so the breakdown tells slow-startup reports apart without
@@ -237,9 +232,6 @@ void FilterTable::updateGuis()
 		buildRow(row, item, std::move(descriptor), &timing);
 		row++;
 	}
-
-	for (const auto& factory : factories)
-		factory->endOfFile(getConfigPath());
 
 	phaseTimer.start();
 	applyChannelFlow(documentPlan.channelFlow);
@@ -269,7 +261,7 @@ void FilterTable::updateGuis()
 
 		QAction* addAction = new QAction(QIcon(":/icons/list-add-green.ico"), tr("Add filter"), toolBar);
 		addAction->setCheckable(true);
-		connect(addAction, SIGNAL(triggered()), this, SLOT(addActionTriggered()));
+		connect(addAction, &QAction::triggered, this, &FilterTable::addActionTriggered);
 		toolBar->addAction(addAction);
 
 		gridLayout->addWidget(toolBar, row++, 0, 1, 1, Qt::AlignLeft | Qt::AlignTop);
@@ -423,8 +415,8 @@ QWidget* FilterTable::buildRow(int index, Item* item, FilterCardDescriptor descr
 		// A card row writes its line through the document itself
 		// (FilterCardRow), so only the legacy GUIs announce their edit here.
 		if (!usesCardRows())
-			connect(gui, SIGNAL(updateModel()), this, SLOT(notifyLineEdited()));
-		connect(gui, SIGNAL(updateChannels()), this, SLOT(updateChannels()));
+			connect(gui, &IFilterGUI::updateModel, this, &FilterTable::notifyLineEdited);
+		connect(gui, &IFilterGUI::updateChannels, this, &FilterTable::updateChannels);
 	}
 	return rowWidget;
 }
@@ -444,10 +436,11 @@ IFilterGUI* FilterTable::createRowGui(const QString& line, const FilterCardDescr
 	// command line by its uncommented form (rowGuiCardKey), so the decision
 	// is made once and no legacy GUI is built only to be replaced.
 	const RowGuiCardKey cardKey = rowGuiCardKey(usesCardRows(), line);
+	const auto createCard = cardKey.hasColon ? CardEditors::find(cardKey.command, cardKey.parameters) : nullptr;
 	const RowGuiDecision decision = decideRowGui(usesCardRows(), line,
 		preparedDescriptor,
 		SkinManager::instance()->routingRenderer() != nullptr,
-		cardKey.hasColon && FilterCardEditorFactory::available(cardKey.command, cardKey.parameters));
+		createCard != nullptr);
 
 	switch (decision)
 	{
@@ -461,49 +454,17 @@ IFilterGUI* FilterTable::createRowGui(const QString& line, const FilterCardDescr
 		return nullptr;
 	case RowGuiDecision::CardEditor:
 	{
-		IFilterGUI* cardGui = FilterCardEditorFactory::create(this, cardKey.command, cardKey.parameters);
+		IFilterGUI* cardGui = createCard(this, cardKey.command, cardKey.parameters);
 		if (cardGui != nullptr)
 			return cardGui;
-		// available() answers per line since audit #348 TD-57, so an
-		// ordinary "Filter: ON PK/LP/NO ..." no longer reaches this case. A
-		// creator that still returns nullptr falls through to the legacy
-		// chain rather than leaving the row a collapsed raw fragment with no
-		// editor (audit #275 B4).
 		break;
 	}
 	case RowGuiDecision::LegacyChain:
 		break;
 	}
 
-	// The legacy factory chain, with the key as written: its transformers
-	// (ExpressionFilterGUIFactory blanking a dynamic line, then
-	// CommentFilterGUIFactory stripping a leading '#') run first and rewrite
-	// the key in place for the factories after them.
-	const int pos = line.indexOf(':');
-	// allow to use indentation
-	QString factoryKey = pos == -1 ? QString() : line.mid(0, pos).trimmed();
-	QString factoryValue = pos == -1 ? QString() : line.mid(pos + 1);
-	IFilterGUI* gui = nullptr;
-	for (const auto& factory : factories)
-	{
-		gui = factory->createFilterGUI(factoryKey, factoryValue);
-		if (gui != nullptr || factoryKey == "")
-			break;
-	}
-
-	// In Modern Cards the chain's GUI is the row's editor as it stands: the
-	// card question was answered above. The legacy CommentFilterGUI
-	// decorator is skipped on purpose: the card row already owns the
-	// enable/disable affordance and a second power toolbar inside the body
-	// editor only produces rules that disagree with the card header.
-	if (gui == nullptr || usesCardRows())
-		return gui;
-
-	// The legacy decorator Interface accepts and may adopt a raw child pointer.
-	IFilterGUI* decoratedGui = gui;
-	for (const auto& factory : factories)
-		decoratedGui = factory->decorateFilterGUI(decoratedGui);
-	return decoratedGui;
+	// Card rows already have a power button; only legacy rows need the decorator.
+	return LegacyRows::create(*this, line, !usesCardRows());
 }
 
 void FilterTable::updateSingleRowGui(Item* item)
@@ -536,10 +497,6 @@ void FilterTable::updateSingleRowGui(Item* item)
 	oldRow->deleteLater();
 
 	// Rebuild the GUI through the same selection policy as updateGuis().
-	// Factory startOfFile/endOfFile is skipped intentionally: a single
-	// in-place edit (enabled toggle) does not change the surrounding file's
-	// structural context, so the include/depth state the factories track
-	// stays valid.
 	const FilterCardDocumentPlan documentPlan = FilterCardModel::prepareDocument(
 		getLines(), channelFlowContext());
 	FilterCardDescriptor descriptor;
@@ -549,11 +506,7 @@ void FilterTable::updateSingleRowGui(Item* item)
 			: FilterCardModel::describeLine(item->text);
 	buildRow(rowIndex, item, std::move(descriptor));
 
-	// The edited row may be a scope head (a Channel: or If: line whose enable
-	// state just flipped): the indent and channel scope of every row below it
-	// changes with it, which this in-place path used to leave stale until the
-	// next full rebuild. updateRowPosition is cheap (in-place, no widget
-	// rebuild) and only re-applies rows whose scope actually changed.
+	// Toggling Channel: or If: can change the scope of every following row.
 	if (usesCardRows() && !renumberRowsBelow(rowIndex + 1, documentPlan.rows))
 	{
 		updateGuis();
@@ -657,11 +610,6 @@ void FilterTable::insertRowAt(int index)
 	gridLayout->setRowStretch(oldSpacerRow, 0);
 	gridLayout->setRowStretch(oldSpacerRow + 1, 1);
 
-	// Build the new row through the same selection policy as updateGuis(). The
-	// factory startOfFile/endOfFile bracket is skipped like updateSingleRowGui:
-	// the stateful factories (Convolution/GraphicEQ/MultiConvolution) only
-	// cache the config path there, which an edit inside the loaded file does
-	// not change.
 	Item* item = model.items().at(index);
 	const FilterCardDocumentPlan documentPlan = FilterCardModel::prepareDocument(
 		getLines(), channelFlowContext());

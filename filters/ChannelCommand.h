@@ -23,12 +23,11 @@
 #include <vector>
 
 // Single owner of the "Channel:" config-line grammar, shared by the engine
-// factory and the Editor GUI. Channel selectors are upper-cased names or
+// reader and the Editor GUI. Channel selectors are upper-cased names or
 // position numbers separated by whitespace and/or commas.
 struct ChannelCommand
 {
-	// Upper-cased selector tokens in the order they were written. May be empty:
-	// "Channel:" with no selectors is a valid line that selects no channel.
+	// The codec allows an empty row for editing; the reader rejects it.
 	std::vector<std::wstring> channels;
 
 	// Canonical space-separated parameter string.
@@ -46,8 +45,7 @@ struct ChannelCommand
 	static std::vector<size_t> selectedIndices(const std::vector<std::wstring>& selectorTokens,
 		const std::vector<std::wstring>& channelNames, bool logUnknown = false);
 
-	// The selected channel names. ChannelFilter::initialize and the
-	// Editor's selection flow both run this one routine (audit #348 A2).
+	// The selected names for a check load or the Editor's channel flow.
 	static std::vector<std::wstring> resolveSelection(const std::vector<std::wstring>& selectorTokens,
 		const std::vector<std::wstring>& channelNames, bool logUnknown = false);
 };

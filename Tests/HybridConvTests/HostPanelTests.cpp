@@ -26,6 +26,7 @@
 #include "HostEditTestClient.h"
 #include "Tests/TestVst3Plugin/TestVst3Protocol.h"
 #include "asio/HostPanel.h"
+#include "Tests/TestDirectory.h"
 #include "asio/HostUiThread.h"
 #include "asio/VBlankWait.h"
 #include "filters/VSTPluginCommand.h"
@@ -276,6 +277,8 @@ public:
 	}
 	void deliver(HWND panel, const PanelInput& input, POINT screen) override
 	{
+		if (heldInput)
+			heldInput();
 		HWND target = panel;
 		POINT client = screen;
 		ScreenToClient(target, &client);
@@ -295,6 +298,7 @@ public:
 	}
 
 	std::atomic<HWND> window{nullptr};
+	std::function<void()> heldInput;
 };
 
 // The host's own order: the thread and its runner before the server, and away
@@ -302,11 +306,11 @@ public:
 class PanelHost
 {
 public:
-	explicit PanelHost(test::Harness& harness)
+	explicit PanelHost(test::Harness& harness, uint32_t frameTimeoutMs = HostEditOptions{}.frameTimeoutMs)
 	{
 		harness.require(thread.start(), "the UI thread starts");
 		PluginUiThread::setRunner(&thread);
-		server.emplace(&panels);
+		server.emplace(&panels, frameTimeoutMs, &thread);
 	}
 	~PanelHost()
 	{
@@ -387,8 +391,8 @@ struct ClientCanvas
 	{
 		if (x >= width || y >= height)
 			return false;
-		const uint8_t* pixel = pixels.data() + (static_cast<size_t>(y) * width + x) * 4;
-		return pixel[0] == blue && pixel[1] == green && pixel[2] == red && pixel[3] == 255;
+		const size_t at = (static_cast<size_t>(y) * width + x) * 4;
+		return pixels[at] == blue && pixels[at + 1] == green && pixels[at + 2] == red && pixels[at + 3] == 255;
 	}
 
 	uint32_t width = 0;
@@ -552,7 +556,11 @@ TEST_CASE(HostPanelTests, onePanelPerHostUntilItsSessionLeaves)
 		ReplyStatus::BadRequest, "a session opens one panel only");
 	const Frame refused = request(harness, second, RequestKind::PanelOpen, encodePanelOpenRequest({1.0}));
 	expectStatus(harness, refused, ReplyStatus::Unsupported, "another session is refused meanwhile");
-	harness.expect(decodeFailure(refused.payload) == u"Another plug-in editor is open.", "the refusal says why");
+	harness.expect(decodeFailure(refused.payload) == u"Another plug-in editor is open.", "old clients recognize the refusal");
+	expectStatus(harness, requireExchange(harness, second, 10, encodeEmptyPayload(), "enable extended statuses"),
+		ReplyStatus::Ok, "the client can opt in to extended statuses");
+	const Frame busy = request(harness, second, RequestKind::PanelOpen, encodePanelOpenRequest({1.0}));
+	harness.expectEqual(busy.kindOrStatus, uint32_t{5}, "the host identifies a busy editor by status");
 	const HWND window = host.panels.window;
 	first.close();
 	harness.require(host.server->waitForSessions(1, waitMs), "the first session ends");
@@ -648,6 +656,55 @@ TEST_CASE(HostPanelTests, aSessionThatLeavesInsideTheEditorsModalLoopEndsItFirst
 	harness.expect(panelOutlivedLoop, "the panel stays until the loop below has returned");
 	harness.expect(!IsWindow(window), "and is gone afterwards");
 	closeSession(harness, client);
+}
+
+TEST_CASE(HostPanelTests, openingMayOutlastARegularEditFrame)
+{
+	test::TestDirectory files(L"SlowEditOpen");
+	const auto path = files.trackFile(L"TestVst2Plugin.SlowLoad750.dll");
+	harness.require(CopyFileW((pathutil::exeDirectory() + L"\\TestVst2Plugin.dll").c_str(), path.c_str(), FALSE) != FALSE,
+		"the slow-loading VST2 fixture is staged");
+	PanelHost host(harness, 250);
+	EditClient client = openFixture(harness, *host.server, path, {}, ReplyStatus::Ok);
+	closeSession(harness, client);
+}
+
+TEST_CASE(HostPanelTests, aBlockedInputLosesOnlyItsSession)
+{
+	const auto release = makeEvent();
+	std::atomic<bool> inputReturned{false};
+	PanelHost host(harness, 1000);
+	SCOPE_EXIT { SetEvent(release.get()); };
+	const auto path = panelBundle(harness, L"PanelSlowInput.vst3");
+	EditClient client = openPanelFixture(harness, host, path);
+	const auto queuedPath = panelBundle(harness, L"PanelWaitingForInput.vst3");
+	EditClient queued = openPanelFixture(harness, host, queuedPath);
+	openPanel(harness, client);
+	const HWND window = host.panels.window;
+	host.thread.call([&] {
+		host.panels.heldInput = [&] {
+			WaitForSingleObject(release.get(), 5000);
+			inputReturned.store(true);
+		};
+	});
+	const Frame reply = request(harness, client, RequestKind::PanelExchange,
+		encodePanelExchangeRequest({0, 0, {{PanelInputType::PointerDown, 180, 110, 0}}}));
+	expectStatus(harness, reply, ReplyStatus::PluginFailed, "a stalled UI call expires with the request");
+	expectStatus(harness, request(harness, queued, RequestKind::Read, encodeReadRequest()),
+		ReplyStatus::PluginFailed, "a request waiting behind another session also expires");
+	harness.expect(!inputReturned.load(), "the reply arrives while the UI is still blocked");
+	expectStatus(harness, request(harness, client, RequestKind::PanelClose, encodePanelCloseRequest()),
+		ReplyStatus::NotOpen, "the session goes on answering without its plug-in");
+	closeSession(harness, client);
+	closeSession(harness, queued);
+	harness.expect(host.server->waitForSessions(0), "the worker can leave while input is still blocked");
+	SetEvent(release.get());
+	host.thread.call([] {});
+	harness.expect(!IsWindow(window), "the late input abandons the panel on the UI thread");
+	EditClient retry = openFixture(harness, *host.server, path, {}, ReplyStatus::PluginFailed);
+	closeSession(harness, retry);
+	EditClient unaffected = openPanelFixture(harness, host, queuedPath);
+	closeSession(harness, unaffected);
 }
 
 TEST_CASE(HostPanelTests, anEditorThatNeverLeavesItsModalLoopIsAbandoned)

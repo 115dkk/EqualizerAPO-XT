@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <span>
 
 namespace eapo::asio::wasapi
 {
@@ -19,7 +20,7 @@ namespace eapo::asio::wasapi
 		kernel_.resize((phases + 1) * taps);
 		for (unsigned p = 0; p <= phases; p++)
 		{
-			double* row = kernel_.data() + p * taps;
+			const auto row = std::span(kernel_).subspan(p * taps, taps);
 			const double center = historyFrames - delayFrames + static_cast<double>(p) / phases;
 			double sum = 0.0;
 			for (unsigned i = 0; i < taps; i++)
@@ -49,12 +50,12 @@ namespace eapo::asio::wasapi
 			const unsigned offset = static_cast<unsigned>(position);
 			const double phase = (position - offset) * phases;
 			const unsigned index = static_cast<unsigned>(phase);
-			const double* row = kernel_.data() + index * taps;
+			const size_t row = index * taps;
 			double a = 0.0, b = 0.0;
 			for (unsigned i = 0; i < taps; i++)
 			{
-				a += input[offset + i] * row[i];
-				b += input[offset + i] * row[taps + i];
+				a += input[offset + i] * kernel_[row + i];
+				b += input[offset + i] * kernel_[row + taps + i];
 			}
 			output[f] = a + (phase - index) * (b - a);
 		}

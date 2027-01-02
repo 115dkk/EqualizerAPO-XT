@@ -65,7 +65,7 @@ QList<VstParameterSource::Parameter> parameters();
 // nullptr while no card holds the staged plug-in.
 PreviewEditorSource* editor();
 
-// The factory's preview branch: a backend for the staged plug-in, or nullptr.
+// A backend for the staged plug-in, or nullptr for any other.
 std::unique_ptr<VstCardBackend> makeBackend(const std::wstring& path, const std::wstring& chunk,
 	const VstCardBackend::Parameters& parameters);
 }

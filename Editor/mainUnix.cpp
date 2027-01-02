@@ -10,13 +10,12 @@
 #include <QTranslator>
 #include "MainWindow.h"
 #include "CustomStyle.h"
-#include "SkinManager.h"
+#include "services/app/QtAppBootstrap.h"
 #include "skins/SkinThemeData.h"
-#include "helpers/EditorSettingsStore.h"
-#include "helpers/GUIHelper.h"
-#include "helpers/PointSizeDpi.h"
-#include "helpers/SpinBoxEditFieldFix.h"
-#include "helpers/BackgroundProbe.h"
+#include "services/settings/EditorSettings.h"
+#include "widgets/PointSizeDpi.h"
+#include "widgets/SpinBoxEditFieldFix.h"
+#include "widgets/cards/BackgroundProbe.h"
 #include "dsp/FftwPlanningPolicy.h"
 #ifdef EAPO_HOST_PREVIEW
 #include "preview/PhoneShots.h"
@@ -33,7 +32,7 @@ bool prepareAndroidProcessing()
 {
 	// Android AppDataLocation is Context.filesDir. Keep wisdom outside the
 	// watched config directory, and set it before Qt's analysis FilterEngine.
-	const QString config = EditorSettingsStore::configDirectory();
+	const QString config = EditorSettings::configDirectory();
 	const QString wisdom = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
 		+ QStringLiteral("/fftw-wisdom");
 	if (!qputenv("EAPO_XT_FFTW_WISDOM_DIR", wisdom.toUtf8()))
@@ -62,7 +61,7 @@ int main(int argc, char* argv[])
 	FftwPlanningPolicy::ensurePlannerThreadSafe();
 	// AA_Use96Dpi covers fonts with no paint device, pixmaps and images; on
 	// Android, where the logical DPI is 72, PointSizeDpi gives the widgets'
-	// point sizes the same 96 (helpers/PointSizeDpi.h).
+	// point sizes the same 96 (widgets/PointSizeDpi.h).
 	QCoreApplication::setAttribute(Qt::AA_Use96Dpi);
 #ifdef Q_OS_ANDROID
 	// Qt hands a QMenuBar to Android as the options menu. The Editor's menu
@@ -106,24 +105,15 @@ int main(int argc, char* argv[])
 		QSettings settings = EditorSettings::openStore();
 		const bool legacy = EditorSettings::adoptListMode(settings) == EditorSettings::ListMode::LegacyEditor;
 		SpinBoxEditFieldFix::installIfAffected(application);
-		if (legacy)
-			SkinManager::instance()->applyHeritage();
-		else
+		if (!legacy)
 		{
 			application.setStyle(new CustomStyle(QStyleFactory::create(QStringLiteral("Fusion"))));
 			SkinThemeData::registerBundledFonts(true);
-			const auto choice = EditorSettings::readSkinChoice(settings, GUIHelper::isSystemDarkMode());
-			SkinManager::instance()->applySkin(choice.id, choice.dark);
 		}
-		const QString language = settings.value(QLatin1String(EditorSettings::Keys::Language)).toString();
-		QLocale::setDefault(language.isEmpty() ? QLocale::system() : QLocale(language));
 		QTranslator qtTranslator;
 		QTranslator editorTranslator;
-		if (qtTranslator.load(QLocale(), QStringLiteral("qtbase"), QStringLiteral("_"), QStringLiteral(":/translations")))
-			application.installTranslator(&qtTranslator);
-		if (editorTranslator.load(QLocale(), QStringLiteral("Editor"), QStringLiteral("_"), QStringLiteral(":/translations")))
-			application.installTranslator(&editorTranslator);
-		const QDir configDir(EditorSettingsStore::configDirectory());
+		QtAppBootstrap::startEditor(application, settings, legacy, qtTranslator, editorTranslator);
+		const QDir configDir(EditorSettings::configDirectory());
 		MainWindow window(configDir, nullptr);
 		window.show();
 		if (window.isEmpty() && configDir.exists(QStringLiteral("config.txt")))

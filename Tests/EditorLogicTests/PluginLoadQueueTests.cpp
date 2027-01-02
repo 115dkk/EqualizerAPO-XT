@@ -5,8 +5,8 @@
 */
 
 #include "EditorLogicTestSupport.h"
-#include "Editor/helpers/PluginLoadQueue.h"
-#include "Editor/helpers/VstPanelCall.h"
+#include "Editor/vst/PluginLoadQueue.h"
+#include "Editor/vst/VstPanelCall.h"
 #include "Editor/widgets/cards/VSTPluginSession.h"
 #include "vst/PanelOpening.h"
 #include "../HybridConvTests/Vst3ModuleFault.h"
@@ -21,9 +21,14 @@ TEST_CASE(EditorLogicTests, editorRetriesModuleRefusalsButNotModuleFaults)
 {
 	test::checkModuleQuarantine(harness, L"Editor-", [](const std::wstring& bundle) {
 		const auto library = VSTPluginLibrary::getInstance(bundle);
-		PluginLoadQueue::enqueue(library, {{}, {}}, [](PluginLoadQueue::Result result) {
+		const auto refused = [](PluginLoadQueue::Result result) {
 			expectFalse(AbstractLibrary::succeeded(result.status), "the module cannot be loaded");
-		});
+		};
+		// One attempt answers every row that waits for it.
+		PluginLoadQueue::holdLoads();
+		PluginLoadQueue::enqueue(library, {{}, {}}, refused);
+		PluginLoadQueue::enqueue(library, {L"another state", {}}, refused);
+		PluginLoadQueue::releaseLoads();
 		requireTrue(PluginLoadQueue::waitForPendingLoads(20000), "the module request completed");
 	});
 }
@@ -85,7 +90,7 @@ TEST_CASE(EditorLogicTests, aPreviewLatencyFaultCannotEraseSavedStateOnIdleOrClo
 		expectTrue(!stored && chunk == saved && params == parameters,
 			"a failed preview leaves both the chunk and named parameters unchanged");
 	}
-	discardDetachedPanelInstance(effect, load.key, saved, parameters, [&] { lease.reset(); });
+	discardDetachedPanelInstance(effect, [&] { lease.reset(); });
 	expectTrue(!effect && load.key.quarantined(), "the failed attachment unloads and quarantines the requested state");
 	expectFalse(load.key.withState({L"", {}}).quarantined(), "the empty state was never requested");
 }
@@ -109,11 +114,12 @@ TEST_CASE(EditorLogicTests, cardNegotiationUnloadsAFaultingInstanceButKeepsARefu
 		facts.requestedInput = VST3BusLayout::Surround51;
 		facts.requestedOutput = VST3BusLayout::Surround51;
 		const VST3BusContract contract{facts.requestedInput, facts.requestedOutput};
+		const auto requested = load.key.withState({L"edited", {{L"Gain", 0.5f}}});
+		effect->setFaultKey(requested);
 		negotiateVstCardBuses(effect.get(), facts, contract, {}, [&] {
-			return discardDetachedPanelInstance(effect, load.key, L"edited", {{L"Gain", 0.5f}}, [] {});
+			return discardDetachedPanelInstance(effect, [] {});
 		});
 		expectFalse(facts.accepted, "the stereo fixture cannot accept 5.1");
-		const auto requested = load.key.withState({L"edited", {{L"Gain", 0.5f}}});
 		expectFalse(load.key.quarantined(), "a previous state stays usable");
 		if (fault)
 		{
@@ -188,6 +194,8 @@ TEST_CASE(EditorLogicTests, panelFaultsUnloadTheInstanceButAnEditorRefusalKeepsI
 		auto load = PluginLoadQueue::loadNow(library, {L"original", {}});
 		auto effect = load.createInstance(library);
 		requireTrue(effect != nullptr, "the row starts with a loaded instance");
+		const auto panelKey = load.key.withState({L"edited", {{L"Gain", 0.5f}}});
+		effect->setFaultKey(panelKey);
 		VSTPluginInstance::ProcessingLease lease;
 		bool editorCalled = false;
 		const auto result = vst::openPanel(*effect, {}, {
@@ -196,9 +204,7 @@ TEST_CASE(EditorLogicTests, panelFaultsUnloadTheInstanceButAnEditorRefusalKeepsI
 					throw std::runtime_error("panel restore failed");
 			},
 			[&] { editorCalled = true; return false; }}, lease);
-		discardDetachedPanelInstance(effect, load.key, L"edited", {{L"Gain", 0.5f}}, [&] { lease.reset(); });
-		const auto file = ConfigFileReference::library(L"", bundle, L"");
-		const vst::FaultKey panelKey(file.path, L"edited", {{L"Gain", 0.5f}});
+		discardDetachedPanelInstance(effect, [&] { lease.reset(); });
 		expectFalse(load.key.quarantined(), "the earlier state stays usable");
 		if (prepareFault || restoreFault)
 		{

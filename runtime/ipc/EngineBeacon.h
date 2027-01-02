@@ -25,6 +25,8 @@ namespace eapo::ipc::beacon
 	// host APOs in more than one audiodg.exe; with a single shared name only
 	// the first process could publish, and its exit hid every other one.
 	inline constexpr wchar_t kMappingPrefix[] = L"Global\\EqualizerAPO-XT.EngineBeacon.";
+	// One writer per process. Unlike the endpoint beacons, no owner needs to reopen for writing.
+	inline constexpr wchar_t kSecurity[] = L"D:P(A;;GA;;;SY)(A;;GA;;;LS)(A;;GA;;;BA)(A;;0x5;;;AU)";
 	inline constexpr std::size_t kMappingNameCapacity = 128;
 	// False when the name does not fit; out is then an empty string.
 	bool mappingNameFor(wchar_t (&out)[kMappingNameCapacity], const wchar_t* prefix, std::uint32_t processId) noexcept;

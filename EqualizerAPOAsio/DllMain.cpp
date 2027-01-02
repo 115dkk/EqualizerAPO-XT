@@ -81,7 +81,7 @@ namespace
 		// Called before DllGetClassObject's own try: nothing may escape.
 		try
 		{
-			if (!Logging::useUserFile(L"EqualizerAPOAsio.log", false, false, false))
+			if (!Logging::useUserFile(L"EqualizerAPOAsio.log", Logging::Rotation::Keep, false, false, false))
 			{
 				// No %LOCALAPPDATA% for this process, or its folder cannot be made.
 				wchar_t temp[MAX_PATH + 1] = {};
@@ -258,10 +258,6 @@ namespace
 			}
 			else if (eapo::asio::WrapperRecords::parseEntryOptionText(options, key, value))
 				continue;
-			else if (key == L"deadline")
-				options.deadlineUs = static_cast<uint32_t>(std::wcstoul(value.c_str(), nullptr, 10));
-			else if (key == L"ready")
-				options.readyTimeoutMs = static_cast<uint32_t>(std::wcstoul(value.c_str(), nullptr, 10));
 			else if (key == L"linger")
 				options.lingerMs = static_cast<uint32_t>(std::wcstoul(value.c_str(), nullptr, 10));
 			else if (key == L"config")

@@ -8,7 +8,7 @@
 #include <QSettings>
 #include <QTemporaryDir>
 #include <cstdio>
-#include "Editor/helpers/EditorSettingsStore.h"
+#include "services/settings/EditorSettings.h"
 #include "Editor/widgets/cards/VstCardBackend.h"
 #include "Editor/MainWindowParts/OpenDocument.h"
 
@@ -43,8 +43,8 @@ int main(int argc, char** argv)
 	check(!backend->autoApplyDialog(), "panel preference is retained without a host");
 	for (const QString& path : {QStringLiteral("plugin.so"), QStringLiteral("C:\\VST\\plugin.dll"), QString()})
 		check(QDir(backend->defaultPluginsDirectory()).relativeFilePath(path) == path, "relative library text round-trips");
-	const QString global = EditorSettingsStore::path(EDITOR_REGPATH);
-	const QString perFile = EditorSettingsStore::path(EDITOR_PER_FILE_REGPATH);
+	const QString global = EditorSettings::path(EDITOR_REGPATH);
+	const QString perFile = EditorSettings::path(EDITOR_PER_FILE_REGPATH);
 	check(QDir::isAbsolutePath(global) && global != perFile, "settings stores have distinct absolute paths");
 	{
 		QSettings settings = EditorSettings::openStore();
@@ -61,7 +61,7 @@ int main(int argc, char** argv)
 	const QString testStore = directory.filePath(QStringLiteral("headless.ini"));
 	EditorSettings::setTestStoreFile(testStore);
 	{
-		QSettings settings = EditorSettingsStore::openStore();
+		QSettings settings = EditorSettings::openStore();
 		check(settings.fileName() == testStore, "headless store override is honored");
 		settings.setValue(QStringLiteral("interface/skin"), QStringLiteral("rack"));
 		settings.sync();
@@ -69,7 +69,7 @@ int main(int argc, char** argv)
 	}
 	EditorSettings::setTestStoreFile(QString());
 	{
-		QSettings settings = EditorSettingsStore::openStore();
+		QSettings settings = EditorSettings::openStore();
 		check(settings.fileName() == global, "clearing the override restores the private store");
 		check(settings.value(QStringLiteral("interface/skin")) == QStringLiteral("matrix"),
 			"headless writes leave normal preferences untouched");

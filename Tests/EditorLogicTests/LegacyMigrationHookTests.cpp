@@ -170,7 +170,9 @@ TEST_CASE(EditorLogicTests, testTheElevatedHookReceivesThePreparedHandoffAndRetu
 	int argc = 0;
 	winutil::UniqueLocalPtr<wchar_t*> argv(CommandLineToArgvW(command.c_str(), &argc));
 	harness.require(argv && argc == 14, "the hook retains its three arguments and appends five handoff pairs");
-	const std::vector<std::wstring> arguments(argv.get() + 1, argv.get() + argc);
+	std::vector<std::wstring> arguments;
+	for (int i = 1; i < argc; ++i)
+		arguments.emplace_back(argv.get()[i]);
 	harness.expect(arguments[0] == L"--veloapp-install" && arguments[1] == L"--caller-localappdata" && arguments[2] == L"stale",
 		"the original hook arguments stay in order");
 	const auto parsed = Migration::parseHandoff(arguments);

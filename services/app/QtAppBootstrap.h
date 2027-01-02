@@ -20,11 +20,13 @@
 #pragma once
 
 #include <QLocale>
+#include "services/logging/Logging.h"
 #include "services/registry/RegistryPaths.h"
 #include <QString>
 
 class QApplication;
 class QCoreApplication;
+class QSettings;
 class QTranslator;
 
 // Editor, DeviceSelector and BenchmarkApp share this startup code to keep
@@ -53,7 +55,7 @@ void addExecutableRelativePluginPath(bool restricted = false);
 void installMessageHandler();
 
 // Select the satellite application's log before installing the Qt handler.
-void startLogging(const wchar_t* fileName, bool enableTrace);
+void startLogging(const wchar_t* fileName, Logging::Rotation rotation, bool enableTrace);
 
 // The skin the user picked in the Editor (registry interface/skin +
 // interface/dark; both default to the Editor's own defaults, so a machine
@@ -69,6 +71,9 @@ void applyEditorTheme(QApplication& app, void (*setHeritageTheme)(),
 // set, the system locale otherwise. Shared so DeviceSelector follows the
 // language chosen in the Editor.
 void applyUserLocale();
+
+void startEditor(QCoreApplication& app, const QSettings& settings, bool legacy,
+	QTranslator& qtTranslator, QTranslator& editorTranslator);
 
 // Installs the qtbase and <catalogName> catalogs from :/translations for the
 // default locale. The translators are caller-owned so they outlive the

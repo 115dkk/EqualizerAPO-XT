@@ -12,6 +12,7 @@
 
 #include <QString>
 
+#include "Editor/widgets/cards/SubwooferRoutingCardState.h"
 #include "Editor/widgets/subwooferrouting/SubwooferRoutingStateReads.h"
 #include "Editor/widgets/subwooferrouting/SubwooferRoutingUiState.h"
 #include "SubwooferRouting/Compiler.h"
@@ -46,6 +47,22 @@ std::string firstBassPathId(const SubwooferRoutingUiState& state)
 	requireTrue(false, "the fixture has a bass path");
 	return std::string();
 }
+}
+
+TEST_CASE(EditorLogicTests, testSubwooferRoutingCardSummarizesProfile)
+{
+	auto profile = presetState();
+	profile.headroom.mode = subroute::HeadroomMode::Manual;
+	profile.headroom.manualTrimDb = -6.0;
+	const auto card = summarizeProfile(profile, 48000);
+	expectTrue(card.valid, "the built-in profile has a valid card");
+	expectEqual(card.profileName, "Issue #246 - Front/Rear 4.1", "the embedded profile supplies the card name");
+	expectEqual(card.layoutLabel, "4.1", "one source LFE is counted separately from the mains");
+	expectEqual(card.highPassSlope, "BW2", "front speakers use one high-pass section");
+	expectEqual(card.lowPassSlope, "LR4", "front bass uses two low-pass sections");
+	expectEqual(SubwooferRoutingCardText::crossoverSummary(card), "80 Hz", "equal corners appear once");
+	expectTrue(card.sourceLfePreserved && card.sourceLfeGainDb == 10.0, "the card reports the routed source LFE gain");
+	expectTrue(!card.headroomAuto && card.headroomTrimDb == -6.0, "the card shows manual headroom without estimating it");
 }
 
 // Audit #348 B2/TD-36: every setter of SubwooferRoutingUiState against the

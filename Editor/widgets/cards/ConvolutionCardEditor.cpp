@@ -4,7 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#include "Editor/helpers/SndfilePath.h"
+#include "Editor/audio/SndfilePath.h"
 #include "ConvolutionCardEditor.h"
 
 #include <memory>
@@ -26,7 +26,7 @@
 #include "Editor/FilterTable.h"
 #include "Editor/SkinManager.h"
 #include "Editor/skins/ISkin.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "platform/qt/TintedIcon.h"
 #include "ConvolutionFileInfo.h"
 #include "ReferenceCardView.h"
 #include "FileReferenceController.h"
@@ -54,7 +54,7 @@ ConvolutionCardEditor::ConvolutionCardEditor(FilterTable* filterTable, const QSt
 
 	view = SkinManager::instance()->createReferenceCardView(ReferenceCardKind::Convolution, this);
 	rowBody.reference = view;
-	connect(view, SIGNAL(pathCommitted(QString)), this, SLOT(pathCommitted(QString)));
+	connect(view, &ReferenceCardView::pathCommitted, this, &ConvolutionCardEditor::pathCommitted);
 	layout->addWidget(view);
 
 	const SkinTokens& tokens = SkinManager::instance()->tokens();
@@ -62,16 +62,16 @@ ConvolutionCardEditor::ConvolutionCardEditor(FilterTable* filterTable, const QSt
 
 	chooseButton = new QToolButton(view);
 	chooseButton->setObjectName(QStringLiteral("FilterCardIconButton"));
-	chooseButton->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/folder-open.svg"), actionColor, 18));
-	connect(chooseButton, SIGNAL(clicked()), this, SLOT(chooseFile()));
+	chooseButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/folder-open.svg"), actionColor, 18));
+	connect(chooseButton, &QToolButton::clicked, this, &ConvolutionCardEditor::chooseFile);
 	view->addActionButton(ReferenceCardView::ActionRole::Browse, chooseButton);
 
 	importButton = new QToolButton(view);
 	importButton->setObjectName(QStringLiteral("FilterCardIconButton"));
-	importButton->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/import.svg"), actionColor, 18));
+	importButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/import.svg"), actionColor, 18));
 	importButton->setToolTip(tr("Copy this file into the config directory"));
 	importButton->setVisible(false);
-	connect(importButton, SIGNAL(clicked()), this, SLOT(importToConfig()));
+	connect(importButton, &QToolButton::clicked, this, &ConvolutionCardEditor::importToConfig);
 	view->addActionButton(ReferenceCardView::ActionRole::Import, importButton);
 
 	// No in-body path pencil: it duplicated the header's raw-line editor and
@@ -128,10 +128,11 @@ void ConvolutionCardEditor::updateFileInfo()
 		[this]() { updateFileInfo(); });
 }
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 #include "filters/ConvolutionCommand.h"
 
-REGISTER_FILTER_CARD_EDITOR(Convolution, [](FilterTable* filterTable, const QString& command, const QString& parameters) -> IFilterGUI* {
+IFilterGUI* CardEditors::createConvolution(FilterTable* filterTable, const QString& command, const QString& parameters)
+{
 	// ConvolutionCommand owns the line grammar; the path it yields preserves
 	// the author's quotes/variables so store() round-trips the config text. A
 	// key the parser rejects (only "Convolution" exactly runs, unlike the
@@ -141,4 +142,4 @@ REGISTER_FILTER_CARD_EDITOR(Convolution, [](FilterTable* filterTable, const QStr
 	if (!ConvolutionCommand::parse(command.trimmed().toStdWString(), parameters.toStdWString(), cmd))
 		return nullptr;
 	return new ConvolutionCardEditor(filterTable, QString::fromStdWString(cmd.path));
-})
+}

@@ -30,9 +30,8 @@
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"
 #include "services/audio/AudioFormatProbe.h"
-#include "Editor/helpers/BackgroundProbe.h"
-#include "Editor/helpers/GUIChannelHelper.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "Editor/widgets/cards/BackgroundProbe.h"
+#include "Editor/devices/ChannelConfigurations.h"
 #include "Editor/phone/PhoneLayout.h"
 #include "Editor/phone/PhoneScroll.h"
 #include "Editor/widgets/DeviceFormatBadgeState.h"
@@ -66,12 +65,12 @@ void MainWindow::deviceSelected(int index)
 
 	channelConfigurationComboBox->clear();
 
-	const QList<GUIChannelHelper::ChannelConfigurationInfo>& infos = GUIChannelHelper::getInstance()->getChannelConfigurationInfos();
+	const QList<ChannelConfigurations::ChannelConfigurationInfo>& infos = ChannelConfigurations::list();
 
 	if (apoInfo != nullptr)
 	{
-		const GUIChannelHelper::ChannelConfigurationInfo* selectedInfo = nullptr;
-		for (const GUIChannelHelper::ChannelConfigurationInfo& info : infos)
+		const ChannelConfigurations::ChannelConfigurationInfo* selectedInfo = nullptr;
+		for (const ChannelConfigurations::ChannelConfigurationInfo& info : infos)
 		{
 			// A mask that names only the first channels (a wide ASIO
 			// interface) is not that layout; the channel count says more.
@@ -95,7 +94,7 @@ void MainWindow::deviceSelected(int index)
 		channelConfigurationComboBox->addItem(tr("From device (?)"), 0);
 	}
 
-	for (const GUIChannelHelper::ChannelConfigurationInfo& info : infos)
+	for (const ChannelConfigurations::ChannelConfigurationInfo& info : infos)
 		channelConfigurationComboBox->addItem(info.name, info.channelMask);
 
 	channelConfigurationSelected(channelConfigurationComboBox->currentIndex());

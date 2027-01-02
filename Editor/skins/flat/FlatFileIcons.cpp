@@ -12,7 +12,6 @@
 #include <QPixmap>
 #include <QtMath>
 
-#include "Editor/helpers/GUIHelper.h"
 #include "Editor/skins/shared/SkinFileIcons.h"
 #include "Editor/skins/shared/SkinPaint.h"
 

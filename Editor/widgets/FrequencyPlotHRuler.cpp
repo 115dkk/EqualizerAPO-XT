@@ -21,7 +21,7 @@
 #include <QPainter>
 #include <QMouseEvent>
 
-#include "Editor/helpers/GUIHelper.h"
+#include "Editor/ColorScheme.h"
 #include "FrequencyPlotView.h"
 #include "FrequencyPlotHRuler.h"
 
@@ -43,7 +43,7 @@ void FrequencyPlotHRuler::paintEvent(QPaintEvent*)
 	FrequencyPlotView* view = qobject_cast<FrequencyPlotView*>(parentWidget());
 	FrequencyPlotScene* s = view->scene();
 	QFontMetrics metrics = painter.fontMetrics();
-	bool dark = GUIHelper::isDarkMode();
+	bool dark = ColorScheme::isDarkMode();
 	painter.setPen(dark ? QColor(200, 200, 200) : QColor(50, 50, 50));
 
 	QPointF topLeft = view->mapToScene(0, 0);

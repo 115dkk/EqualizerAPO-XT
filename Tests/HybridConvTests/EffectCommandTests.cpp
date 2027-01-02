@@ -9,7 +9,8 @@
 #include <string>
 
 #include "filters/EffectCommands.h"
-#include "filters/EffectFilterFactory.h"
+#include "engine/FilterEngine.h"
+#include "filters/ConfigReaders.h"
 #include "../TestHarness.h"
 
 namespace
@@ -69,11 +70,12 @@ TEST_CASE(EffectCommandTests, theFactoryReportsTheReasonForEachMalformedSetting)
 		{L"StereoWidth", L"Above=-20", L"negative"}, {L"StereoWidth", L"Width=inf", L"finite"},
 		{L"StereoWidth", L"Width=-2", L"negative"}, {L"StereoWidth", L"Amount=50", L"unknown"}
 	};
-	EffectFilterFactory factory;
+	FilterEngine engine;
 	for (const auto& line : cases)
 	{
 		std::wstring key = line.key, text = line.text;
-		const auto result = factory.createFilter(L"", key, text);
+		ConfigLine input{engine, L"", key, text};
+		const auto result = config::readEffect(input);
 		harness.expect(result.kind == LineOutcome::Kind::Malformed && result.reason.find(line.reason) != std::wstring::npos,
 			"a claimed but invalid line reports its specific problem");
 	}
@@ -81,16 +83,18 @@ TEST_CASE(EffectCommandTests, theFactoryReportsTheReasonForEachMalformedSetting)
 
 TEST_CASE(EffectCommandTests, neutralCommandsProduceNoFilterAndForeignKeysAreNotConsumed)
 {
-	EffectFilterFactory factory;
+	FilterEngine engine;
 	for (std::wstring key : {L"Contour", L"BassShape", L"TrebleLift", L"Harmonics", L"StereoWidth"})
 	{
 		std::wstring text = key == L"StereoWidth" ? L"Width=100%" : L"Amount=0%";
 		if (key == L"BassShape")
 			text += L" Mode=Punch";
-		const auto result = factory.createFilter(L"", key, text);
+		ConfigLine input{engine, L"", key, text};
+		const auto result = config::readEffect(input);
 		harness.expect(result.kind == LineOutcome::Kind::Consumed && result.filters.empty(), "neutral means dry");
 	}
 	std::wstring key = L"contour", text = L"not settings";
-	harness.expect(factory.createFilter(L"", key, text).kind == LineOutcome::Kind::NotMine, "command case matters");
+	ConfigLine input{engine, L"", key, text};
+	harness.expect(config::readEffect(input).kind == LineOutcome::Kind::NotMine, "command case matters");
 }
 }

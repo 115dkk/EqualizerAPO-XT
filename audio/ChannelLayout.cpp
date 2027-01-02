@@ -27,7 +27,6 @@
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"
 
-using std::find;
 using std::to_wstring;
 using std::vector;
 using std::wstring;
@@ -39,7 +38,7 @@ namespace
 	// then the floor position, with "back" written R for rear as RL/RC are.
 	// Windows has no top-side bits, so the middle pair of a 7.1.6 layout
 	// (VST3's TSL/TSR) cannot come from a channel mask.
-	constexpr std::array<std::pair<std::wstring_view, int>, 16> channelPositions{
+	constexpr std::array channelPositions{
 		std::pair{ std::wstring_view{ L"L" }, SPEAKER_FRONT_LEFT },
 		std::pair{ std::wstring_view{ L"R" }, SPEAKER_FRONT_RIGHT },
 		std::pair{ std::wstring_view{ L"C" }, SPEAKER_FRONT_CENTER },
@@ -58,6 +57,14 @@ namespace
 		std::pair{ std::wstring_view{ L"TRR" }, SPEAKER_TOP_BACK_RIGHT }
 	};
 }
+
+const int ChannelLayout::namedPositionCount = static_cast<int>(channelPositions.size());
+const int ChannelLayout::namedPositionMask = [] {
+	int mask = 0;
+	for (const auto& position : channelPositions)
+		mask |= position.second;
+	return mask;
+}();
 
 ChannelLayout::AnalysisLayout ChannelLayout::analysisLayout(unsigned deviceChannelCount,
 	unsigned deviceChannelMask, int selectedMask)
@@ -143,6 +150,14 @@ vector<wstring> ChannelLayout::getChannelNames(int channelCount, int channelMask
 	return channelNames;
 }
 
+size_t ChannelLayout::findName(std::wstring_view name, const std::vector<std::wstring>& channelNames)
+{
+	for (size_t i = 0; i < channelNames.size(); ++i)
+		if (channelNames[i] == name)
+			return i;
+	return channelNames.size();
+}
+
 int ChannelLayout::getChannelIndex(std::wstring word, const std::vector<std::wstring>& channelNames, bool allowAdditional)
 {
 	int channelIndex = -1;
@@ -160,25 +175,25 @@ int ChannelLayout::getChannelIndex(std::wstring word, const std::vector<std::wst
 	}
 	else
 	{
-		vector<wstring>::const_iterator pos = find(channelNames.begin(), channelNames.end(), word);
+		size_t pos = findName(word, channelNames);
 
-		if (pos == channelNames.end())
+		if (pos == channelNames.size())
 		{
 			// Special handling to accept "wrong", but unambiguous positions
 			if (word == L"SL")
-				pos = find(channelNames.begin(), channelNames.end(), L"RL");
+				pos = findName(L"RL", channelNames);
 			else if (word == L"SR")
-				pos = find(channelNames.begin(), channelNames.end(), L"RR");
+				pos = findName(L"RR", channelNames);
 			else if (word == L"RL")
-				pos = find(channelNames.begin(), channelNames.end(), L"SL");
+				pos = findName(L"SL", channelNames);
 			else if (word == L"RR")
-				pos = find(channelNames.begin(), channelNames.end(), L"SR");
+				pos = findName(L"SR", channelNames);
 			else if (word == L"SUB") // old channel name
-				pos = find(channelNames.begin(), channelNames.end(), L"LFE");
+				pos = findName(L"LFE", channelNames);
 		}
 
-		if (pos != channelNames.end())
-			channelIndex = static_cast<int>(pos - channelNames.begin());
+		if (pos != channelNames.size())
+			channelIndex = static_cast<int>(pos);
 		else if (!allowAdditional)
 			LogFStatic(L"Invalid channel position %s", word.c_str());
 	}
@@ -190,11 +205,4 @@ ChannelLayout::Target ChannelLayout::resolveTarget(const std::wstring& word, con
 {
 	const int index = getChannelIndex(word, channelNames, true);
 	return {index != -1 ? channelNames[static_cast<size_t>(index)] : word, index};
-}
-
-void ChannelLayout::declare(std::vector<std::wstring>& channelNames, const std::wstring& word)
-{
-	const Target target = resolveTarget(word, channelNames);
-	if (find(channelNames.begin(), channelNames.end(), target.name) == channelNames.end())
-		channelNames.push_back(target.name);
 }

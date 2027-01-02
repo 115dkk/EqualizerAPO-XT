@@ -41,7 +41,8 @@ namespace
 		const unsigned in = static_cast<unsigned>(source);
 		const unsigned out = static_cast<unsigned>(target);
 		const unsigned divisor = std::gcd(in, out);
-		if (out / divisor > 4096)
+		// The longer term sets the kernel length, including for downsampling.
+		if ((std::max)(in, out) / divisor > 4096)
 			return {};
 		return {out / divisor, in / divisor};
 	}
@@ -92,12 +93,12 @@ namespace
 				return 0;
 			const int64_t last = index / up;
 			const int64_t phase = index % up;
-			const double* row = coefficients.data() + phase * stride;
+			const int64_t row = phase * stride;
 			const int64_t begin = (std::max)(int64_t{0}, last + 1 - frames);
 			const int64_t end = (std::min)(last + 1, stride);
 			double sum = 0;
 			for (int64_t tap = begin; tap < end; ++tap)
-				sum += x[static_cast<size_t>(last - tap)] * row[tap];
+				sum += x[static_cast<size_t>(last - tap)] * coefficients[static_cast<size_t>(row + tap)];
 			return sum;
 		}
 
@@ -167,7 +168,8 @@ namespace
 			for (int i = 1; i < size / 2; ++i)
 				data[i] *= 2.0 / size;
 			data[size / 2] /= size;
-			std::fill(data + size / 2 + 1, data + size, 0.0);
+			for (int i = size / 2 + 1; i < size; ++i)
+				data[i] = 0.0;
 			fftw_execute(forward.get());
 			for (int k = 0; k <= size / 2; ++k)
 			{
@@ -270,12 +272,16 @@ IrConversionResult convertIrRate(const Channels& channels, unsigned frames,
 	const Ratio ratio = rateRatio(sourceRate, targetRate);
 	if (!ratio.up || !frames || channels.empty())
 		return {};
+	// Only classification can tell whether the kernel tail and padding are needed.
+	const int64_t duration = (int64_t{frames} * ratio.up + ratio.down - 1) / ratio.down;
+	if (duration > maxFrames)
+		throw IrConversionTooLong(static_cast<uint64_t>(duration));
 	const Kernel kernel(ratio);
 	IrConversionResult result;
 	result.verdict = classify(channels, frames, kernel);
 	const int64_t delay = result.verdict.addedDelayFrames;
 	const bool minimumPhase = result.verdict.kind == IrConversionKind::MinimumPhase;
-	const int64_t length = minimumPhase ? (frames * kernel.up + kernel.down - 1) / kernel.down
+	const int64_t length = minimumPhase ? duration
 		: ((frames - 1) * kernel.up + kernel.centre) / kernel.down + 1 + delay;
 	if (length > maxFrames)
 		throw IrConversionTooLong(static_cast<uint64_t>(length));

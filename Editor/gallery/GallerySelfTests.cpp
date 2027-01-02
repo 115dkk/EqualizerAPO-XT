@@ -27,7 +27,7 @@
 #include <unordered_map>
 #include "filters/VSTPluginCommand.h"
 #include "filters/VSTPluginFilter.h"
-#include "filters/VSTPluginFilterFactory.h"
+#include "filters/ConfigReaders.h"
 
 #include <QAccessible>
 #include <QApplication>
@@ -61,6 +61,7 @@
 #include "Editor/skins/rack/cards/RackReferenceCardView.h"
 #include "Editor/widgets/ButtonName.h"
 #include "Editor/widgets/FilterCardRow.h"
+#include "Editor/widgets/cards/IIRCardEditor.h"
 #include "Editor/widgets/cards/VSTCardEditor.h"
 #include "Editor/widgets/cards/VSTPluginSession.h"
 #include "Editor/widgets/cards/VSTSlotFillBlock.h"
@@ -805,10 +806,7 @@ int SkinGallery::runVstRoundTripSelfTest()
 	GateVerdict verdict("VST selftest");
 	for (const Case& c : cases)
 	{
-		VSTPluginFilterFactory factory(VSTPluginFilterFactory::Mode::ParseOnly);
-		std::wstring command = L"VSTPlugin";
-		std::wstring params = c.params;
-		FilterVector filters = factory.createFilter(L"", command, params).filters;
+		FilterVector filters = config::describeVSTPlugin(L"VSTPlugin", c.params).filters;
 		if (filters.empty())
 		{
 			fprintf(stderr, "[VST selftest] %ls: parse produced no filter\n", c.name);
@@ -829,7 +827,7 @@ int SkinGallery::runVstRoundTripSelfTest()
 
 		std::wstring command2 = outCommand.toStdWString();
 		std::wstring params2 = outParams.toStdWString();
-		FilterVector filters2 = factory.createFilter(L"", command2, params2).filters;
+		FilterVector filters2 = config::describeVSTPlugin(command2, params2).filters;
 		if (filters2.empty())
 		{
 			fprintf(stderr, "[VST selftest] %ls: re-parse produced no filter (params='%ls')\n", c.name, params2.c_str());
@@ -1165,6 +1163,19 @@ QLineEdit* retype(RoutingView* view, const QString& target, const QString& token
 	pressEnter(editor);
 	settleEvents();
 	return editor;
+}
+
+void numberedIirKeepsItsCommand(GateVerdict& verdict, const QString& configPath, const std::shared_ptr<GalleryAPOInfo>& stereo)
+{
+	SkinManager::instance()->applySkin(QStringLiteral("minimal"), true);
+	RowScene scene;
+	scene.buildGateRows(configPath, { QStringLiteral("Filter 99: ON IIR Order 1 Coefficients 1 0 0.5 0") }, stereo, 0x3);
+	auto* card = scene.table()->findChild<IIRCardEditor*>();
+	if (!verdict.expect(card != nullptr, QStringLiteral("numbered IIR line has no coefficient editor")))
+		return;
+	QString command, parameters;
+	card->store(command, parameters);
+	verdict.expect(command == QStringLiteral("Filter 99"), QStringLiteral("IIR stored its command as '%1'").arg(command));
 }
 
 // Part 1: the minimal step list over an empty Copy on a stereo endpoint.
@@ -1753,6 +1764,7 @@ int SkinGallery::runRoutingEditTest()
 	auto stereo = std::make_shared<GalleryAPOInfo>(
 		L"Speakers", L"Example Audio", false, true, 2, 0x3);
 
+	numberedIirKeepsItsCommand(verdict, configPath, stereo);
 	stepListEditsFollowTheTokenGrammar(verdict, configPath, stereo);
 	retypedMultiConvolutionPortStaysAPort(verdict, configPath, stereo);
 	cardBodyNeverScrollsOnItsOwn(verdict, configPath);

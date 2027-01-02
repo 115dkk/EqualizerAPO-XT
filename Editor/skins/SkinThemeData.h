@@ -28,7 +28,7 @@ class QApplication;
 
 namespace SkinThemeData
 {
-// THE SKIN ROSTER. The one list of which skins exist.
+// The skin roster follows the display order in services/app/SkinIds.h.
 //
 // Adding a skin used to mean editing eighteen places, and missing one did not
 // fail: resolveId() falls back to "studio" for an id it does not know, so a new
@@ -55,6 +55,7 @@ struct SkinEntry
 
 // Every built-in skin, in display order.
 const QVector<SkinEntry>& roster();
+qsizetype indexOf(const QString& id);
 // Just the ids, in the same order.
 QStringList ids();
 // The entry for a stored id, alias-resolved. Never null: an unknown id resolves

@@ -24,7 +24,7 @@
 #include "Editor/widgets/FlowLayout.h"
 #include "Editor/widgets/SegmentedControl.h"
 #include "Editor/widgets/cards/ChannelSelectionModel.h"
-#include "Editor/widgets/cards/FilterCardEditorRegistry.h"
+#include "Editor/widgets/cards/CardCreators.h"
 #include "devices/AbstractAPOInfo.h"
 #include "audio/ChannelLayout.h"
 #include "filters/ChannelCommand.h"
@@ -269,14 +269,7 @@ HilbertCardEditor::HilbertCardEditor(const HilbertCommand& command,
 	directionLayout->addWidget(direction);
 	modeRow->addWidget(directionBlock);
 
-	// A Graph switch (Phase / Group delay) stood here. It asked the analysis
-	// panel for that reading and did not touch the filter; the panel has its
-	// own metric switch, so the card's copy was removed with the all-pass
-	// card's (maintainer's verdict, 2026-11-26).
-	// The four readouts share the switch row: the channel selectors below make
-	// the card tall already, and a separate footer row of fixed figures spent
-	// another line on nothing (the same judgement that folded the all-pass
-	// card's footer into its knob row).
+	// The readouts share a row with the switches to leave room for the channel selectors.
 	modeRow->addSpacing(6);
 	modeRow->addWidget(readoutBlock(this, tr("Phase"), phaseValue));
 	modeRow->addWidget(readoutBlock(this, tr("Latency"), latencyValue));
@@ -359,15 +352,15 @@ void HilbertCardEditor::refreshReadouts()
 		.arg(milliseconds, 0, 'f', 2).arg(HilbertLatencySamples));
 }
 
-REGISTER_FILTER_CARD_EDITOR(Hilbert,
-	[](FilterTable* table, const QString& command, const QString& parameters) -> IFilterGUI* {
-		HilbertCommand parsed;
-		std::wstring error;
-		const bool valid = HilbertCommand::parse(command.toStdWString(),
-			parameters.toStdWString(), parsed, &error);
-		if (command != QStringLiteral("Hilbert"))
-			return nullptr;
-		return new HilbertCardEditor(parsed, tableSampleRate(table),
-			tableDeviceChannels(table),
-			valid ? QString() : QString::fromStdWString(error));
-	})
+IFilterGUI* CardEditors::createHilbert(FilterTable* table, const QString& command, const QString& parameters)
+{
+	HilbertCommand parsed;
+	std::wstring error;
+	const bool valid = HilbertCommand::parse(command.toStdWString(),
+		parameters.toStdWString(), parsed, &error);
+	if (command != QStringLiteral("Hilbert"))
+		return nullptr;
+	return new HilbertCardEditor(parsed, tableSampleRate(table),
+		tableDeviceChannels(table),
+		valid ? QString() : QString::fromStdWString(error));
+}

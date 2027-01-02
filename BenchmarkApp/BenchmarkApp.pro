@@ -39,9 +39,9 @@ SOURCES += \
 	../DeviceSelector/skins/FlatDeviceSkin.cpp \
 	../DeviceSelector/skins/RackDeviceSkin.cpp \
 	../DeviceSelector/skins/MatrixDeviceSkin.cpp \
-	../Editor/helpers/CrashHandler.cpp \
+	../services/diagnostics/CrashHandler.cpp \
 	../services/app/QtAppBootstrap.cpp \
-	../Editor/helpers/PluginUiThreadBridge.cpp \
+	../Editor/vst/PluginUiThreadBridge.cpp \
 	../services/audio/AudioFormatProbe.cpp \
 	main.cpp \
 	BenchFixtures.cpp \
@@ -66,7 +66,7 @@ HEADERS += \
 	../Editor/skins/rack/RackTitleBarChrome.h \
 	../Editor/skins/studio/StudioTitleBarChrome.h \
 	../platform/qt/TintedIcon.h \
-	../Editor/helpers/WindowFrameHitTest.h \
+	../Editor/widgets/WindowFrameHitTest.h \
 	../Editor/widgets/DialogChrome.h \
 	../Editor/phone/PhoneLayout.h \
 	../Editor/widgets/TitleBar.h \
@@ -76,9 +76,9 @@ HEADERS += \
 	../DeviceSelector/DisclosureHeader.h \
 	../DeviceSelector/SkinButton.h \
 	../DeviceSelector/skins/DeviceSkinPainter.h \
-	../Editor/helpers/CrashHandler.h \
+	../services/diagnostics/CrashHandler.h \
 	../services/app/QtAppBootstrap.h \
-	../Editor/helpers/PluginUiThreadBridge.h \
+	../Editor/vst/PluginUiThreadBridge.h \
 	../services/audio/AudioFormatProbe.h \
 	BenchFixtures.h \
 	BenchMcp.h \
@@ -146,12 +146,7 @@ LIBS += dwmapi.lib Kernel32.lib version.lib Shlwapi.lib user32.lib advapi32.lib 
 LIBS += sndfile.lib libfftw3.lib muparserx.lib
 QMAKE_LIBDIR += $$LIBSNDFILE_LIB $$FFTW_LIB $$MUPARSERX_LIB
 
-# Whole-archive, as EngineConsumer.props does for the MSBuild hosts: the
-# filter factories register themselves from file-scope objects, and a link
-# that takes only referenced objects leaves the registry empty, so every
-# configuration line becomes an unknown command.
 LIBS += Common.lib SubwooferRoutingCore.lib
-QMAKE_LFLAGS += /WHOLEARCHIVE:Common.lib
 include($$PWD/../common.pri)
 contains(QT_ARCH, arm64) {
 	EAPO_COMMON_ARCH = ARM64

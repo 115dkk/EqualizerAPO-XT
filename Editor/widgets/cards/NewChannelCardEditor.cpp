@@ -58,8 +58,8 @@ NewChannelCardEditor::NewChannelCardEditor(const QString& parameters, QWidget* p
 	addEdit->setPlaceholderText(tr("Add channel"));
 	addEdit->setToolTip(tr("Name one or more new channels, separated by spaces or commas"));
 	addEdit->setMaximumWidth(124);
-	connect(addEdit, SIGNAL(returnPressed()), this, SLOT(addEntered()));
-	connect(addEdit, SIGNAL(textEdited(QString)), this, SLOT(addEdited()));
+	connect(addEdit, &QLineEdit::returnPressed, this, &NewChannelCardEditor::addEntered);
+	connect(addEdit, &QLineEdit::textEdited, this, &NewChannelCardEditor::addEdited);
 	if (phone)
 		column->addWidget(addEdit, 0, Qt::AlignLeft);
 	else
@@ -183,8 +183,9 @@ void NewChannelCardEditor::commit()
 	emit updateModel();
 }
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 
-REGISTER_FILTER_CARD_EDITOR(NewChannel, [](FilterTable*, const QString&, const QString& parameters) -> IFilterGUI* {
+IFilterGUI* CardEditors::createNewChannel(FilterTable*, const QString&, const QString& parameters)
+{
 	return new NewChannelCardEditor(parameters);
-})
+}

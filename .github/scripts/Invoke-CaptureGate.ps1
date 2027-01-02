@@ -119,18 +119,13 @@ Set-StrictMode -Version Latest
 Import-Module (Join-Path $PSScriptRoot "ApoEndpointHarness.psm1") -Force
 Import-Module (Join-Path $PSScriptRoot "GateVerdicts.psm1") -Force
 
-# The VB-CABLE pin is the manifest's unless a manual run names another one
-# (TECH_DEBT_AUDIT TD-108).
-$driverPins = (Import-PowerShellDataFile -Path (Join-Path $PSScriptRoot "..\simd-variants.psd1")).Shared
-if (-not $VbCableUrl) { $VbCableUrl = $driverPins.VbCable.Url }
-if (-not $VbCableSha256) { $VbCableSha256 = $driverPins.VbCable.Sha256 }
-
-$renderConnection = "CABLE Input"
+$cable = Get-CableSettings $VbCableUrl $VbCableSha256
+$renderConnection = $cable.Render
 # Both sides of the cable run at this rate (maintainer decision 2026-12-04:
 # the common rate, and one a user can set). The hosted runner brings CABLE
 # Output up at 44100 Hz while CABLE Input runs at 48000 Hz.
 $cableRate = 48000
-$captureConnection = "CABLE Output"
+$captureConnection = $cable.Capture
 $measurements = @(
     [pscustomobject]@{ Name = "baseline";         Category = "default";        Raw = $false; ExpectGainDb = 0.0;       ToleranceDb = 1.5;          Required = $true;  Note = "the cable at unity before any APO" }
     [pscustomobject]@{ Name = "apo-default";      Category = "default";        Raw = $false; ExpectGainDb = $PreampDb; ToleranceDb = $ToleranceDb; Required = $true;  Note = "a recording app hears the preamp" }
@@ -267,8 +262,8 @@ $quantization = [pscustomobject]@{
 }
 
 $plan = [pscustomobject]@{
-    VbCableUrl = $VbCableUrl
-    VbCableSha256 = $VbCableSha256
+    VbCableUrl = $cable.Url
+    VbCableSha256 = $cable.Sha256
     RenderConnection = $renderConnection
     CaptureConnection = $captureConnection
     PreampDb = $PreampDb
@@ -365,12 +360,6 @@ function Get-ActiveRenderEndpoints {
         $found += [pscustomobject]@{ Guid = $key.PSChildName; Connection = $connection; Device = $device }
     }
     return $found
-}
-
-# The endpoint lookup and the wait are the harness's (TECH_DEBT_AUDIT
-# TD-108); this names the pair of connections this check plays through.
-function Wait-CableEndpoints([int] $timeoutSeconds) {
-    return Wait-EndpointPair -RenderConnection $renderConnection -CaptureConnection $captureConnection -TimeoutSeconds $timeoutSeconds
 }
 
 function Save-EndpointSnapshot([string] $endpointGuid, [string] $phase, [string] $flow = "Capture") {
@@ -839,7 +828,7 @@ function Get-JsonField($json, [string] $name) {
 }
 
 function Copy-Logs([string] $phase) {
-    $apoLog = "C:\Windows\ServiceProfiles\LocalService\AppData\Local\Temp\EqualizerAPO.log"
+    $apoLog = Get-ApoLogPath
     if (Test-Path -LiteralPath $apoLog) {
         Copy-Item -LiteralPath $apoLog -Destination (Join-Path $SnapshotDirectory "$phase-audiodg-EqualizerAPO.log") -Force
     }
@@ -1047,107 +1036,11 @@ function Measure-Cable($measurement, [string] $round = "") {
 }
 
 # ---------------------------------------------------------------------------
-Write-Phase "audio services"
-foreach ($service in @("AudioEndpointBuilder", "AudioSrv")) {
-    try { Set-Service -Name $service -StartupType Automatic -ErrorAction Stop } catch { Write-Warning "Set-Service ${service}: $($_.Exception.Message)" }
-    try { Start-Service -Name $service -ErrorAction Stop } catch { Write-Warning "Start-Service ${service}: $($_.Exception.Message)" }
-}
-Get-Service AudioEndpointBuilder, AudioSrv | Format-Table -AutoSize Name, Status | Out-String | Write-Host
-
-# ---------------------------------------------------------------------------
-Write-Phase "microphone access"
-# Second run on the runner: every capture stream, the probe's and the device
-# test's alike, failed with E_ACCESSDENIED. Windows gates microphone access
-# per app through the privacy settings, and a server image denies it by
-# default. The consent store is what the Settings toggle writes; the machine
-# and the user hive both, and the NonPackaged branch that desktop programs
-# fall under.
-$consentRoots = @(
-    "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone",
-    "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone"
-)
-foreach ($root in $consentRoots) {
-    foreach ($key in @($root, "$root\NonPackaged")) {
-        New-Item -Path $key -Force | Out-Null
-        Set-ItemProperty -Path $key -Name Value -Value "Allow" -Type String
-    }
-}
-New-Item -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy" -Force | Out-Null
-Set-ItemProperty -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy" -Name LetAppsAccessMicrophone -Value 1 -Type DWord
-Write-Host "microphone consent: Allow (machine and user, packaged and desktop)"
-
-# ---------------------------------------------------------------------------
-Write-Phase "virtual cable"
-$endpoints = Wait-CableEndpoints 1
-if ($endpoints) {
-    Write-Host "VB-CABLE endpoints already present"
-    $summary.driver = "present"
-} elseif ($SkipDriverInstall) {
-    throw "no VB-CABLE endpoints and -SkipDriverInstall was given"
-} else {
-    $work = Join-Path ([System.IO.Path]::GetTempPath()) "vbcable-gate"
-    New-Item -ItemType Directory -Force -Path $work | Out-Null
-    $zip = Join-Path $work "vbcable.zip"
-    $attempt = 0
-    do {
-        $attempt++
-        try {
-            Invoke-WebRequest -Uri $VbCableUrl -OutFile $zip -UseBasicParsing -TimeoutSec 120
-            break
-        } catch {
-            if ($attempt -ge 3) {
-                # This gate blocks the release, so an unreachable download
-                # site must not read like a product regression: it gets its
-                # own annotation and exit code, and re-running the failed job
-                # is the remedy (a re-run also re-runs create-release).
-                Write-Host "::error title=capture-gate infrastructure::VB-CABLE could not be downloaded after $attempt attempts ($($_.Exception.Message)). This is not a product failure; re-run the failed job."
-                exit $InfrastructureExitCode
-            }
-            Write-Warning "download attempt $attempt failed: $($_.Exception.Message)"
-            Start-Sleep -Seconds 15
-        }
-    } while ($true)
-    $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
-    if ($hash -ne $VbCableSha256.ToUpperInvariant()) {
-        throw "VB-CABLE download hash $hash does not match the pinned $VbCableSha256"
-    }
-    $unpacked = Join-Path $work "unpacked"
-    if (Test-Path $unpacked) { Remove-Item -LiteralPath $unpacked -Recurse -Force }
-    Expand-Archive -LiteralPath $zip -DestinationPath $unpacked -Force
-
-    # The driver is signed by its publisher. Trusting the signer in advance is
-    # what keeps the "install this device software?" dialog from appearing on
-    # a headless runner.
-    $catalog = Get-ChildItem -LiteralPath $unpacked -Filter "vbaudio_cable64_win7.cat" -Recurse | Select-Object -First 1
-    if ($catalog) {
-        $signature = Get-AuthenticodeSignature -LiteralPath $catalog.FullName
-        Write-Host "driver catalog signature: $($signature.Status) $($signature.SignerCertificate.Subject)"
-        if ($signature.SignerCertificate) {
-            $cer = Join-Path $work "vbaudio-signer.cer"
-            Export-Certificate -Cert $signature.SignerCertificate -FilePath $cer -Force | Out-Null
-            Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher | Out-Null
-        }
-    }
-
-    $setup = Get-ChildItem -LiteralPath $unpacked -Filter "VBCABLE_Setup_x64.exe" -Recurse | Select-Object -First 1
-    if (-not $setup) { throw "VBCABLE_Setup_x64.exe not found in the pack" }
-    Write-Host "running $($setup.FullName) -i -h"
-    $setupRun = Invoke-ExternalProgram $setup.FullName @("-i", "-h") 240 $setup.DirectoryName
-    Write-Host "setup exit code $($setupRun.ExitCode)$(if ($setupRun.TimedOut) { ' (timed out)' })"
-
-    foreach ($service in @("AudioEndpointBuilder", "AudioSrv")) {
-        try { Start-Service -Name $service -ErrorAction Stop } catch { Write-Warning "Start-Service ${service}: $($_.Exception.Message)" }
-    }
-    try { Restart-Service -Name AudioEndpointBuilder -Force -ErrorAction Stop } catch { Write-Warning "Restart AudioEndpointBuilder: $($_.Exception.Message)" }
-    try { Start-Service -Name AudioSrv -ErrorAction Stop } catch { Write-Warning "Start-Service AudioSrv: $($_.Exception.Message)" }
-    $endpoints = Wait-CableEndpoints 90
-    if (-not $endpoints) {
-        & pnputil /enum-devices /class MEDIA 2>&1 | Out-File -FilePath (Join-Path $SnapshotDirectory "pnputil-media-devices.txt") -Encoding utf8
-        $global:LASTEXITCODE = 0
-        throw "VB-CABLE produced no active '$renderConnection' / '$captureConnection' endpoints (setup exit $($setupRun.ExitCode))"
-    }
-    $summary.driver = "installed"
-}
+Write-Phase "audio services and virtual cable"
+$rig = Initialize-ApoCable -Cable $cable -Gate capture-gate -InfrastructureExitCode $InfrastructureExitCode `
+    -SkipDriverInstall:$SkipDriverInstall -SetMicrophonePolicy -SnapshotDirectory $SnapshotDirectory
+$summary.driver = $rig.Driver
+$endpoints = $rig.Endpoints
 $summary.endpoints = [ordered]@{ render = $endpoints.Render; capture = $endpoints.Capture }
 # A convolution impulse response is refused at another rate than its
 # endpoint's. With the two sides apart, the low-latency and render-tail
@@ -1165,7 +1058,7 @@ foreach ($side in @(@{ Flow = "Render"; Guid = $endpoints.Render }, @{ Flow = "C
 if ($cableFormat.changed.Count -gt 0) {
     try { Restart-Service -Name AudioEndpointBuilder -Force -ErrorAction Stop } catch { Write-Warning "Restart AudioEndpointBuilder: $($_.Exception.Message)" }
     try { Start-Service -Name AudioSrv -ErrorAction Stop } catch { Write-Warning "Start-Service AudioSrv: $($_.Exception.Message)" }
-    $endpoints = Wait-CableEndpoints 90
+    $endpoints = Wait-CableEndpoints $cable 90
     if (-not $endpoints) { throw "the cable endpoints did not come back after their format was set to $cableRate Hz" }
 }
 $cableFormat.render = Get-EndpointMixRate "Render" $endpoints.Render
@@ -1181,27 +1074,12 @@ Save-EndpointSnapshot $endpoints.Capture "10-before"
 
 # ---------------------------------------------------------------------------
 Write-Phase "stage the product"
-$current = Join-Path $StageRoot "current"
-if (Test-Path -LiteralPath $current) { Remove-Item -LiteralPath $current -Recurse -Force }
-New-Item -ItemType Directory -Force -Path $current | Out-Null
-Copy-Item -Path (Join-Path $ArtifactPath "*") -Destination $current -Recurse -Force
-foreach ($file in @("EqualizerAPO.dll", "Editor.exe", "DeviceSelector.exe")) {
-    if (-not (Test-Path -LiteralPath (Join-Path $current $file))) { throw "artifact lacks $file" }
-}
-# The product's own install hook: HKLM vocabulary, DisableProtectedAudioDG,
-# the ACL the audio engine needs on the tree, DllRegisterServer.
-$hook = Invoke-ExternalProgram (Join-Path $current "Editor.exe") @("--veloapp-install") 180 $current
-if ($hook.ExitCode -ne 0) { throw "Editor.exe --veloapp-install exited with $($hook.ExitCode)" }
-$app = Get-ItemProperty -Path "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\EqualizerAPO"
+$stage = Install-ApoTestProduct -StageRoot $StageRoot -ArtifactPath $ArtifactPath -PreampDb $PreampDb
+$current = $stage.Current
+$app = $stage.App
 $configDir = $app.ConfigPath
-if (-not $configDir) { throw "the install hook left no ConfigPath" }
-New-Item -ItemType Directory -Force -Path $configDir | Out-Null
-$configFile = Join-Path $configDir "config.txt"
-$config = "Preamp: $($PreampDb.ToString([cultureinfo]::InvariantCulture)) dB`r`n"
-Set-GateConfig $config
-# The audio engine's copy of the DLL writes its trace to its own temp; that
-# file is what tells a capture failure apart from a silent success.
-& reg add "HKLM\SOFTWARE\EqualizerAPO" /v EnableTrace /t REG_SZ /d true /f | Out-Null
+$configFile = $stage.ConfigFile
+$config = $stage.Config
 # The CPU management option changes the power plan from inside the audio
 # service, under LOCAL SERVICE. No test process can stand in for that account,
 # so the gate turns the option on and reads what the engine said about it.
@@ -1327,7 +1205,7 @@ if ($Phases -contains "child-chain") {
     $childDll = Join-Path $childStage "TestChildApo.dll"
     $childClassKey = "HKLM:\SOFTWARE\Classes\CLSID\$($childChain.Clsid)"
     $childApoRecord = "Registry::" + ((Get-ApoEndpointContract).CHILD_APO_ROOT -replace '^HKLM\\', 'HKEY_LOCAL_MACHINE\') + "\$($endpoints.Capture)"
-    $audiodgLog = "C:\Windows\ServiceProfiles\LocalService\AppData\Local\Temp\EqualizerAPO.log"
+    $audiodgLog = Get-ApoLogPath
     $createdLine = "Successfully created and initialized child APO"
     try {
         Write-Phase "child-chain: register the child effect and install the APO in front of it"
@@ -1596,7 +1474,7 @@ if ($Phases -contains "low-latency") {
     Copy-Logs "70-low-latency-measured"
     # Every frame count the audio engine locked the DLL with, in order: the last
     # field of the trace line LockForProcess writes for its input connection.
-    $apoLog = "C:\Windows\ServiceProfiles\LocalService\AppData\Local\Temp\EqualizerAPO.log"
+    $apoLog = Get-ApoLogPath
     if (Test-Path -LiteralPath $apoLog) {
         $lowLatency.lockFrameCounts = @(Select-String -LiteralPath $apoLog -Pattern "Input format in LockForProcess = \{.*, (\d+) \}" |
             ForEach-Object { [int]$_.Matches[0].Groups[1].Value })
@@ -1877,7 +1755,7 @@ if ($Phases -contains "quantization") {
         if ($changed) {
             try { Restart-Service -Name AudioEndpointBuilder -Force -ErrorAction Stop } catch { Write-Warning "Restart AudioEndpointBuilder: $($_.Exception.Message)" }
             try { Start-Service -Name AudioSrv -ErrorAction Stop } catch { Write-Warning "Start-Service AudioSrv: $($_.Exception.Message)" }
-            $script:endpoints = Wait-CableEndpoints 90
+            $script:endpoints = Wait-CableEndpoints $cable 90
             if (-not $script:endpoints) { throw "the cable endpoints did not come back after their depth was set to $renderBits/$captureBits bits" }
         }
     }
@@ -1935,7 +1813,7 @@ if ($Phases -contains "quantization") {
         }
         try { Restart-Service -Name AudioEndpointBuilder -Force -ErrorAction Stop } catch { }
         try { Start-Service -Name AudioSrv -ErrorAction Stop } catch { }
-        $endpoints = Wait-CableEndpoints 90
+        $endpoints = Wait-CableEndpoints $cable 90
         $quant.restored = [ordered]@{ render = (Get-EndpointFormatBits "Render" $endpoints.Render).Bits; capture = (Get-EndpointFormatBits "Capture" $endpoints.Capture).Bits }
     } catch {
         Write-Warning "quantization: restoring the cable's depth: $($_.Exception.Message)"
@@ -1948,7 +1826,7 @@ if ($Phases -contains "quantization") {
 
 # ---------------------------------------------------------------------------
 Write-Phase "processor-minimum: what the audio service could do with the power plan"
-$floorLog = "C:\Windows\ServiceProfiles\LocalService\AppData\Local\Temp\EqualizerAPO.log"
+$floorLog = Get-ApoLogPath
 $floorLines = @()
 if (Test-Path -LiteralPath $floorLog) {
     # The manager's routine lines are trace output (this gate turns it on).

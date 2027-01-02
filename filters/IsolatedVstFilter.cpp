@@ -218,7 +218,7 @@ void IsolatedVstFilter::processQuantum(void* context, const double* const* input
 		const size_t offset = instance * current.width;
 		for (unsigned channel = 0; channel < geometry.input_channels; ++channel)
 		{
-			double* plane = current.input64.data() + static_cast<size_t>(channel) * quantum;
+			const auto plane = current.input64.begin() + static_cast<size_t>(channel) * quantum;
 			if (offset + channel < filter.channelCount)
 				std::copy_n(input[offset + channel], quantum, plane);
 			else
@@ -240,7 +240,7 @@ void IsolatedVstFilter::processQuantum(void* context, const double* const* input
 		if (status == VSTA_BLOCK_DELIVERED)
 		{
 			for (unsigned channel = 0; channel < geometry.output_channels && offset + channel < filter.channelCount; ++channel)
-				std::copy_n(current.output64.data() + static_cast<size_t>(channel) * quantum, quantum, output[offset + channel]);
+				std::copy_n(current.output64.begin() + static_cast<size_t>(channel) * quantum, quantum, output[offset + channel]);
 			deliveredTotal.fetch_add(1, std::memory_order_relaxed);
 		}
 		else

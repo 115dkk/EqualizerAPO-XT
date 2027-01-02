@@ -22,7 +22,7 @@
 #include <string>
 
 // Single owner of the "LoudnessCorrection:" config-line grammar, shared by
-// the engine factory and the Editor GUI.
+// the engine reader and the Editor GUI.
 struct LoudnessCorrectionCommand
 {
 	bool state = true;

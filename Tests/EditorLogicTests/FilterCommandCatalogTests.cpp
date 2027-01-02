@@ -20,7 +20,7 @@
 #include "Editor/widgets/FilterCardKind.h"
 #include "Editor/widgets/FilterCardModel.h"
 #include "Editor/widgets/FilterCommandCatalog.h"
-#include "Editor/helpers/VstChunkScan.h"
+#include "Editor/vst/VstChunkScan.h"
 
 #include "EditorLogicTestSupport.h"
 

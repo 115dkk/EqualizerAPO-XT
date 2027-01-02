@@ -96,7 +96,7 @@ public:
 		virtual bool isNetworkDrive(wchar_t driveLetter) const = 0;
 	};
 
-	// path: the fully resolved path a factory is about to open.
+	// path: the fully resolved path a command is about to open.
 	// configPath: the configuration file whose line named it (L"" when the
 	// caller has none; then every remote path is refused).
 	// Returns true when the engine may open path. On false, reason carries

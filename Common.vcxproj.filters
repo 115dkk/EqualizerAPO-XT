@@ -21,7 +21,7 @@
     <ClInclude Include="filters\BiQuadFilter.h">
       <Filter>filters</Filter>
     </ClInclude>
-    <ClInclude Include="filters\BiQuadFilterFactory.h">
+    <ClInclude Include="filters\ConfigCommands.h">
       <Filter>filters</Filter>
     </ClInclude>
     <ClInclude Include="filters\BiQuadKernelPlan.h">
@@ -36,16 +36,13 @@
     <ClInclude Include="filters\ConvolutionCommand.h">
       <Filter>filters</Filter>
     </ClInclude>
-    <ClInclude Include="filters\ChannelFilterFactory.h">
+    <ClInclude Include="filters\ConfigReaders.h">
       <Filter>filters</Filter>
     </ClInclude>
     <ClInclude Include="filters\NewChannelCommand.h">
       <Filter>filters</Filter>
     </ClInclude>
     <ClInclude Include="filters\NewChannelFilter.h">
-      <Filter>filters</Filter>
-    </ClInclude>
-    <ClInclude Include="filters\NewChannelFilterFactory.h">
       <Filter>filters</Filter>
     </ClInclude>
     <ClInclude Include="filters\ConvolutionFilter.h">
@@ -60,9 +57,6 @@
     <ClInclude Include="services\security\ConfigFileReference.h">
       <Filter>services</Filter>
     </ClInclude>
-    <ClInclude Include="filters\ConvolutionFilterFactory.h">
-      <Filter>filters</Filter>
-    </ClInclude>
     <ClInclude Include="filters\IrCache.h">
       <Filter>filters</Filter>
     </ClInclude>
@@ -72,14 +66,9 @@
     <ClInclude Include="filters\subwooferRouting\SubwooferRoutingFilter.h">
       <Filter>filters\subwooferRouting</Filter>
     </ClInclude>
-    <ClInclude Include="filters\subwooferRouting\SubwooferRoutingFilterFactory.h">
-      <Filter>filters\subwooferRouting</Filter>
-    </ClInclude>
     <ClInclude Include="filters\HilbertCommand.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\HilbertFilter.h"><Filter>filters</Filter></ClInclude>
-    <ClInclude Include="filters\HilbertFilterFactory.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\EffectCommands.h"><Filter>filters</Filter></ClInclude>
-    <ClInclude Include="filters\EffectFilterFactory.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\ToneEffectFilter.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\HarmonicsFilter.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\StereoWidthFilter.h"><Filter>filters</Filter></ClInclude>
@@ -91,15 +80,11 @@
     <ClInclude Include="filters\effects\HalfBand.h"><Filter>filters\effects</Filter></ClInclude>
     <ClInclude Include="filters\VelvetCommand.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\VelvetFilter.h"><Filter>filters</Filter></ClInclude>
-    <ClInclude Include="filters\VelvetFilterFactory.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\velvet\VelvetProcessor.h"><Filter>filters\velvet</Filter></ClInclude>
     <ClInclude Include="filters\CopyCommand.h">
       <Filter>filters</Filter>
     </ClInclude>
     <ClInclude Include="filters\CopyFilter.h">
-      <Filter>filters</Filter>
-    </ClInclude>
-    <ClInclude Include="filters\CopyFilterFactory.h">
       <Filter>filters</Filter>
     </ClInclude>
     <ClInclude Include="filters\DelayCommand.h">
@@ -108,19 +93,10 @@
     <ClInclude Include="filters\DelayFilter.h">
       <Filter>filters</Filter>
     </ClInclude>
-    <ClInclude Include="filters\DelayFilterFactory.h">
-      <Filter>filters</Filter>
-    </ClInclude>
     <ClInclude Include="filters\DeviceCommand.h">
       <Filter>filters</Filter>
     </ClInclude>
-    <ClInclude Include="filters\DeviceFilterFactory.h">
-      <Filter>filters</Filter>
-    </ClInclude>
     <ClInclude Include="filters\ExpressionCommand.h">
-      <Filter>filters</Filter>
-    </ClInclude>
-    <ClInclude Include="filters\ExpressionFilterFactory.h">
       <Filter>filters</Filter>
     </ClInclude>
     <ClInclude Include="filters\GraphicEQCommand.h">
@@ -129,13 +105,7 @@
     <ClInclude Include="filters\GraphicEQFilter.h">
       <Filter>filters</Filter>
     </ClInclude>
-    <ClInclude Include="filters\GraphicEQFilterFactory.h">
-      <Filter>filters</Filter>
-    </ClInclude>
     <ClInclude Include="filters\IfCommand.h">
-      <Filter>filters</Filter>
-    </ClInclude>
-    <ClInclude Include="filters\IfFilterFactory.h">
       <Filter>filters</Filter>
     </ClInclude>
     <ClInclude Include="filters\IIRCommand.h">
@@ -144,13 +114,7 @@
     <ClInclude Include="filters\IIRFilter.h">
       <Filter>filters</Filter>
     </ClInclude>
-    <ClInclude Include="filters\IIRFilterFactory.h">
-      <Filter>filters</Filter>
-    </ClInclude>
     <ClInclude Include="filters\IncludeCommand.h">
-      <Filter>filters</Filter>
-    </ClInclude>
-    <ClInclude Include="filters\IncludeFilterFactory.h">
       <Filter>filters</Filter>
     </ClInclude>
     <ClInclude Include="filters\PreampCommand.h">
@@ -159,13 +123,7 @@
     <ClInclude Include="filters\PreampFilter.h">
       <Filter>filters</Filter>
     </ClInclude>
-    <ClInclude Include="filters\PreampFilterFactory.h">
-      <Filter>filters</Filter>
-    </ClInclude>
     <ClInclude Include="filters\StageCommand.h">
-      <Filter>filters</Filter>
-    </ClInclude>
-    <ClInclude Include="filters\StageFilterFactory.h">
       <Filter>filters</Filter>
     </ClInclude>
     <ClInclude Include="filters\VSTPluginCommand.h">
@@ -175,9 +133,6 @@
       <Filter>filters</Filter>
     </ClInclude>
     <ClInclude Include="filters\VSTPluginFilter.h">
-      <Filter>filters</Filter>
-    </ClInclude>
-    <ClInclude Include="filters\VSTPluginFilterFactory.h">
       <Filter>filters</Filter>
     </ClInclude>
     <ClInclude Include="vst\AbstractLibrary.h">
@@ -263,6 +218,9 @@
       <Filter>runtime</Filter>
     </ClInclude>
     <ClInclude Include="runtime\ipc\EngineBeacon.h">
+      <Filter>runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="runtime\ipc\NamedSection.h">
       <Filter>runtime</Filter>
     </ClInclude>
     <ClInclude Include="runtime\ipc\SpatialBeacon.h">
@@ -410,6 +368,9 @@
     <ClInclude Include="vst\PanelOpening.h">
       <Filter>vst</Filter>
     </ClInclude>
+    <ClInclude Include="vst\PluginOpening.h">
+      <Filter>vst</Filter>
+    </ClInclude>
     <ClInclude Include="vst\winehost\EditWire.h">
       <Filter>vst</Filter>
     </ClInclude>
@@ -487,14 +448,11 @@
     <ClInclude Include="engine\LatencyMath.h" />
     <ClInclude Include="engine\IInputTap.h" />
     <ClInclude Include="engine\IFilter.h" />
-    <ClInclude Include="engine\IFilterFactory.h" />
+    <ClInclude Include="engine\ConfigCommand.h" />
     <ClInclude Include="filters\loudnessCorrection\LoudnessCorrectionCommand.h">
       <Filter>filters\loudnessCorrection</Filter>
     </ClInclude>
     <ClInclude Include="filters\loudnessCorrection\VolumeController.h">
-      <Filter>filters\loudnessCorrection</Filter>
-    </ClInclude>
-    <ClInclude Include="filters\loudnessCorrection\LoudnessCorrectionFilterFactory.h">
       <Filter>filters\loudnessCorrection</Filter>
     </ClInclude>
     <ClInclude Include="filters\loudnessCorrection\LoudnessCorrectionFilter.h">
@@ -506,16 +464,13 @@
     <ClInclude Include="filters\SendFilter.h">
       <Filter>filters</Filter>
     </ClInclude>
-    <ClInclude Include="filters\SendFilterFactory.h">
+    <ClInclude Include="filters\SendLinks.h">
       <Filter>filters</Filter>
     </ClInclude>
     <ClInclude Include="filters\SpatialObjectsCommand.h">
       <Filter>filters</Filter>
     </ClInclude>
     <ClInclude Include="filters\SpatialObjectsFilter.h">
-      <Filter>filters</Filter>
-    </ClInclude>
-    <ClInclude Include="filters\SpatialObjectsFilterFactory.h">
       <Filter>filters</Filter>
     </ClInclude>
     <ClInclude Include="filters\SendLink.h">
@@ -525,7 +480,6 @@
     <ClInclude Include="filters\DitherFilter.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\DynamicsFilter.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\DynamicsCommand.h"><Filter>filters</Filter></ClInclude>
-    <ClInclude Include="filters\DitherFilterFactory.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\dither\AirwindowsDither.h"><Filter>filters\dither</Filter></ClInclude>
     <ClInclude Include="filters\dither\DitherKernels.h"><Filter>filters\dither</Filter></ClInclude>
     <ClInclude Include="parser\LogicalOperators.h">
@@ -549,7 +503,6 @@
     <ClInclude Include="devices\DeviceTestWire.h"><Filter>devices</Filter></ClInclude>
     <ClInclude Include="filters\MultiConvolutionCommand.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="filters\MultiConvolutionFilter.h"><Filter>filters</Filter></ClInclude>
-    <ClInclude Include="filters\MultiConvolutionFilterFactory.h"><Filter>filters</Filter></ClInclude>
     <ClInclude Include="platform\windows\ComPtr.h"><Filter>platform</Filter></ClInclude>
     <ClInclude Include="dsp\SampleConversion.h"><Filter>dsp</Filter></ClInclude>
     <ClInclude Include="dsp\MxcsrGuard.h"><Filter>dsp</Filter></ClInclude>
@@ -581,7 +534,7 @@
     <ClCompile Include="filters\BiQuadFilter.cpp">
       <Filter>filters</Filter>
     </ClCompile>
-    <ClCompile Include="filters\BiQuadFilterFactory.cpp">
+    <ClCompile Include="filters\ReadBiQuad.cpp">
       <Filter>filters</Filter>
     </ClCompile>
     <ClCompile Include="filters\ChannelCommand.cpp">
@@ -593,7 +546,7 @@
     <ClCompile Include="filters\ChannelFilter.cpp">
       <Filter>filters</Filter>
     </ClCompile>
-    <ClCompile Include="filters\ChannelFilterFactory.cpp">
+    <ClCompile Include="filters\ReadChannel.cpp">
       <Filter>filters</Filter>
     </ClCompile>
     <ClCompile Include="filters\NewChannelCommand.cpp">
@@ -602,7 +555,7 @@
     <ClCompile Include="filters\NewChannelFilter.cpp">
       <Filter>filters</Filter>
     </ClCompile>
-    <ClCompile Include="filters\NewChannelFilterFactory.cpp">
+    <ClCompile Include="filters\ReadNewChannel.cpp">
       <Filter>filters</Filter>
     </ClCompile>
     <ClCompile Include="filters\ConvolutionFilter.cpp">
@@ -617,7 +570,7 @@
     <ClCompile Include="services\security\ConfigFileReference.cpp">
       <Filter>services</Filter>
     </ClCompile>
-    <ClCompile Include="filters\ConvolutionFilterFactory.cpp">
+    <ClCompile Include="filters\ReadConvolution.cpp">
       <Filter>filters</Filter>
     </ClCompile>
     <ClCompile Include="filters\IrCache.cpp">
@@ -629,14 +582,14 @@
     <ClCompile Include="filters\subwooferRouting\SubwooferRoutingFilter.cpp">
       <Filter>filters\subwooferRouting</Filter>
     </ClCompile>
-    <ClCompile Include="filters\subwooferRouting\SubwooferRoutingFilterFactory.cpp">
+    <ClCompile Include="filters\subwooferRouting\ReadSubwooferRouting.cpp">
       <Filter>filters\subwooferRouting</Filter>
     </ClCompile>
     <ClCompile Include="filters\HilbertCommand.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\HilbertFilter.cpp"><Filter>filters</Filter></ClCompile>
-    <ClCompile Include="filters\HilbertFilterFactory.cpp"><Filter>filters</Filter></ClCompile>
+    <ClCompile Include="filters\ReadHilbert.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\EffectCommands.cpp"><Filter>filters</Filter></ClCompile>
-    <ClCompile Include="filters\EffectFilterFactory.cpp"><Filter>filters</Filter></ClCompile>
+    <ClCompile Include="filters\ReadEffect.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\ToneEffectFilter.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\HarmonicsFilter.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\StereoWidthFilter.cpp"><Filter>filters</Filter></ClCompile>
@@ -648,7 +601,7 @@
     <ClCompile Include="filters\effects\HalfBand.cpp"><Filter>filters\effects</Filter></ClCompile>
     <ClCompile Include="filters\VelvetCommand.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\VelvetFilter.cpp"><Filter>filters</Filter></ClCompile>
-    <ClCompile Include="filters\VelvetFilterFactory.cpp"><Filter>filters</Filter></ClCompile>
+    <ClCompile Include="filters\ReadVelvet.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\velvet\VelvetProcessor.cpp"><Filter>filters\velvet</Filter></ClCompile>
     <ClCompile Include="filters\CopyCommand.cpp">
       <Filter>filters</Filter>
@@ -656,7 +609,7 @@
     <ClCompile Include="filters\CopyFilter.cpp">
       <Filter>filters</Filter>
     </ClCompile>
-    <ClCompile Include="filters\CopyFilterFactory.cpp">
+    <ClCompile Include="filters\ReadCopy.cpp">
       <Filter>filters</Filter>
     </ClCompile>
     <ClCompile Include="filters\SendCommand.cpp">
@@ -665,7 +618,7 @@
     <ClCompile Include="filters\SendFilter.cpp">
       <Filter>filters</Filter>
     </ClCompile>
-    <ClCompile Include="filters\SendFilterFactory.cpp">
+    <ClCompile Include="filters\ReadSend.cpp">
       <Filter>filters</Filter>
     </ClCompile>
     <ClCompile Include="filters\SpatialObjectsCommand.cpp">
@@ -674,7 +627,7 @@
     <ClCompile Include="filters\SpatialObjectsFilter.cpp">
       <Filter>filters</Filter>
     </ClCompile>
-    <ClCompile Include="filters\SpatialObjectsFilterFactory.cpp">
+    <ClCompile Include="filters\ReadSpatialObjects.cpp">
       <Filter>filters</Filter>
     </ClCompile>
     <ClCompile Include="filters\SendLink.cpp">
@@ -684,7 +637,8 @@
     <ClCompile Include="filters\DitherFilter.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\DynamicsCommand.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\DynamicsFilter.cpp"><Filter>filters</Filter></ClCompile>
-    <ClCompile Include="filters\DitherFilterFactory.cpp"><Filter>filters</Filter></ClCompile>
+    <ClCompile Include="filters\ReadDynamics.cpp"><Filter>filters</Filter></ClCompile>
+    <ClCompile Include="filters\ReadDither.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\dither\AirwindowsDither.cpp"><Filter>filters\dither</Filter></ClCompile>
     <ClCompile Include="filters\dither\DitherKernels.cpp"><Filter>filters\dither</Filter></ClCompile>
     <ClCompile Include="filters\DelayCommand.cpp">
@@ -693,19 +647,19 @@
     <ClCompile Include="filters\DelayFilter.cpp">
       <Filter>filters</Filter>
     </ClCompile>
-    <ClCompile Include="filters\DelayFilterFactory.cpp">
+    <ClCompile Include="filters\ReadDelay.cpp">
       <Filter>filters</Filter>
     </ClCompile>
     <ClCompile Include="filters\DeviceCommand.cpp">
       <Filter>filters</Filter>
     </ClCompile>
-    <ClCompile Include="filters\DeviceFilterFactory.cpp">
+    <ClCompile Include="filters\ReadDevice.cpp">
       <Filter>filters</Filter>
     </ClCompile>
     <ClCompile Include="filters\ExpressionCommand.cpp">
       <Filter>filters</Filter>
     </ClCompile>
-    <ClCompile Include="filters\ExpressionFilterFactory.cpp">
+    <ClCompile Include="filters\ReadExpression.cpp">
       <Filter>filters</Filter>
     </ClCompile>
     <ClCompile Include="filters\GraphicEQCommand.cpp">
@@ -714,13 +668,13 @@
     <ClCompile Include="filters\GraphicEQFilter.cpp">
       <Filter>filters</Filter>
     </ClCompile>
-    <ClCompile Include="filters\GraphicEQFilterFactory.cpp">
+    <ClCompile Include="filters\ReadGraphicEQ.cpp">
       <Filter>filters</Filter>
     </ClCompile>
     <ClCompile Include="filters\IfCommand.cpp">
       <Filter>filters</Filter>
     </ClCompile>
-    <ClCompile Include="filters\IfFilterFactory.cpp">
+    <ClCompile Include="filters\ReadIf.cpp">
       <Filter>filters</Filter>
     </ClCompile>
     <ClCompile Include="filters\IIRCommand.cpp">
@@ -729,13 +683,13 @@
     <ClCompile Include="filters\IIRFilter.cpp">
       <Filter>filters</Filter>
     </ClCompile>
-    <ClCompile Include="filters\IIRFilterFactory.cpp">
+    <ClCompile Include="filters\ReadIIR.cpp">
       <Filter>filters</Filter>
     </ClCompile>
     <ClCompile Include="filters\IncludeCommand.cpp">
       <Filter>filters</Filter>
     </ClCompile>
-    <ClCompile Include="filters\IncludeFilterFactory.cpp">
+    <ClCompile Include="filters\ReadInclude.cpp">
       <Filter>filters</Filter>
     </ClCompile>
     <ClCompile Include="filters\PreampCommand.cpp">
@@ -744,13 +698,13 @@
     <ClCompile Include="filters\PreampFilter.cpp">
       <Filter>filters</Filter>
     </ClCompile>
-    <ClCompile Include="filters\PreampFilterFactory.cpp">
+    <ClCompile Include="filters\ReadPreamp.cpp">
       <Filter>filters</Filter>
     </ClCompile>
     <ClCompile Include="filters\StageCommand.cpp">
       <Filter>filters</Filter>
     </ClCompile>
-    <ClCompile Include="filters\StageFilterFactory.cpp">
+    <ClCompile Include="filters\ReadStage.cpp">
       <Filter>filters</Filter>
     </ClCompile>
     <ClCompile Include="filters\VSTPluginCommand.cpp">
@@ -762,7 +716,7 @@
     <ClCompile Include="filters\VSTPluginFilter.cpp">
       <Filter>filters</Filter>
     </ClCompile>
-    <ClCompile Include="filters\VSTPluginFilterFactory.cpp">
+    <ClCompile Include="filters\ReadVSTPlugin.cpp">
       <Filter>filters</Filter>
     </ClCompile>
     <ClCompile Include="vst\AbstractLibrary.cpp">
@@ -797,6 +751,9 @@
       <Filter>runtime</Filter>
     </ClCompile>
     <ClCompile Include="runtime\ipc\EngineBeacon.cpp">
+      <Filter>runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="runtime\ipc\NamedSection.cpp">
       <Filter>runtime</Filter>
     </ClCompile>
     <ClCompile Include="runtime\ipc\SpatialBeacon.cpp">
@@ -895,6 +852,9 @@
     <ClCompile Include="vst\PanelOpening.cpp">
       <Filter>vst</Filter>
     </ClCompile>
+    <ClCompile Include="vst\PluginOpening.cpp">
+      <Filter>vst</Filter>
+    </ClCompile>
     <ClCompile Include="vst\VSTPluginInstance.cpp">
       <Filter>vst</Filter>
     </ClCompile>
@@ -978,15 +938,14 @@
     <ClCompile Include="engine\FilterEngine.Process.cpp" />
     <ClCompile Include="engine\FilterEngine.Runtime.cpp" />
     <ClCompile Include="engine\ConfigWatcher.cpp" />
-    <ClCompile Include="filters\FilterFactoryRegistry.cpp" />
-    <ClCompile Include="engine\IFilter.cpp" />
+    <ClCompile Include="filters\ConfigCommands.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\loudnessCorrection\VolumeController.cpp">
       <Filter>filters\loudnessCorrection</Filter>
     </ClCompile>
     <ClCompile Include="filters\loudnessCorrection\LoudnessCorrectionCommand.cpp">
       <Filter>filters\loudnessCorrection</Filter>
     </ClCompile>
-    <ClCompile Include="filters\loudnessCorrection\LoudnessCorrectionFilterFactory.cpp">
+    <ClCompile Include="filters\loudnessCorrection\ReadLoudnessCorrection.cpp">
       <Filter>filters\loudnessCorrection</Filter>
     </ClCompile>
     <ClCompile Include="filters\loudnessCorrection\LoudnessCorrectionFilter.cpp">
@@ -1003,7 +962,7 @@
     <ClCompile Include="devices\ReportedOperation.cpp"><Filter>devices</Filter></ClCompile>
     <ClCompile Include="filters\MultiConvolutionCommand.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="filters\MultiConvolutionFilter.cpp"><Filter>filters</Filter></ClCompile>
-    <ClCompile Include="filters\MultiConvolutionFilterFactory.cpp"><Filter>filters</Filter></ClCompile>
+    <ClCompile Include="filters\ReadMultiConvolution.cpp"><Filter>filters</Filter></ClCompile>
     <ClCompile Include="services\install\ComSelfRegistration.cpp"><Filter>services</Filter></ClCompile>
     <ClCompile Include="platform\windows\ProcessCommandLine.cpp"><Filter>platform</Filter></ClCompile>
     <ClCompile Include="platform\windows\ShellLink.cpp"><Filter>platform</Filter></ClCompile>

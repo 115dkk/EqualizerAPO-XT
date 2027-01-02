@@ -19,6 +19,15 @@
 #include <string>
 #include <vector>
 
+enum class ConfigRefusal
+{
+	Other,
+	ConditionEvaluation,
+	UnknownCopySource,
+	InvalidChannelName,
+	UnknownStage
+};
+
 struct ConfigLoadTraceEntry
 {
 	enum class Kind
@@ -33,22 +42,14 @@ struct ConfigLoadTraceEntry
 		// message when error is set.
 		Eval,
 		// A line with inline `expression` segments: text carries the fully
-		// substituted parameter string the downstream factories saw.
+		// substituted parameter string the downstream readers saw.
 		InlineValue,
-		// Any line a false branch swallowed before the other factories saw
+		// Any line a false branch swallowed before the other readers saw
 		// it. Comment lines are not reported (they never execute anyway).
 		SkippedLine,
 		// A line whose command was recognised but whose parameters could not be
-		// parsed, reported by the factory that owns the command. text carries the
+		// parsed, reported by the command reader. text carries the
 		// reason and error is always set.
-		//
-		// This kind replaced a guess. The engine used to notice that a recognised
-		// command had produced no filter and log "likely due to malformed
-		// parameters", with a hand-maintained list of commands that legitimately
-		// produce none - which meant the diagnosis was inferred from the outside by
-		// the one place that cannot know why a parse failed, and a new filter with a
-		// valid no-op path silently became a false warning until somebody added it
-		// to the list.
 		ParseError,
 		// A line whose filter was built but threw while being set up
 		// (IFilter::initialize). The whole configuration was then not applied:
@@ -70,7 +71,7 @@ struct ConfigLoadTraceEntry
 
 	// Absolute path of the config file the line is in (as the engine opened
 	// it) and the 1-based line number within that file. Stamped by
-	// FilterEngine::traceLoadEvent; factories fill only the fields below.
+	// FilterEngine::traceLoadEvent; readers fill only the fields below.
 	std::wstring file;
 	int line = 0;
 	// The text of that line as the engine read it; stamped by FilterEngine::traceLoadEvent.
@@ -83,6 +84,7 @@ struct ConfigLoadTraceEntry
 	// Kind::Eval/InlineValue payload, or the parser error message.
 	std::wstring text;
 	bool error = false;
+	ConfigRefusal refusal = ConfigRefusal::Other;
 };
 
 // What one line of a configuration came to in a check load (EngineSetup::check).
@@ -93,7 +95,7 @@ struct ConfigLineFacts
 {
 	enum class Outcome
 	{
-		// No factory took the line, or it has no colon: the engine ignores it.
+		// No reader took the line, or it has no colon: the engine ignores it.
 		Unclaimed,
 		Consumed,
 		Malformed,

@@ -1,10 +1,7 @@
-# Shared qmake fragment for the Qt apps (Editor, DeviceSelector). The SIMD
-# flag selection and its misconfiguration gate used to be pasted into each
-# .pro, so every change had to be made once per app.
+# Shared qmake settings for Editor, DeviceSelector and BenchmarkApp.
 # QMAKE_LIBDIR stays in each .pro: the Editor links the dependency lib
 # directories directly while the satellite apps link the MSBuild output tree.
 # (audit #146 TD012)
-# The C++ standard mode is set once here for both Qt applications.
 CONFIG += c++20
 
 # A connection to a lambda has to name a context object (docs/CodeRules.md,

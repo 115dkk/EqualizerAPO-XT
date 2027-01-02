@@ -28,7 +28,7 @@
 #include "Editor/diagnostics/FrameHitTestProbe.h"
 #include "Editor/diagnostics/SkinSwitchStorm.h"
 #include "Editor/gallery/GateHarness.h"
-#include "Editor/helpers/CrashHandler.h"
+#include "services/diagnostics/CrashHandler.h"
 #include "Editor/import/LegacyMigration.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "services/logging/Logging.h"

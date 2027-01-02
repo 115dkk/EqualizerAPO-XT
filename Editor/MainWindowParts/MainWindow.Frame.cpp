@@ -23,7 +23,6 @@
 	its own.
 */
 
-#include "Editor/helpers/EditorSettingsStore.h"
 #include <QLayout>
 #include "services/registry/RegistryPaths.h"
 #include <QEvent>
@@ -46,7 +45,7 @@
 #include "Editor/widgets/WindowOutline.h"
 #include "services/settings/EditorSettings.h"
 #ifdef Q_OS_WIN
-#include "Editor/helpers/WindowFrameHitTest.h"
+#include "Editor/widgets/WindowFrameHitTest.h"
 #endif
 #include "MainWindow.h"
 #include "ui_MainWindow.h"
@@ -58,7 +57,7 @@ void MainWindow::setupWindowChrome()
 		setupPhoneShell();
 		return;
 	}
-	QSettings settings = EditorSettingsStore::openStore();
+	QSettings settings = EditorSettings::openStore();
 	// The legacy editor keeps the stock Windows caption: the custom title strip
 	// is part of the modern presentation.
 	useCustomFrame = !settings.value(QLatin1String(EditorSettings::Keys::NativeTitleBar), false).toBool()

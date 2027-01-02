@@ -21,7 +21,7 @@
 #include <QPushButton>
 #include "VSTPluginFilterGUIDialog.h"
 #include "ui_VSTPluginFilterGUIDialog.h"
-#include "Editor/helpers/VstPanelCall.h"
+#include "Editor/vst/VstPanelCall.h"
 
 VSTPluginFilterGUIDialog::VSTPluginFilterGUIDialog(QWidget* parent, VSTPluginInstance* effect, bool autoApply)
 	: QDialog(parent, Qt::WindowCloseButtonHint),
@@ -68,7 +68,7 @@ VSTPluginFilterGUIDialog::~VSTPluginFilterGUIDialog()
 		return;
 	// Unconditional: a VST3 startEditing that failed after creating its view
 	// still needs it released before this dialog's frame goes away.
-	pluginCallGuarded([&] { effect->stopEditing(); });
+	effect->stopEditingSafely();
 	effect->setSizeWindowFunc(nullptr);
 }
 

@@ -143,13 +143,24 @@ public:
 
 	~VST2Instance() override
 	{
-		// The effect may still call back while it is destroyed; nothing it
-		// reaches through the callback may run a caller's closure any more.
-		clearCallbacks();
-		effect.reset();
+		releasePlugin();
 #ifdef _DEBUG
 		callbackLog.drain();
 #endif
+	}
+
+	bool releasePlugin() override
+	{
+		// The effect may still call back while it is destroyed; nothing it
+		// reaches through the callback may run a caller's closure any more.
+		clearCallbacks();
+		if (!leavePlugin(L"close", [&] {
+			if (effect)
+				effect->control(effect.get(), VST_EFFECT_OPCODE_DESTROY, 0, 0, NULL, 0.0f);
+		}))
+			return false;
+		static_cast<void>(effect.release());
+		return true;
 	}
 
 protected:
@@ -158,11 +169,18 @@ protected:
 	{
 		clearCallbacks();
 		vst2Processing = false;
-		editorOpen = false;
+		silenceEditorWindows(editorWindow);
+		editorWindow = nullptr;
 		// audit #669 TD-90: abandon the effect without dispatching close.
-		// Even its host pointer belongs to possibly damaged plug-in memory.
+		// Even its host pointer belongs to possibly damaged plug-in memory,
+		// and after a fault in close that memory may have another owner.
 		if (auto* abandoned = effect.release())
-			pluginCallGuarded([&] { abandoned->host_internal = nullptr; });
+		{
+			pluginCallGuarded([&] {
+				if (abandoned->host_internal == this)
+					abandoned->host_internal = nullptr;
+			});
+		}
 	}
 public:
 	InitializationFailure initializationFailure() const override {return lastInitializationFailure;}
@@ -323,6 +341,7 @@ public:
 			return;
 
 		effect->control(effect.get(), VST_EFFECT_OPCODE_EDITOR_CLOSE, 0, 0, NULL, 0.0f);
+		editorWindow = nullptr;
 	}
 
 	// VST2 editor resize requests use the parent window's physical pixels.
@@ -378,6 +397,8 @@ private:
 	double editorScaleFactor = 1.0;
 	bool editorScaleSupported = false;
 	bool editorOpen = false;
+	// The caller's window the effect was given; set while it may have children there.
+	HWND editorWindow = nullptr;
 	vst_time_info vstTime{ 0,0,0,0,0,0,0,0,0,0,{0}, 0xFFFF };
 };
 
@@ -573,6 +594,7 @@ bool VST2Instance::startEditingImpl(HWND hWnd, short* width, short* height, doub
 
 	vst_rect_t* rect = nullptr;
 	effect->control(effect.get(), VST_EFFECT_OPCODE_EDITOR_GET_RECT, 0, 0, &rect, 0.0f);
+	editorWindow = hWnd;
 	effect->control(effect.get(), VST_EFFECT_OPCODE_EDITOR_OPEN, 0, 0, hWnd, 0.0f);
 	// JUCE 6.0.0 to 6.1.2 drop a scale received before the editor exists;
 	// repeat it now that the editor is open.
@@ -585,6 +607,7 @@ bool VST2Instance::startEditingImpl(HWND hWnd, short* width, short* height, doub
 		// Opened but unsized: close it again, since a false return means the
 		// caller will not call stopEditing() for this window.
 		effect->control(effect.get(), VST_EFFECT_OPCODE_EDITOR_CLOSE, 0, 0, NULL, 0.0f);
+		editorWindow = nullptr;
 		return false;
 	}
 

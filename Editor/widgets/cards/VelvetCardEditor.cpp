@@ -24,7 +24,7 @@
 #include "Editor/widgets/FlowLayout.h"
 #include "Editor/widgets/SegmentedControl.h"
 #include "Editor/widgets/ValueScrubBox.h"
-#include "Editor/widgets/cards/FilterCardEditorRegistry.h"
+#include "Editor/widgets/cards/CardCreators.h"
 
 VelvetCardEditor::VelvetCardEditor(const VelvetCommand& command,
 	const QString& validationError, QWidget* parent)
@@ -231,14 +231,14 @@ void VelvetCardEditor::setAdvanced(bool expanded)
 	QCoreApplication::postEvent(this, new QEvent(QEvent::LayoutRequest));
 }
 
-REGISTER_FILTER_CARD_EDITOR(Velvet,
-	[](FilterTable*, const QString& command, const QString& parameters) -> IFilterGUI* {
-		VelvetCommand parsed;
-		std::wstring error;
-		const bool valid = VelvetCommand::parse(command.toStdWString(),
-			parameters.toStdWString(), parsed, &error);
-		if (command != QStringLiteral("Velvet"))
-			return nullptr;
-		return new VelvetCardEditor(parsed,
-			valid ? QString() : QString::fromStdWString(error));
-	})
+IFilterGUI* CardEditors::createVelvet(FilterTable*, const QString& command, const QString& parameters)
+{
+	VelvetCommand parsed;
+	std::wstring error;
+	const bool valid = VelvetCommand::parse(command.toStdWString(),
+		parameters.toStdWString(), parsed, &error);
+	if (command != QStringLiteral("Velvet"))
+		return nullptr;
+	return new VelvetCardEditor(parsed,
+		valid ? QString() : QString::fromStdWString(error));
+}

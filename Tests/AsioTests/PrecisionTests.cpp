@@ -232,12 +232,12 @@ namespace
 			bool equal = true;
 			for (size_t offset = 0; offset < actual[channel].size(); offset += sampleBytes)
 			{
-				if (std::memcmp(actual[channel].data() + offset, expected[channel].data() + offset, sampleBytes) == 0)
+				if (std::memcmp(&actual[channel][offset], &expected[channel][offset], sampleBytes) == 0)
 					continue;
 				double actualValue = 0.0;
 				double expectedValue = 0.0;
-				asiotest::oracle::decode(sampleType, actual[channel].data() + offset, &actualValue, 1);
-				asiotest::oracle::decode(sampleType, expected[channel].data() + offset, &expectedValue, 1);
+				asiotest::oracle::decode(sampleType, &actual[channel][offset], &actualValue, 1);
+				asiotest::oracle::decode(sampleType, &expected[channel][offset], &expectedValue, 1);
 				char message[512] = {};
 				std::snprintf(message, sizeof(message), "%s channel %zu sample %zu: expected %.17g, got %.17g",
 					label.c_str(), channel, offset / sampleBytes, expectedValue, actualValue);

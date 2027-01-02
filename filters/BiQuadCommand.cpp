@@ -169,7 +169,7 @@ bool BiQuadCommand::parse(const wstring& command, wstring& parameters,
 	if (!command.starts_with(L"Filter"))
 		return false;
 
-	// Collect every reason for a recognized-but-malformed line. The factory
+	// Collect every reason for a recognized-but-malformed line. The reader
 	// returns the completed reason to the engine's per-line trace.
 	wstring reason;
 	auto noteError = [&reason](const wstring& text) {
@@ -192,7 +192,7 @@ bool BiQuadCommand::parse(const wstring& command, wstring& parameters,
 	BiQuad::Type type;
 	if (!biquadTypeFromName(typeString, type))
 	{
-		// "None" is a valid no-op line. "IIR" belongs to IIRFilterFactory,
+		// "None" is a valid no-op line. "IIR" belongs to config::readIIR,
 		// which runs at higher priority and reports its own parse errors, so
 		// a broken IIR line must not earn a second report here.
 		if (typeString == L"None" || typeString == L"IIR")

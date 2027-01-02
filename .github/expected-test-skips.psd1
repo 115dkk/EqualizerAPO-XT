@@ -8,9 +8,12 @@
 # Why each one skips on the runners:
 #   - the jobs run elevated, and three checks are about an unelevated token;
 #   - the runners have four logical processors;
-#   - the external BRIR captures are not in the repository.
+#   - the external BRIR captures are not in the repository;
+#   - code page 949 and ICU depend on the Windows image.
 @{
     Expected = @(
+        'AsioTests: DriverNameText requires code page 949'
+        'DeviceRecordTests: SameAsciiName requires ICU for matching transliterations'
         'EditorLogicTests: the process is elevated; the unelevated prepare assertions were skipped'
         'EditorLogicTests: the process is elevated; the owned-folder grant assertions were skipped'
         'EditorLogicTests: the process is elevated; the owned-file grant assertions were skipped'

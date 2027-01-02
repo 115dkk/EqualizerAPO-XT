@@ -5,7 +5,7 @@
 */
 
 #include "ReferenceProbeRequests.h"
-#include "Editor/helpers/BackgroundProbe.h"
+#include "Editor/widgets/cards/BackgroundProbe.h"
 
 bool ReferenceProbeRequests::begin(const QString& key)
 {

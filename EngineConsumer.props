@@ -1,15 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   The link contract of every executable that links the engine (Common.lib):
-  the library-path defaults, the engine's link inputs, /WHOLEARCHIVE and the
+  the library-path defaults, the engine's link inputs and the
   muparserx string type. Product projects (Benchmark, VoicemeeterClient,
   EqualizerAPO, EqualizerAPOHost) import it directly; the test suites import
   it through Tests\Tests.props.
 
   One place because the copies had drifted (audit #348 D2, TD-28, TD-33). The
-  product projects spelled these per configuration, six times each: the
-  Benchmark shipped in the ARM64 channel linked without /WHOLEARCHIVE, the
-  Debug builds of VoicemeeterClient and the APO did too, and the APO's
+  product projects spelled these per configuration, six times each: the APO's
   Release|ARM64 and Debug|Win32 compiled without MUP_USE_WIDE_STRING.
 
   Only the contract lives here. Optimization, warning level, subsystem and
@@ -41,13 +39,6 @@
       <PreprocessorDefinitions>MUP_USE_WIDE_STRING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
-      <!-- Whole-archive, in every configuration. The set of recognized config
-           commands is assembled by file-scope self-registration in the filter
-           factory TUs (REGISTER_FILTER_FACTORY), and on-demand linking keeps
-           only the objects something else references, so without this the
-           registry comes up empty and every config line is an unknown
-           command. -->
-      <AdditionalOptions>/WHOLEARCHIVE:Common.lib %(AdditionalOptions)</AdditionalOptions>
       <AdditionalDependencies>$(MSBuildThisFileDirectory)$(Platform)\$(Configuration)\Common.lib;$(MSBuildThisFileDirectory)SubwooferRoutingCore\$(Platform)\$(Configuration)\SubwooferRoutingCore.lib;version.lib;Shlwapi.lib;authz.lib;crypt32.lib;dbghelp.lib;avrt.lib;sndfile.lib;libfftw3.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>

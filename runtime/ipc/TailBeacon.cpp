@@ -10,7 +10,7 @@
 #include <atomic>
 #include <cstring>
 #include <cwctype>
-#include <sddl.h>
+#include "runtime/ipc/NamedSection.h"
 
 namespace eapo::ipc::tail
 {
@@ -18,15 +18,6 @@ namespace eapo::ipc::tail
 	{
 		constexpr std::uint32_t kMagic = 0x54504145; // EAPT on Windows (little endian)
 		constexpr std::uint32_t kLayout = 1;
-		// The engine beacon's rights (EngineBeacon.cpp): SYSTEM, LOCAL SERVICE
-		// and admins receive full access; other authenticated users, among them
-		// the engine host in the interactive session, may only query and map
-		// for reading. 0x5 = SECTION_QUERY | SECTION_MAP_READ. OWNER RIGHTS
-		// adds full access for whoever created the section, so a second writer
-		// of the creator's account opens it too: audiodg's instances run as
-		// LOCAL SERVICE and are covered either way, the unelevated unit tests
-		// are not. Only services and admins may create Global names at all.
-		constexpr wchar_t kSecurity[] = L"D:P(A;;GA;;;SY)(A;;GA;;;LS)(A;;GA;;;BA)(A;;GA;;;OW)(A;;0x5;;;AU)";
 		constexpr std::uint64_t kReopenIntervalMs = 1000;
 		static_assert(sizeof(Region) == 16 && offsetof(Region, lastAudibleMs) == 12);
 		static_assert(std::atomic_ref<std::uint32_t>::is_always_lock_free);
@@ -51,8 +42,8 @@ namespace eapo::ipc::tail
 		}
 		// Only the GUID part is folded: the audio engine reports endpoint GUIDs
 		// in upper case, the registry stores them in lower case.
-		for (wchar_t* character = out + wcslen(prefix); *character != L'\0'; ++character)
-			*character = static_cast<wchar_t>(std::towlower(*character));
+		for (size_t i = wcslen(prefix); out[i] != L'\0'; ++i)
+			out[i] = static_cast<wchar_t>(std::towlower(out[i]));
 		return true;
 	}
 
@@ -78,20 +69,9 @@ namespace eapo::ipc::tail
 
 	DWORD Publication::create(const wchar_t* mappingName) noexcept
 	{
-		if (mappingName == nullptr || *mappingName == L'\0')
-			return ERROR_INVALID_NAME;
-		winutil::UniqueLocalPtr<void> descriptor;
-		if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(kSecurity, SDDL_REVISION_1, descriptor.put(), nullptr))
-			return GetLastError();
-		SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES), descriptor.get(), FALSE};
-		mapping_.reset(CreateFileMappingW(INVALID_HANDLE_VALUE, &security, PAGE_READWRITE, 0, sizeof(Region), mappingName));
-		if (!mapping_)
-			return GetLastError();
-		// ERROR_ALREADY_EXISTS is fine: another instance of the same endpoint
-		// writes the same kind of times.
-		view_.reset(MapViewOfFile(mapping_.get(), FILE_MAP_WRITE, 0, 0, sizeof(Region)));
-		if (!view_)
-			return GetLastError();
+		const DWORD error = createSection(mappingName, kSecurity, sizeof(Region), Writers::Shared, mapping_, view_);
+		if (error != ERROR_SUCCESS)
+			return error;
 		auto* region = static_cast<Region*>(view_.get());
 		const std::uint32_t now = nowMs();
 		// Readers reject the section until magic is published, so the times

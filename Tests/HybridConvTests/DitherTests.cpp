@@ -36,7 +36,8 @@ void expectCommand(const std::wstring& parameters, DitherAlgorithm algorithm,
 	std::wstring error;
 	harness.require(DitherCommand::parse(L"Dither", parameters, command, error),
 		"Dither command is recognized");
-	harness.require(command.valid, "valid Dither parameters are accepted");
+	harness.expect(command.problem == DitherProblem::None, "valid parameters have no problem to translate");
+	harness.expectTrue(error.empty(), "valid parameters have no error to log");
 	harness.expectEqual(static_cast<int>(command.algorithm), static_cast<int>(algorithm),
 		"Dither algorithm is parsed");
 	harness.expectEqual(command.depth, depth, "Dither depth is parsed");
@@ -50,8 +51,7 @@ void expectMalformed(const std::wstring& parameters, DitherProblem problem)
 	std::wstring error;
 	harness.require(!DitherCommand::parse(L"Dither", parameters, command, error),
 		"a malformed Dither line fails to parse");
-	harness.expectFalse(command.valid, "malformed Dither parameters are rejected");
-	harness.expectTrue(!error.empty() && command.error == error, "malformed Dither parameters have a reason");
+	harness.expectTrue(!error.empty(), "malformed Dither parameters have a reason");
 	// The Editor translates the reason by this code (DitherCardModel).
 	harness.expect(command.problem == problem, "malformed Dither parameters name the right problem");
 }
@@ -396,7 +396,7 @@ void expectAirwindowsMatchForEveryDigit(unsigned depth, const std::string& name)
 	// Uneven blocks, in place, as the engine runs them.
 	for (std::size_t start = 0; start < block.size(); start += 479)
 	{
-		byBlock.process(block.data() + start, block.data() + start,
+		byBlock.process(&block[start], &block[start],
 			(std::min)(block.size() - start, std::size_t{479}));
 	}
 	std::size_t sampleMismatches = 0;

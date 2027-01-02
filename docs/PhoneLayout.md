@@ -456,7 +456,7 @@ Windows plug-ins.
 
 Qt for Android reports a logical DPI of 72 where Windows and the host
 report 96, and a widget resolves point sizes at its screen's logical DPI,
-so without `helpers/PointSizeDpi` every text on the device came out at
+so without `Editor/widgets/PointSizeDpi` every text on the device came out at
 three quarters of the gallery's size. To render what the device draws,
 describe Android's screen to the offscreen platform and leave out
 `QT_SCALE_FACTOR`:

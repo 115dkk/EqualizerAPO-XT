@@ -43,16 +43,10 @@ struct DitherCommand
 	DitherAlgorithm algorithm = DitherAlgorithm::Off;
 	// Zero selects the output device's PCM depth. Explicit depths are 8..32.
 	unsigned depth = 0;
-	bool valid = false;
-	std::wstring error;
 	DitherProblem problem = DitherProblem::None;
 
-	// Legacy three-argument contract:
-	// Returns false only when command is not "Dither". A Dither line always
-	// returns true and records malformed input in valid/error.
-
-	// audit #669 TD-48: the factory checks the keyword first. A false
-	// result then rejects the line, regardless of the error text.
+	// Check the keyword first. A malformed Dither line returns false, with
+	// a code in out.problem for translation and a message in error for the log.
 	static bool parse(const std::wstring& command, const std::wstring& parameters,
 		DitherCommand& out, std::wstring& error);
 

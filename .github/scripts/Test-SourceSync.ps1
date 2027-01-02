@@ -106,9 +106,9 @@ Write-Host "Editor.pro compiles all $sharedCount shared engine sources from Comm
 
 # audit #669 TD-132: android/engine/CMakeLists.txt is a third list of the
 # engine's sources, written by hand like Editor.pro's. A source added to
-# Common.vcxproj and forgotten there still builds everywhere; if it is a filter
-# factory that registers itself, its command is simply missing on Android and
-# Linux. So every Common source must be in the CMake list, or have its POSIX
+# Common.vcxproj and forgotten there builds on Windows, and the gap shows only
+# when something in the Android or Linux build refers to it. So every Common
+# source must be in the CMake list, or have its POSIX
 # counterpart there (XPosix.cpp or XUnix.cpp beside X.cpp, and SendRingPosix
 # for SendRingWin32), or be named below as Windows-only with the reason.
 # A key that ends in '/' covers the sources directly in that folder.
@@ -131,6 +131,7 @@ $windowsOnlyEngineSources = [ordered]@{
   "vst/VST3SpeakerMapping.cpp" = "the in-process Windows VST host"
   "vst/PluginUiThread.cpp" = "the in-process Windows VST host"
   "vst/PanelOpening.cpp" = "the in-process Windows VST host"
+  "vst/PluginOpening.cpp" = "the in-process Windows VST host"
   "vst/FaultQuarantine.cpp" = "the in-process Windows VST host"
   "vst/InstanceBringUp.cpp" = "the in-process Windows VST host"
   "vst/VSTPluginInstance.cpp" = "the in-process Windows VST host"
@@ -145,6 +146,7 @@ $windowsOnlyEngineSources = [ordered]@{
   "filters/loudnessCorrection/VolumeController.cpp" = "reads the Windows endpoint volume"
   "runtime/concurrency/CorePlacement.cpp" = "Windows CPU sets"
   "runtime/ipc/EngineBeacon.cpp" = "a Windows named section read by the Windows tools"
+  "runtime/ipc/NamedSection.cpp" = "Windows section mappings and security descriptors"
   "runtime/ipc/TailBeacon.cpp" = "a Windows named section read by the engine host"
   "text/TextFile.cpp" = "whole-file text writing for the Windows registry export"
 }
@@ -367,6 +369,44 @@ if ($uncompiledTests.Count -gt 0) {
   throw "A self-registering suite has a test source on disk that its project does not compile."
 }
 Write-Host "The $suitesWithProject self-registering suites compile every test source in their folders."
+
+$portableSuites = @{
+  HybridConvTests = 'HYBRID_CONV_TEST_SOURCES'
+  EngineOrchestrationTests = 'ENGINE_ORCHESTRATION_TEST_SOURCES'
+}
+$windowsOnlyTests = @{
+  HybridConvTests = @(
+    'SubwooferRoutingVst3Tests.cpp', 'ConfigPathPolicyTests.cpp', 'LoudnessCorrectionCommandTests.cpp',
+    'VST3SpeakerMappingTests.cpp', 'VST3LifecycleTests.cpp', 'VstHostTests.cpp', 'Vst3HostTests.cpp',
+    'HostEditServerTests.cpp', 'HostPanelTests.cpp'
+  )
+  EngineOrchestrationTests = @(
+    'ApoFormatTests.cpp', 'AudioPathAllocationTests.cpp', 'ApoRegistrationTests.cpp', 'ChildApoTests.cpp',
+    'CheckLoadTests.cpp', 'ClaudePluginTests.cpp', 'EditReviewTests.cpp', 'ConfigCheckerTests.cpp',
+    'ConfigurationFileReaderTests.cpp', 'DeviceApoInfoTests.cpp', 'DevicePlanTests.cpp', 'DeviceTestPlanTests.cpp',
+    'DeviceTestReceiverTests.cpp', 'DeviceTestRunTests.cpp', 'DeviceVocabularyTests.cpp', 'EngineBeaconTests.cpp',
+    'TailBeaconTests.cpp', 'ProcessorFloorTests.cpp', 'CorePlacementTests.cpp', 'EngineOptionTests.cpp',
+    'EngineLifecycleTests.cpp', 'MeasurementRunTests.cpp', 'BenchmarkResultTests.cpp', 'MeasurementSessionTests.cpp',
+    'ImpulseResponseTests.cpp', 'InstallDiagnosticsTests.cpp', 'JudgedPathTests.cpp', 'NamedPipeSecurityTests.cpp',
+    'RegistryTransactionTests.cpp', 'RuntimeUtilityTests.cpp', 'TextFileTests.cpp',
+    'SendRingTests.cpp', 'SendSeamTests.cpp', 'SendTests.cpp', 'SpatialCaptureTests.cpp', 'SpatialRenderTests.cpp',
+    'SpatialBeaconTests.cpp', 'SampleIoTests.cpp', 'VoicemeeterTests.cpp'
+  )
+}
+foreach ($suite in $portableSuites.Keys) {
+  $entries = $entriesByProject["Tests/$suite/$suite.vcxproj"]
+  if (-not $entries -or -not (Test-Path -LiteralPath $cmakePath)) { continue }
+  $list = $portableSuites[$suite]
+  $block = [regex]::Match($cmakeText, "(?s)\bset\s*\(\s*$list\b(.*?)\)").Groups[1].Value
+  # Only files in the suite itself are shared, not POSIX adapters or dependencies.
+  $portable = @([regex]::Matches($block, '\$\{EAPO_ROOT\}/Tests/' + $suite + '/([^/\s]+\.cpp)') |
+    ForEach-Object { $_.Groups[1].Value })
+  $windows = @($entries.Include | Where-Object { $_ -match '^[^/\\]+\.cpp$' })
+  $drift = Compare-Object $windows ($portable + $windowsOnlyTests[$suite]) -CaseSensitive
+  if ($drift) {
+    throw "$suite.vcxproj and $list plus Windows-only tests disagree: $($drift.InputObject -join ', ')"
+  }
+}
 
 # TECH_DEBT_AUDIT TD-72: the installation closure is listed three times. The
 # suites import services/install/InstallSources.props; the two Qt applications

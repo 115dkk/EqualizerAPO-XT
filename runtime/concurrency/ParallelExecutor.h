@@ -17,17 +17,13 @@
 // deliberately not an AVRT facility: it may allocate, create threads and
 // propagate exceptions. Callers use it only while building immutable DSP/UI
 // state, then hand borrowed pointers to the real-time path.
-class ParallelExecutor
+namespace ParallelExecutor
 {
-public:
 	using Operation = std::function<void(size_t)>;
 
 	// Executes every index in [0, taskCount) exactly once unless an operation
 	// throws. The caller participates as one worker; the first exception stops
 	// new work, all created workers are joined, and the exception is rethrown.
 	// maxConcurrency == 0 selects a bounded hardware-derived default.
-	static void forEach(size_t taskCount, const Operation& operation, unsigned maxConcurrency = 0);
-
-private:
-	static unsigned concurrencyFor(size_t taskCount, unsigned maxConcurrency) noexcept;
-};
+	void forEach(size_t taskCount, const Operation& operation, unsigned maxConcurrency = 0);
+}

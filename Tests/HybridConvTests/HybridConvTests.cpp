@@ -386,7 +386,7 @@ size_t waveDataSizeOffset(const vector<unsigned char>& bytes)
 			| static_cast<uint32_t>(bytes[offset + 5]) << 8
 			| static_cast<uint32_t>(bytes[offset + 6]) << 16
 			| static_cast<uint32_t>(bytes[offset + 7]) << 24;
-		if (std::memcmp(bytes.data() + offset, "data", 4) == 0)
+		if (std::memcmp(&bytes[offset], "data", 4) == 0)
 			return offset + 4;
 		offset += 8 + chunkBytes + (chunkBytes & 1u);
 	}
@@ -526,10 +526,12 @@ void expectSlabLayout(const double* const* real, const double* const* imag, int 
 	if (count < 2)
 		fail(string(what) + ": test needs at least two partitions");
 
-	const ptrdiff_t planeOffset = imag[0] - real[0];
-	snprintf(message, sizeof(message), "%s: imag plane must sit one padded plane after real (offset %td, plane %d)",
-		what, planeOffset, planeLength);
-	harness.expect(planeOffset >= planeLength, message);
+	const auto firstReal = reinterpret_cast<uintptr_t>(real[0]);
+	const auto firstImag = reinterpret_cast<uintptr_t>(imag[0]);
+	const auto planeBytes = firstImag - firstReal;
+	snprintf(message, sizeof(message), "%s: imag plane must sit one padded plane after real (offset %zu bytes, plane %d)",
+		what, static_cast<size_t>(planeBytes), planeLength);
+	harness.expect(firstImag >= firstReal && planeBytes >= static_cast<size_t>(planeLength) * sizeof(double), message);
 
 	for (int s = 0; s < count; s++)
 	{
@@ -538,13 +540,13 @@ void expectSlabLayout(const double* const* real, const double* const* imag, int 
 		snprintf(message, sizeof(message), "%s: partition %d imag plane is not 64-byte aligned", what, s);
 		harness.expect(reinterpret_cast<uintptr_t>(imag[s]) % 64 == 0, message);
 		snprintf(message, sizeof(message), "%s: partition %d real/imag offset differs from partition 0", what, s);
-		harness.expect(imag[s] - real[s] == planeOffset, message);
+		harness.expect(reinterpret_cast<uintptr_t>(imag[s]) == reinterpret_cast<uintptr_t>(real[s]) + planeBytes, message);
 	}
 
 	for (int s = 0; s + 1 < count; s++)
 	{
 		snprintf(message, sizeof(message), "%s: partition %d does not follow partition %d contiguously", what, s + 1, s);
-		harness.expect(real[s + 1] - real[s] == 2 * planeOffset, message);
+		harness.expect(reinterpret_cast<uintptr_t>(real[s + 1]) == reinterpret_cast<uintptr_t>(real[s]) + 2 * planeBytes, message);
 	}
 }
 
@@ -651,7 +653,7 @@ vector<double> renderPartitioned(const vector<double>& impulse, const vector<dou
 			? (std::min)(static_cast<size_t>(blockLength), input.size() - inputOffset)
 			: 0;
 		if (copyCount != 0)
-			std::copy_n(input.data() + inputOffset, copyCount, inputBlock.data());
+			std::copy_n(input.begin() + inputOffset, copyCount, inputBlock.begin());
 		hcPutPartitioned(&filter, inputBlock.data());
 		hcProcessPartitioned(&filter);
 		hcGetPartitioned(&filter, outputBlock.data());

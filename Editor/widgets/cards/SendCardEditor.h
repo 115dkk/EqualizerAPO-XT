@@ -75,7 +75,7 @@ private:
 	// periods of the sending device.
 	double defaultLatencyMs() const;
 	// The longest latency the engine accepts: the Send ring less the two
-	// blocks it keeps in reserve (SendFilterFactory).
+	// blocks it keeps in reserve (SendLinks::connect).
 	double maximumLatencyMs() const;
 	double effectiveLatencyMs() const;
 

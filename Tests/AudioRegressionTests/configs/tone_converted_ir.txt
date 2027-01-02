@@ -1,0 +1,4 @@
+Contour: Amount=35% Frequency=3500Hz
+BassShape: Mode=Punch Amount=40% Compression=50%
+Delay: 100.5 samples
+Convolution: ir_short.wav

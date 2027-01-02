@@ -24,28 +24,27 @@
 #include "filters/CopyCommand.h"
 #include "filters/MultiConvolutionCommand.h"
 
-class MultiConvolutionRoutingAdapter
+namespace MultiConvolutionRoutingAdapter
 {
-public:
-	// Mappings -> the views' Assignment type. IR channel k becomes a summand
-	// with channel "k" and its factor. A simple-form mapping (empty list)
-	// expands to every file channel 0..fileChannelCount-1 for display; when the
-	// file's channel count is unknown (<= 0) it expands to nothing, so callers
-	// must not offer editing in that state (an edit would persist the empty
-	// expansion and drop the row from the line).
-	static std::vector<Assignment> toAssignments(const std::vector<MultiConvolutionCommand::Mapping>& mappings,
-		int fileChannelCount);
+// Mappings -> the views' Assignment type. IR channel k becomes a summand
+// with channel "k" and its factor. A simple-form mapping (empty list)
+// expands to every file channel 0..fileChannelCount-1 for display; when the
+// file's channel count is unknown (<= 0) it expands to nothing, so callers
+// must not offer editing in that state (an edit would persist the empty
+// expansion and drop the row from the line).
+std::vector<Assignment> toAssignments(const std::vector<MultiConvolutionCommand::Mapping>& mappings,
+	int fileChannelCount);
 
-	// The views' edited assignments -> mappings. Summands whose channel is not
-	// a plain decimal number are dropped (the fixed source ports are the only
-	// offered sources, so these only appear through hand-edited lines), and
-	// assignments whose sum ends up empty are skipped like Copy's serializer
-	// skips them (seeded placeholder rows).
-	static std::vector<MultiConvolutionCommand::Mapping> toMappings(const std::vector<Assignment>& assignments);
+// The views' edited assignments -> mappings. Summands whose channel is not
+// a plain decimal number are dropped (the fixed source ports are the only
+// offered sources, so these only appear through hand-edited lines), and
+// assignments whose sum ends up empty are skipped like Copy's serializer
+// skips them (seeded placeholder rows).
+std::vector<MultiConvolutionCommand::Mapping> toMappings(const std::vector<Assignment>& assignments);
 
-	// The fixed source-port labels for the routing view: "0".."N-1" from the
-	// file, followed by any referenced index beyond the file's channel count
-	// (so a stale connection stays visible and removable).
-	static QStringList sourcePorts(int fileChannelCount,
-		const std::vector<MultiConvolutionCommand::Mapping>& mappings);
-};
+// The fixed source-port labels for the routing view: "0".."N-1" from the
+// file, followed by any referenced index beyond the file's channel count
+// (so a stale connection stays visible and removable).
+QStringList sourcePorts(int fileChannelCount,
+	const std::vector<MultiConvolutionCommand::Mapping>& mappings);
+}

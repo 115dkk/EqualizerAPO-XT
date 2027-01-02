@@ -61,6 +61,7 @@
 #include "asio/ThreadHostLink.h"
 #include "asio/Win32HostLink.h"
 #include "asio/WasapiExclusiveTarget.h"
+#include "asio/WrapperRecord.h"
 #include "audio/ChannelLayout.h"
 #include "engine/FilterEngine.h"
 #include "platform/windows/ComPtr.h"
@@ -252,7 +253,11 @@ namespace
 		if (endpointArg.isSet())
 			a.endpoint = probesupport::lastWide(endpointArg);
 		if (deadlineArg.isSet())
-			a.deadlineUs = static_cast<uint32_t>(std::wcstoul(probesupport::lastWide(deadlineArg).c_str(), nullptr, 10));
+		{
+			StreamOptions options;
+			eapo::asio::WrapperRecords::parseEntryOptionText(options, L"deadline", probesupport::lastWide(deadlineArg));
+			a.deadlineUs = options.deadlineUs;
+		}
 		if (latencyCaptureArg.isSet())
 			a.latencyCapture = probesupport::lastWide(latencyCaptureArg);
 		for (const std::string& intervalText : clickIntervalArg.getValue())

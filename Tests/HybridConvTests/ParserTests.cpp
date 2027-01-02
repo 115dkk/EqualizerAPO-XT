@@ -8,7 +8,7 @@
 	parser/LogicalOperators.cpp, parser/RegexFunctions.cpp).
 
 	The test builds a ParserX and registers the extensions exactly the way
-	FilterEngine::initialize() -> ExpressionFilterFactory::initialize() does for
+	FilterEngine::initialize() -> config::defineExpressions() does for
 	the live engine: clear the defaults, add the four muparserx packages, then
 	define the EqualizerAPO operators/functions. The registry functions
 	(readRegString / readRegDWORD) are intentionally left out because they need
@@ -65,7 +65,7 @@ TEST_CASE(ParserTests, runParserTests)
 		// NotOperator: infix logical not. The operator calls GetBool() on its
 		// operand and this muparserx fork has no implicit int->bool conversion, so
 		// the operand must already be boolean (a comparison), mirroring how the
-		// engine's If: conditions are written and read (IfFilterFactory GetBool()).
+		// engine's If: conditions are written and read (readIf calls GetBool()).
 		harness.expectTrue(evalBool(parser, L"not (1 == 0)") == true, "not of a false comparison is true");
 		harness.expectTrue(evalBool(parser, L"not (1 == 1)") == false, "not of a true comparison is false");
 

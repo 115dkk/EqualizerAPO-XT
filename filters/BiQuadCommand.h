@@ -25,11 +25,11 @@
 #include "BiQuad.h"
 
 // Plain, Qt-free description of a parsed "Filter:" BiQuad config line. It holds
-// exactly the user-facing parameters that BiQuadFilterFactory::createFilter
+// exactly the user-facing parameters that config::readBiQuad
 // feeds into the BiQuadFilter constructor, so a BiQuadCommand fully determines
 // the engine filter without going through a throwaway BiQuadFilter instance.
 //
-// The engine factory and the Editor GUI share the parse routines on this struct.
+// The engine reader and the Editor GUI share the parse routines on this struct.
 struct BiQuadCommand
 {
 	BiQuad::Type type = BiQuad::PEAKING;
@@ -59,7 +59,7 @@ struct BiQuadCommand
 // There is deliberately no BiQuadCommand::serialize() counterpart to the
 // PreampCommand / VSTPluginCommand serializers. Those
 // round-trip because their parse is symmetric; the BiQuad parse is not. A "Filter:"
-// line cannot be reproduced from this struct alone, because BiQuadFilterFactory's
+// line cannot be reproduced from this struct alone, because config::readBiQuad's
 // parser is intentionally lossy and normalizing:
 //   - A missing Q / BW / slope token is replaced by a synthesized default
 //     (1 / sqrt(2) for LP/HP/BP, 0.9 for shelves, 30 for notch), so "no token" and

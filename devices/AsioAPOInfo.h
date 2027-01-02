@@ -62,19 +62,7 @@ public:
 	const eapo::asio::AsioTarget& getTarget() const {return target;}
 	std::wstring getWrapperClsid() const;
 
-	// The Device Selector's options for this target (asio/EntryOptions.h).
-	// Both directions share them, since they share the wrapper record.
-	//
-	// The synchronous mode (no extra buffer; a missed deadline passes the
-	// buffer through).
-	// How much of the buffer period a synchronous buffer waits for the host
-	// before it passes through: 25 (the default), 50 or 75.
-	// Start the engine host at boot: one Run value shared by every entry,
-	// kept while any installed entry asks for it. Off by default.
-	// Register the entry for 32-bit hosts too. Off by default, and not
-	// possible without the x86 wrapper beside the 64-bit one.
-	// Present 64-bit float samples to the application on every channel while
-	// the driver keeps its own sample type. Off by default.
+	// Playback and recording share these options because they use one wrapper record.
 	const eapo::asio::EntryOptions& getEntryOptions() const {return selected;}
 	void setEntryOptions(const eapo::asio::EntryOptions& options) {selected = options;}
 

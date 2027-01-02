@@ -769,7 +769,7 @@ TEST_CASE(IsolatedVstTests, editSessionRoundTripAndLifetime)
 			EditSession session(locations(), fixturePath(vst3));
 			const auto initial = session.load({}, {{"Width", 0.5}, {"NotAParameter", 0.75}});
 			harness.require(initial.loaded, "edit session loads the fixture");
-			harness.expect(initial.error.empty(), "successful edit load has no error");
+			harness.expect(initial.error == EditError::None, "successful edit load has no error");
 			harness.expectEqual(initial.inputChannels, uint32_t{2}, "edit snapshot reports fixture inputs");
 			harness.expectEqual(initial.outputChannels, uint32_t{6}, "edit snapshot reports fixture outputs");
 			harness.expectEqual(initial.latency, uint32_t{64}, "edit snapshot reports only plug-in latency");
@@ -789,7 +789,7 @@ TEST_CASE(IsolatedVstTests, editSessionRoundTripAndLifetime)
 			session.close();
 			requireChildrenReaped(harness, childrenBefore);
 			const auto closed = session.setParameter(width->id, 0.75);
-			harness.expect(!closed.loaded && !closed.error.empty(), "closed session reports not loaded");
+			harness.expect(!closed.loaded && closed.error == EditError::NotLoaded, "closed session reports not loaded");
 			session.close();
 			EditSession restored(locations(), fixturePath(vst3));
 			const auto loaded = restored.load(changed.state, {});
@@ -849,13 +849,13 @@ TEST_CASE(IsolatedVstTests, editSessionFailures)
 			EditSession session(locations(), fixturePath(vst3));
 			const auto result = session.load(invalid, {});
 			harness.expect(!result.loaded, "invalid host state fails the edit load");
-			harness.expect(result.error.starts_with("The saved plug-in state could not be restored."), "restore failure is explicit");
+			harness.expect(result.error == EditError::Restore, "restore failure is explicit");
 			requireChildrenReaped(harness, childrenBefore);
 		}
 	}
 	EditSession missing(locations(), fixturePath(false) + ".missing");
 	const auto result = missing.load({}, {});
-	harness.expect(!result.loaded && !result.error.empty(), "missing library returns a load error");
+	harness.expect(!result.loaded && result.error == EditError::Load, "missing library returns a load error");
 	requireChildrenReaped(harness, childrenBefore);
 }
 

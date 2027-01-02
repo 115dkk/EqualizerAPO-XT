@@ -39,11 +39,8 @@
 #include "ConfigurationFileReader.h"
 #include "FilterSetupFailure.h"
 #include "FilterEngine.h"
-// The individual filter factories self-register via REGISTER_FILTER_FACTORY, and
-// every consumer links Common.lib with /WHOLEARCHIVE, which forces each factory
-// translation unit into the link without the engine naming or including it. So
-// only the registry facade is needed here, not the 15 factory headers.
-#include "filters/FilterFactoryRegistry.h"
+#include "filters/ConfigReaders.h"
+#include "filters/StageCommand.h"
 
 using std::exception;
 using std::lock_guard;
@@ -240,7 +237,7 @@ bool FilterEngine::loadConfigWithPublishPermit(const wstring& customPath)
 	reportHostBlockTiming(L"since the previous configuration load");
 	timer.start();
 
-	// The factories build through the engine's load session. Move the previous
+	// The readers build through the engine's load session. Move the previous
 	// idle session aside so the whole load is transactional: any exception
 	// discards the partial filters/channel routing and restores registry
 	// watches, while the active configuration remains untouched. Audit #250
@@ -270,7 +267,7 @@ bool FilterEngine::loadConfigWithPublishPermit(const wstring& customPath)
 		// power plan and thread placement alone unless their setup asks.
 		// Test executables build engines with the real host kinds; they set
 		// EAPO_XT_TEST_NO_CPU_OPTIONS, which their child processes inherit.
-		// audit #669 TD-148: these two are applied here, before the factories
+		// audit #669 TD-148: these two are applied here, before the readers
 		// run, and a load that fails afterwards does not put them back. That
 		// is deliberate. They come from the registry, not from the
 		// configuration text: the user set them for the machine, and they
@@ -308,13 +305,8 @@ bool FilterEngine::loadConfigWithPublishPermit(const wstring& customPath)
 		processorFloorTiming.store(static_cast<bool>(processorFloorLease), std::memory_order_relaxed);
 #endif
 
-		for (auto it = factories.cbegin(); it != factories.cend(); it++)
-		{
-			IFilterFactory* factory = it->get();
-			FilterVector newFilters = factory->startOfConfiguration();
-			if (!newFilters.empty())
-				addFilters(move(newFilters));
-		}
+		setGate(ConfigGateKind::Stage, StageCommand::matchesByDefault(preMix, capture, postMixInstalled));
+		links.beginLoad(*this);
 
 		// A missing root still means an empty configuration. Any other open error
 		// leaves the running configuration unchanged (audit #566 TD-83).
@@ -327,13 +319,11 @@ bool FilterEngine::loadConfigWithPublishPermit(const wstring& customPath)
 				"could not open the root configuration file");
 		}
 
-		for (auto it = factories.cbegin(); it != factories.cend(); it++)
-		{
-			IFilterFactory* factory = it->get();
-			FilterVector newFilters = factory->endOfConfiguration();
-			if (!newFilters.empty())
-				addFilters(move(newFilters));
-		}
+		if (onLoadCommit)
+			deferUntilConfigurationCommit([this] {onLoadCommit(load.readFile);});
+		addFilters(links.finishLoad(*this));
+		if (load.dither)
+			addFilters(config::finishDither(*this, *load.dither));
 
 		if (isCheckLoad())
 		{
@@ -477,24 +467,20 @@ bool FilterEngine::mayFollowInclude()
 	return false;
 }
 
-void FilterEngine::loadConfigFile(JudgedPath path)
+wstring FilterEngine::loadConfigFile(JudgedPath path)
 {
 	const wstring name = path.path();
-	stringstream bytes;
+	ConfigurationFileReader::ReadResult result;
 	if (isReplacedForCheck(name))
-		bytes << checkLoad->replacedBytes;
+		result.stream << checkLoad->replacedBytes;
 	else
-		bytes = ConfigurationFileReader::read(path);
-	// The handles kept the judged file and its folders in place until the
-	// bytes were read; nothing reads the file by name afterwards. Held through
-	// the parse below, they stayed open while every filter in the file was set
-	// up, which for a VST plug-in or a long impulse response takes seconds,
-	// and the leaf handle shares no delete access: the Editor's atomic save of
-	// that file (a rename over it) failed with access denied whenever the save
-	// itself had woken this reload (issue #477). config.txt was never affected
-	// because its reader closes the file before parsing.
+		result = ConfigurationFileReader::read(path);
+	if (result.readError != ERROR_SUCCESS)
+		return move(result.problem);
+	// The handle denies the Editor's atomic rename while filters are being set up.
 	path = JudgedPath{};
-	loadConfigStream(name, move(bytes));
+	loadConfigStream(name, move(result.stream));
+	return {};
 }
 
 void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStream)
@@ -517,6 +503,7 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 		load.filesBeingChecked.push_back(path);
 
 	auto restoreIncludeFrame = [&]() {
+		--load.includeDepth;
 		load.routing.setCurrentChannelNames(move(savedChannelNames));
 		load.gates = move(savedGates);
 		load.traceFile = move(savedTraceFile);
@@ -528,13 +515,8 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 
 	try
 	{
-		for (auto it = factories.cbegin(); it != factories.cend(); it++)
-		{
-			IFilterFactory* factory = it->get();
-			FilterVector newFilters = factory->startOfFile(path);
-			if (!newFilters.empty())
-				addFilters(move(newFilters));
-		}
+		load.readFile = true;
+		++load.includeDepth;
 
 		const vector<wstring> decodedLines = ConfigurationFileReader::decodeLines(inputStream);
 		std::shared_ptr<const vector<wstring>> checkedChannelNames;
@@ -583,14 +565,11 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 				}
 			};
 
-			// Factories may normalize parameters in place before returning NotMine;
-			// later factories deliberately receive that rewritten text. The engine
-			// alone enforces gates at the same boundaries as the historical factory
-			// order and records every executable line it stops (audit #467 TD-45).
-			for (auto it = factories.cbegin(); it != factories.cend(); it++)
+			// Readers may normalize parameters in place before returning NotMine.
+			ConfigLine input{*this, path, key, value};
+			for (const ConfigCommand& command : commands)
 			{
-				IFilterFactory* factory = it->get();
-				if (!isCheckLoad() && !load.gates.allows(factory->gateBoundary()))
+				if (!isCheckLoad() && !load.gates.allows(command.gate))
 				{
 					if (!key.empty() && key[0] != L'#')
 					{
@@ -604,7 +583,7 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 				LineOutcome outcome = LineOutcome::notMine();
 				try
 				{
-					outcome = factory->createFilter(path, key, value);
+					outcome = command.read(input);
 				}
 				catch (const FilterSetupFailure&)
 				{
@@ -612,9 +591,6 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 				}
 				catch (const exception& e)
 				{
-					// Stamped like reportParseError's log line, so an exception
-					// escaping a factory is as locatable as a parse error
-					// (audit #275 TD-03).
 					reportParseError(key, text::fromUtf8(e.what()));
 				}
 
@@ -622,14 +598,14 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 				takeUnsetVariables();
 				if (outcome.kind == LineOutcome::Kind::NotMine)
 				{
-					// What the next factory receives; the one that takes the line may
+					// What the next reader receives; the one that takes the line may
 					// go on to cut it up.
 					if (reportsLine)
 						facts.parameters = value;
 					continue;
 				}
 				if (outcome.kind == LineOutcome::Kind::Malformed)
-					reportParseError(key, outcome.reason);
+					reportParseError(key, outcome.reason, outcome.refusal);
 				else if (outcome.kind == LineOutcome::Kind::Produced)
 					addFilters(move(outcome.filters));
 				break;
@@ -645,16 +621,8 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 			}
 		}
 
-		for (auto it = factories.cbegin(); it != factories.cend(); it++)
-		{
-			IFilterFactory* factory = it->get();
-			FilterVector newFilters = factory->endOfFile(path);
-			if (!newFilters.empty())
-				addFilters(move(newFilters));
-		}
-
 		for (const int line : load.gates.unclosedIfLines())
-			reportParseError(L"If", L"this If has no EndIf before the end of its file", line);
+			reportParseError(L"If", L"this If has no EndIf before the end of its file", ConfigRefusal::Other, line);
 	}
 	catch (...)
 	{
@@ -665,13 +633,15 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 	restoreIncludeFrame();
 }
 
-// Load-time graph construction: assigns each new filter its channel index
-// mapping against the growing all-channel list. Lives here with the rest of
-// the loading code (moved from FilterEngine.Runtime.cpp, audit #275 A6).
 void FilterEngine::addFilters(FilterVector filters)
 {
 	for (FilterPtr& ownedFilter : filters)
 	{
+		if (isCheckLoad())
+		{
+			load.routing.inspect(*ownedFilter);
+			continue;
+		}
 		auto filterInfo = make_unique<FilterInfo>();
 		filterInfo->filter = move(ownedFilter);
 		IFilter* filter = filterInfo->filter.get();
@@ -682,14 +652,6 @@ void FilterEngine::addFilters(FilterVector filters)
 		ChannelRoutingPlan::Entry entry = load.routing.enter(allChannels, namedChannels);
 		filterInfo->inChannels = move(entry.inChannels);
 
-		if (isCheckLoad())
-		{
-			// Only the names go on to the next line; the filter is dropped here.
-			load.routing.leave(filter->resultingChannels(entry.initializeWith), filterInfo->inPlace,
-				filter->getSelectChannels());
-			continue;
-		}
-
 		vector<wstring> newChannelNames;
 		try
 		{
@@ -697,9 +659,7 @@ void FilterEngine::addFilters(FilterVector filters)
 		}
 		catch (const exception& e)
 		{
-			// The load still rolls back as a whole (audit #348 TD-18), but the
-			// line whose filter failed goes on the load trace first, so the
-			// Editor can point at it; loadConfig's log line names it too.
+			// Record the offending line before rolling back the load.
 			ConfigLoadTraceEntry traceEntry;
 			traceEntry.kind = ConfigLoadTraceEntry::Kind::SetupError;
 			traceEntry.error = true;
@@ -715,7 +675,7 @@ void FilterEngine::addFilters(FilterVector filters)
 	}
 }
 
-void FilterEngine::reportParseError(const wstring& command, const wstring& reason, int line)
+void FilterEngine::reportParseError(const wstring& command, const wstring& reason, ConfigRefusal refusal, int line)
 {
 	const int currentLine = load.traceLine;
 	if (line > 0)
@@ -727,6 +687,7 @@ void FilterEngine::reportParseError(const wstring& command, const wstring& reaso
 
 	ConfigLoadTraceEntry entry;
 	entry.kind = ConfigLoadTraceEntry::Kind::ParseError;
+	entry.refusal = refusal;
 	entry.error = true;
 	entry.text = reason;
 	traceLoadEvent(std::move(entry));

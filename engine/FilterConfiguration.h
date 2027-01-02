@@ -90,7 +90,7 @@ public:
 	FilterConfiguration(const EngineStreamFormat& format, std::vector<std::unique_ptr<FilterInfo>> filterInfos, unsigned configuredChannelCount);
 	~FilterConfiguration();
 
-	void read(double* input, unsigned frameCount);
+	void read(const double* input, unsigned frameCount);
 	// Fused float32 -> double + deinterleave (or planar copy) directly into
 	// the internal planar storage. The interleaved variant serves the APO's
 	// float32 connection; the float-planar variant serves VoicemeeterClient,

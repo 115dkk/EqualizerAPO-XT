@@ -184,33 +184,27 @@ namespace, and plain data is a `struct`.
 
 ### Java-style helpers are not accepted
 
-The upstream code arrived with a `helpers/` folder of classes that held only
-static functions. This fork took them apart and moved each function to the
-module that owns its subject (`audio/`, `dsp/`, `platform/`, `runtime/`,
-`services/`, `text/`). They are not coming back.
-
-- No class that exists to hold stateless `static` functions. That is a
-  namespace. (A registry such as `FilterFactoryRegistry` is a different
-  thing: its static functions are the interface to state it keeps.)
+- Use a namespace for stateless functions, not a class of `static` methods.
 - No `XxxHelper`, `XxxUtil`, `XxxUtils` or `XxxManager` that collects
-  unrelated functions, and no new `helpers/` or `utils/` folder. Put a
+  unrelated functions, and no catch-all folder named `helpers` or `utils`. Put a
   function where its subject lives; if no such module exists, that is the
   design question to answer.
 - No getter and setter pair for every field of what is really a `struct`.
 - No interface with a single implementation and no test double. An interface
   is for a boundary that is actually crossed: a platform, a plug-in format,
   or a seam a test replaces ([TestSeams.md](TestSeams.md)).
-- No factory that builds factories, and no class written to hold one function.
+- Do not introduce factory classes unless COM or VST3 requires them. A
+  configuration command is a function in the table in `filters/ConfigCommands.cpp`,
+  not a class with a single method.
 
-`GUIHelper` and `GUIChannelHelper` in `Editor/helpers/` are older classes of
-this kind that have not been taken apart yet. Do not add functions to them
-and do not copy their shape. The folder still has that name; new Editor code
-goes into the folder of its subject (`Editor/widgets/`, `Editor/skins/`,
-`Editor/analysis/` and so on).
+The same rules apply in the Editor. Put a widget in `Editor/widgets/`, a
+file dialog in `Editor/dialogs/` and plug-in panel code in `Editor/vst/`.
+The legacy row readers live in `Editor/guis/LegacyRows.cpp` and the card
+table in `Editor/widgets/cards/CardEditors.cpp`.
 
 ### Inheritance
 
-Inheritance is used throughout this repository (filters, factories, editor
+Inheritance is used throughout this repository (filters, editor
 rows, skins, COM objects, Qt widgets), so it is not banned outright. The
 forms that cause trouble are banned.
 
@@ -229,7 +223,7 @@ Banned:
 
 What is in use and stays allowed:
 
-- implementing an interface (`IFilter`, `IFilterFactory`, `IFilterGUI`, a
+- implementing an interface (`IFilter`, `IFilterGUI`, a
   skin interface, a COM or SDK interface);
 - deriving from the Qt class a widget or object has to be;
 - one implementation base that several classes share, such as
@@ -265,12 +259,13 @@ under '저장소 구조'.
 
 ### Rules that follow from it
 
-- **One place answers each question.** Which words are config commands is
-  answered by `FilterFactoryRegistry`. How the Editor names, colours and
-  describes a command is answered by `FilterCommandCatalog`. How a command's
-  parameters are read and written is answered by its codec
-  (`filters/*Command.h`), which the engine factory and the Editor both call. Do not
-  write a second parser or a second list beside one of these.
+- **One place answers each question.** Each row in `filters/ConfigCommands.cpp`
+  lists the keywords, the gate and the function that reads a line. The engine
+  calls these functions in table order. Declare a new reader in
+  `filters/ConfigReaders.h` and implement it in its own source file.
+  `FilterCommandCatalog` supplies the Editor's names, colours and descriptions.
+  The reader and the Editor share the command's codec (`filters/*Command.h`).
+  Do not write a second parser or a second list.
 - **The audio thread stays real-time.** No allocation, lock, file I/O or
   logging inside `process()`. Count the event and report it elsewhere.
 - **No added delay.** [LatencyPolicy.md](LatencyPolicy.md) is part of the
@@ -296,7 +291,7 @@ as large as what it does: it adds something to learn and hides nothing.
 
 Deep modules already here:
 
-- `FilterFactoryRegistry::canonicalCommand(key)` is one function. Behind it
+- `config::canonicalCommand(key)` is one function. Behind it
   are the prefix rule for `Filter`, the exact-match rule for every other
   command and case sensitivity that old configurations depend on. The engine,
   the card model and the card registry all get the same answer.

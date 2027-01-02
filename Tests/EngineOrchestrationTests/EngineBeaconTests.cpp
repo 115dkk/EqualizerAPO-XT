@@ -8,9 +8,12 @@
 #include <cstring>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "runtime/ipc/EngineBeacon.h"
+#include "runtime/ipc/SpatialBeacon.h"
+#include "runtime/ipc/TailBeacon.h"
 #include "services/windows/AudioEngineRestart.h"
 #include "services/windows/AudioServiceNames.h"
 #include "services/windows/WindowsService.h"
@@ -28,6 +31,15 @@ std::wstring mappingName(const wchar_t* suffix)
 	return L"Local\\EAPO.EngineBeacon.Tests." + std::to_wstring(GetCurrentProcessId()) + L"." + suffix;
 }
 
+TEST_CASE(EngineOrchestrationTests, testBeaconSectionPermissions)
+{
+	constexpr std::wstring_view single = L"D:P(A;;GA;;;SY)(A;;GA;;;LS)(A;;GA;;;BA)(A;;0x5;;;AU)";
+	constexpr std::wstring_view shared = L"D:P(A;;GA;;;SY)(A;;GA;;;LS)(A;;GA;;;BA)(A;;GA;;;OW)(A;;0x5;;;AU)";
+	harness.expectTrue(beacon::kSecurity == single, "one engine writer without an owner grant");
+	harness.expectTrue(eapo::ipc::tail::kSecurity == shared, "tail writers can reopen as owner");
+	harness.expectTrue(eapo::ipc::spatial::kSecurity == shared, "spatial writers can reopen as owner");
+}
+
 TEST_CASE(EngineOrchestrationTests, testEngineBeaconWireFormat)
 {
 	const beacon::EngineVersion version{2, 64, 9};
@@ -43,8 +55,8 @@ TEST_CASE(EngineOrchestrationTests, testEngineBeaconWireFormat)
 		harness.expectTrue(!beacon::decode(&region, size), "short buffers are rejected");
 	harness.expectTrue(!beacon::decode(nullptr, sizeof(region)), "null data is rejected");
 	std::array<unsigned char, sizeof(region) + 1> unaligned{};
-	std::memcpy(unaligned.data() + 1, &region, sizeof(region));
-	harness.expectTrue(beacon::decode(unaligned.data() + 1, sizeof(region)) == version, "decoding does not require aligned input");
+	std::memcpy(&unaligned[1], &region, sizeof(region));
+	harness.expectTrue(beacon::decode(&unaligned[1], sizeof(region)) == version, "decoding does not require aligned input");
 	region.magic = 0;
 	harness.expectTrue(!beacon::decode(&region, sizeof(region)), "wrong magic is rejected");
 	beacon::encode(region, version, 1234);

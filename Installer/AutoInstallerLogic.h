@@ -20,6 +20,7 @@
 
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -128,6 +129,9 @@ struct InstallOperations
 };
 
 InstallResult install(const CpuFeatures& features, bool silent, const InstallOperations& operations);
+
+inline constexpr size_t downloadRandomBytes = 16;
+std::wstring makeDownloadFolderName(std::span<const unsigned char, downloadRandomBytes> random);
 
 // now is in 100 ns ticks since the Windows FILETIME epoch. Cleanup is best effort.
 void removeOldDownloads(const std::wstring& directory, unsigned long long now) noexcept;

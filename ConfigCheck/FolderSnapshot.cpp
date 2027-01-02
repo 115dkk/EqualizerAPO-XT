@@ -90,7 +90,7 @@ std::optional<std::string> readFileBytes(const std::wstring& path)
 	if (!stream)
 		return std::nullopt;
 	std::string bytes((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
-	if (stream.bad())
+	if (stream.bad() || bytes.size() != size)
 		return std::nullopt;
 	return bytes;
 }
@@ -101,23 +101,44 @@ FolderSnapshot FolderSnapshot::take(const std::wstring& folder)
 	std::error_code error;
 	size_t entries = 0;
 	size_t total = 0;
-	fs::recursive_directory_iterator entry(folder, fs::directory_options::skip_permission_denied, error);
+	fs::recursive_directory_iterator entry(folder, error);
 	for (const fs::recursive_directory_iterator end; !error && entry != end; entry.increment(error))
 	{
-		if (++entries > mostEntries || total > largestTotal)
+		if (++entries > mostEntries)
 		{
 			snapshot.allRead = false;
 			break;
 		}
-		std::error_code ignored;
-		if (!entry->is_regular_file(ignored) || !isTextFile(entry->path()) || entry->file_size(ignored) > largestFile)
+		if (!isTextFile(entry->path()))
 			continue;
+		std::error_code statusError;
+		if (!entry->is_regular_file(statusError))
+		{
+			if (statusError)
+				snapshot.allRead = false;
+			continue;
+		}
+		if (entry->file_size(statusError) > largestFile || statusError)
+		{
+			snapshot.allRead = false;
+			continue;
+		}
 		std::optional<std::string> bytes = readFileBytes(entry->path().wstring());
-		if (!bytes)
+		if (!bytes || bytes->size() > largestFile)
+		{
+			snapshot.allRead = false;
 			continue;
+		}
 		total += bytes->size();
+		if (total > largestTotal)
+		{
+			snapshot.allRead = false;
+			break;
+		}
 		snapshot.contents.emplace(entry->path().wstring(), std::move(*bytes));
 	}
+	if (error)
+		snapshot.allRead = false;
 	return snapshot;
 }
 

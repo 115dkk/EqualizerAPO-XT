@@ -14,6 +14,8 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 Equalizer APO 
 
 ## 작업 우선순위와 TODO
 
+아래 목록은 모두 끝난 작업의 기록입니다. 새로 할 일로 읽지 마십시오.
+
 - [x] 작업을 시작하기 전에, 대규모 리팩토링을 합니다. 원본 및 포크 작업자가 어련히 잘 해줬을 것이라는 환상은 신뢰하지 않으며, 본격적인 빌드를 위한 기초를 다지는 작업입니다.
 - [x] 리버브 재생이 약 1000ms 지점에서 사라지는 문제를 먼저 재현합니다. 관련 코드는 `filters/`, `libHybridConv-0.1.1/`, 버퍼 수명, frame count 계산, delay/convolution 처리 경로를 함께 확인합니다.
 - [x] 문제를 고친 뒤 재발을 막을 수 있는 검증 방법을 남깁니다. 자동 테스트가 어렵다면 최소 재현 설정, 벤치마크 실행 방법, 수동 확인 절차를 문서로 남깁니다.
@@ -26,7 +28,7 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 Equalizer APO 
 ## 저장소 구조
 
 - `EqualizerAPO.sln`: Visual Studio 솔루션입니다. `Common`, `EqualizerAPO`, `SubwooferRoutingCore`, `SubwooferRoutingVst3`, `Benchmark`, `VoicemeeterClient`, `Installer`, `EqualizerAPOAsio`, `EqualizerAPOHost`, `ConfigCheck`, `TestVst2Plugin`, `TestVst3Plugin`, `FakeAsioDriver`, `TestChildApo`, `HybridConvTests`, `EditorLogicTests`, `EngineOrchestrationTests`, `AudioRegressionTests`, `AsioTests`, `VstPreviewProbe`, `AsioProbe`, `ApoHostProbe`, `CaptureProbe`, `SpatialProbe` 프로젝트를 묶습니다. Qt 앱(Editor, DeviceSelector, BenchmarkApp)은 솔루션에 없고 `.pro`로만 빌드합니다.
-- `Common.vcxproj`: 필터 엔진, 필터 구현, 파서 확장, 헬퍼 코드를 포함하는 정적 라이브러리입니다.
+- `Common.vcxproj`: 필터 엔진, 필터 구현, 파서 확장, 공용 모듈을 포함하는 정적 라이브러리입니다.
 - `EqualizerAPO/`: Windows Audio Processing Object DLL 프로젝트입니다. ATL 기반이므로 `atls.lib`가 필요합니다.
 - `Editor/`: Qt 기반 설정 편집기입니다. `.pro`, `.ui`, 리소스, 번역 파일, 필터별 GUI가 있습니다.
 - `DeviceSelector/`: Qt 기반 장치 선택 도구입니다.
@@ -37,9 +39,9 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 Equalizer APO 
 - `EqualizerAPOAsio/`, `EqualizerAPOHost/`: DAW가 불러오는 ASIO 래퍼 드라이버 DLL과, 래퍼가 필요할 때 띄우는 엔진 호스트입니다. 둘이 공유하는 소스는 `asio/`에 있습니다.
 - `Installer/`: Win32 전용 자동 감지 설치기(`EqualizerAPO-XT-Setup.exe`)입니다.
 - `Tests/`: 테스트 스위트(`EditorLogicTests`, `HybridConvTests`, `EngineOrchestrationTests`, `AudioRegressionTests`, `AsioTests`), 스위트가 불러 쓰는 픽스처(`TestVst2Plugin`, `TestVst3Plugin`, `FakeAsioDriver`, `TestChildApo`, `AsioSupport`), CI가 돌리는 프로브(`VstPreviewProbe`, `AsioProbe`, `ApoHostProbe`, `CaptureProbe`)가 있습니다. `SpatialProbe`는 CI가 돌리지 않는 수동 확인용 프로브로, 공간 음향을 켠 장치에 움직이는 객체를 재생합니다. Linux와 Android에서만 빌드되는 스위트(`IsolatedVstTests`, `PluginFolderTests`, `WineHostTests`)는 솔루션에 없고 `android/engine/CMakeLists.txt`가 빌드합니다. `TestChildApo`는 고정 게인(-6 dB)만 거는 실제 APO DLL이고, EngineOrchestrationTests와 CI의 캡처 검사가 EqualizerAPO의 자식 효과로 불러 씁니다.
-- `filters/`: 실제 오디오 필터 구현과 각 필터의 factory가 있습니다. 새 필터는 구현 파일, 헤더, factory, 필요하면 GUI를 함께 봅니다.
+- `filters/`: 실제 오디오 필터 구현과, 설정 한 줄을 읽어 필터를 만드는 함수가 있습니다. 어떤 명령이 있고 어떤 순서로 읽는지는 `filters/ConfigCommands.cpp`의 표 하나에서 정합니다. 새 필터를 추가할 때는 구현 파일, 헤더, 줄을 읽는 함수, 표의 행을 함께 확인하고, 필요하면 GUI도 확인하십시오.
 - `parser/`: muparserx에 붙는 논리 연산자, 문자열 함수, 정규식 함수, 레지스트리 함수입니다.
-- `audio/`, `dsp/`, `platform/`, `runtime/`, `services/`, `text/`, `vst/`: 오디오 지식, 자원 수명, Windows 어댑터, 서비스, VST 호스트 같은 공용 모듈을 책임별로 나눕니다. 범용 `helpers/` 폴더는 사용하지 않습니다.
+- `audio/`, `dsp/`, `platform/`, `runtime/`, `services/`, `text/`, `vst/`: 오디오 지식, 자원 수명, Windows 어댑터, 서비스, VST 호스트 같은 공용 모듈이 책임별로 나뉘어 있습니다. 범용 `helpers/` 폴더나 `XxxHelper` 클래스는 저장소 어디에도 만들지 마십시오. `Editor/`도 예외가 아닙니다.
 - `spatial/`: 공간 음향 객체 믹서입니다. 스피커 배치, VBAP 표, 저역 정규화, 객체별 게인 잇기가 있고, Bio의 BIO 렌더러 플러그인에서 파생한 코드라 이 폴더의 파일은 GPL-3.0-or-later입니다. 객체 캡처 판독기(`ObjectCapture`, `ObjectCaptureLayout`)는 Native Spatial Pipe(Apache-2.0)에서 파생했습니다. 캡처한 블록은 `ObjectFeed`가 엔드포인트의 처리 주기마다 한 번 전달하고, `filters/SpatialObjects*`가 `SpatialObjects:` 줄의 배치로 렌더합니다. 캡처를 오디오 엔진 프로세스에 설치하는 코드는 `EqualizerAPO/SpatialObjectTap`(x64 전용, `platform/windows/PointerSlotPatch.h`와 `GuardedRead.h`를 씀)이고, 지원하는 `audiodg.exe` 판의 범위는 `ObjectCapture.cpp`의 표에 있습니다. Editor의 카드는 `runtime/ipc/SpatialBeacon`의 공유 메모리로 상태와 객체 위치를 받습니다([#651](https://github.com/115dkk/EqualizerAPO-XT/issues/651)).
 - `engine/`: FilterEngine, 설정 파일 읽기와 적재, 설정 교체 같은 엔진 핵심입니다.
 - `devices/`: 장치 목록과 APO 설치·제거(DeviceAPOInfo, ASIO·Voicemeeter 항목, 적용 계획)입니다.
@@ -62,7 +64,7 @@ EqualizerAPO-XT는 Windows용 시스템 전체 이퀄라이저인 Equalizer APO 
 
 C++ 프로젝트는 Visual Studio 2022/2026 계열 도구와 Windows SDK 10.0을 기준으로 합니다. 프로젝트의 기본 toolset은 VS 2026의 `v145`입니다(`Directory.Build.props`). `Build-Solution.ps1`은 `v145`로만 빌드하고 toolset 인자를 받지 않으며, CI(`build.yml`)도 VS 2026 이미지에서 `v145`로 빌드합니다. VS 2022만 있는 환경에서는 `msbuild`를 직접 실행하면서 `/p:PlatformToolset=v143`으로 덮어쓰십시오.
 
-`.vcxproj`는 C++20을 사용하며 `/Zc:__cplusplus` 설정은 `Directory.Build.props`에서 공통으로 관리합니다. `UNICODE`, `_UNICODE`, `MUP_USE_WIDE_STRING` 정의를 유지합니다. Qt 도구는 `Editor`, `DeviceSelector`에서 `.pro` 파일 중심으로 관리합니다.
+`.vcxproj`는 C++20을 사용하며 `/Zc:__cplusplus` 설정은 `Directory.Build.props`에서 공통으로 관리합니다. `UNICODE`, `_UNICODE`, `MUP_USE_WIDE_STRING` 정의를 유지합니다. Qt 도구인 `Editor`, `DeviceSelector`, `BenchmarkApp`은 `.pro` 파일로 빌드합니다.
 
 ### 로컬 빌드 환경 설정
 
@@ -144,7 +146,7 @@ CI는 x64 `sse2`, `avx`, `avx2`, `avx512`, `avx10_1`, ARM64 `neon` 조합을 빌
 
 외부 라이브러리 경로는 프로젝트 파일의 환경 변수 기본값과 CI의 `deps` 경로를 함께 확인합니다. 주요 변수는 `FFTW_INCLUDE`, `FFTW_LIB`, `LIBSNDFILE_INCLUDE`, `LIBSNDFILE_LIB`, `MUPARSERX_INCLUDE`, `MUPARSERX_LIB`, `TCLAP_ROOT`, `VST3_SDK`, `HIGHWAY_INCLUDE`, `ASIO_SDK`, `QT_ROOT`이고, Qt 앱은 `VELOPACK_INCLUDE`/`VELOPACK_LIB`도 읽습니다. 기본값은 `Directory.Build.props`와 각 `.pro`에 있습니다.
 
-단일 테스트 명령이 따로 정리되어 있지 않습니다. 작은 변경은 관련 프로젝트 빌드로 확인하고, 공용 엔진이나 설치 파일에 영향을 주는 변경은 가능한 한 CI와 같은 범위의 빌드를 확인합니다.
+변경을 확인할 때는 빌드에서 그치지 말고 테스트까지 실행하십시오. 작은 변경이면 관련 프로젝트를 빌드하고 그 코드를 다루는 스위트를 실행하십시오('테스트 실행' 참고). 공용 엔진이나 설치 파일에 영향을 주는 변경이면 `Build-Solution.ps1`로 전체를 빌드하고 런타임 스위트 넷을 모두 실행하십시오.
 
 ## CI 감시와 회귀 테스트
 
@@ -195,7 +197,7 @@ PR은 CI가 모두 통과하면 사람의 리뷰를 기다리지 않고 squash�
 
 기본 신호 처리에 지연을 붙이는 변경은 받지 않습니다. 오디오 처리를 바꾸기 전에 [docs/LatencyPolicy.ko.md](docs/LatencyPolicy.ko.md)의 '지킬 것'을 읽으십시오. 고정 지연을 붙이는 필터는 `IFilter::reportLatency`를 재정의하고, 샘플 위치를 비교하는 테스트를 함께 넣으십시오.
 
-필터를 추가하거나 바꿀 때는 런타임 구현, factory, 설정 파싱, Editor GUI, 리소스 파일, 프로젝트 파일 포함 여부를 함께 확인하십시오. 새 명령이나 문법은 `ConfigCheck/ReadBack.cpp`의 표와 AI가 읽는 `ConfigCheck/claude-plugin/skills/config/reference.md`에도 추가하십시오(빠지면 시험이 실패합니다). `initialize()`가 채널 이름을 바꾸는 필터는 `IFilter::resultingChannels`도 재정의하십시오. 엔진 소스를 추가했다면 `Common.vcxproj`와 `Editor/Editor.pro`뿐 아니라 `android/engine/CMakeLists.txt`의 소스 목록에도 넣으십시오. Windows에서만 쓰는 소스라면 그 목록에 넣지 마십시오.
+필터를 추가하거나 바꿀 때는 런타임 구현, 줄을 읽는 함수와 `filters/ConfigCommands.cpp`의 행, 설정 파싱, Editor GUI, 리소스 파일, 프로젝트 파일 포함 여부를 함께 확인하십시오. 팩토리 클래스는 만들지 마십시오. COM이나 VST3의 규격이 요구할 때만 예외입니다. 새 명령이나 문법은 `ConfigCheck/ReadBack.cpp`의 표와 AI가 읽는 `ConfigCheck/claude-plugin/skills/config/reference.md`에도 추가하십시오(빠지면 시험이 실패합니다). `initialize()`가 채널 이름을 바꾸는 필터는 `IFilter::resultingChannels`도 재정의하십시오. 엔진 소스를 추가했다면 `Common.vcxproj`와 `Editor/Editor.pro`뿐 아니라 `android/engine/CMakeLists.txt`의 소스 목록에도 넣으십시오. Windows에서만 쓰는 소스라면 그 목록에 넣지 마십시오.
 
 GUI 변경은 Qt `.ui`, `.qrc`, `.pro`, 번역 파일 영향을 확인합니다. 번역 파일은 요청이나 실제 문자열 변경이 있을 때만 건드립니다.
 

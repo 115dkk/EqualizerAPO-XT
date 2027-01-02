@@ -223,7 +223,7 @@ TEST_CASE(EngineOrchestrationTests, testJudgedPathAttributesOnlyAncestor)
 			const auto judged = ConfigFileReference::target(L"", file);
 			harness.expectTrue(judged.refusal.empty() && judged.path.leaf() != nullptr, "attributes-only parent permits relative child open");
 			harness.expectEqual(judged.path.attributesOnlyPinCount(), size_t(1), "only the denied middle component uses fallback access");
-			harness.expectEqual(ConfigurationFileReader::read(judged.path).str(), std::string("granted child"),
+			harness.expectEqual(ConfigurationFileReader::read(judged.path).stream.str(), std::string("granted child"),
 				"read granted leaf through a parent without list or traverse rights");
 			// middle's own pin is attributes-only and takes no part in share
 			// checks, but the chain holds config and file.txt beneath it, and
@@ -244,7 +244,7 @@ TEST_CASE(EngineOrchestrationTests, testJudgedPathAttributesOnlyAncestor)
 				"an ancestor with held descendants cannot be renamed");
 			harness.expectTrue(!posixRenamed && posixError == ERROR_ACCESS_DENIED,
 				"nor through a POSIX-semantics rename");
-			harness.expectEqual(ConfigurationFileReader::read(judged.path).str(), std::string("granted child"),
+			harness.expectEqual(ConfigurationFileReader::read(judged.path).stream.str(), std::string("granted child"),
 				"the held leaf still reads the granted bytes");
 		}
 		// Released, the same folder renames both ways, so the refusals above
@@ -307,7 +307,7 @@ TEST_CASE(EngineOrchestrationTests, testJudgedPathLifetime)
 		else
 			harness.skip("symlink replacement check unavailable (error "
 				+ std::to_string(GetLastError()) + ")");
-		auto stream = ConfigurationFileReader::read(judged.path);
+		auto stream = ConfigurationFileReader::read(judged.path).stream;
 		harness.expectEqual(stream.str(), std::string("original"), "held file still supplies original bytes");
 	}
 	harness.expectTrue(MoveFileW(folder.c_str(), renamed.c_str()) != FALSE, "destroying judged path releases directory pins");

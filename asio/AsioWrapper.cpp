@@ -152,10 +152,11 @@ namespace eapo::asio
 		const size_t kind = static_cast<size_t>(call);
 		std::lock_guard<std::mutex> lock(answersMutex_);
 		size_t& count = loggedAnswerCount_[kind];
-		const uint64_t* const first = loggedAnswers_[kind];
-		const uint64_t* const logged = first + count;
-		if (std::find(first, logged, key) != logged || count == answersPerCall)
+		if (count == answersPerCall)
 			return false;
+		for (size_t i = 0; i < count; ++i)
+			if (loggedAnswers_[kind][i] == key)
+				return false;
 		loggedAnswers_[kind][count++] = key;
 		return true;
 	}
@@ -961,8 +962,8 @@ namespace eapo::asio
 			HostChannel& loopback = loopbackChannels_[output];
 			if (loopback.hostBuffers[index] == nullptr)
 				continue;
-			const double* source = loopbackSamples_.data() + output * static_cast<size_t>(applicationFrames_);
-			loopback.hostCodec.fromDouble(source, loopback.hostBuffers[index], static_cast<unsigned>(applicationFrames_));
+			const size_t offset = output * static_cast<size_t>(applicationFrames_);
+			loopback.hostCodec.fromDouble(&loopbackSamples_[offset], loopback.hostBuffers[index], static_cast<unsigned>(applicationFrames_));
 		}
 	}
 
@@ -971,17 +972,17 @@ namespace eapo::asio
 		for (size_t output = 0; output < loopbackChannels_.size(); output++)
 		{
 			const Channel& channel = channels_[static_cast<size_t>(inputCount_) + output];
-			double* destination = loopbackSamples_.data() + output * static_cast<size_t>(applicationFrames_);
+			const size_t offset = output * static_cast<size_t>(applicationFrames_);
 			if (options_.loopback == loopbackBeforeConfig)
 			{
 				if (channel.hostBuffers[index] != nullptr)
-					channel.hostCodec.toDouble(channel.hostBuffers[index], destination, static_cast<unsigned>(applicationFrames_));
+					channel.hostCodec.toDouble(channel.hostBuffers[index], &loopbackSamples_[offset], static_cast<unsigned>(applicationFrames_));
 				else
-					std::fill_n(destination, applicationFrames_, 0.0);
+					std::fill_n(loopbackSamples_.begin() + offset, applicationFrames_, 0.0);
 			}
 			else
 			{
-				channel.targetCodec.toDouble(channel.targetBuffers[index], destination, static_cast<unsigned>(applicationFrames_));
+				channel.targetCodec.toDouble(channel.targetBuffers[index], &loopbackSamples_[offset], static_cast<unsigned>(applicationFrames_));
 			}
 		}
 	}
@@ -996,8 +997,8 @@ namespace eapo::asio
 		}
 		for (size_t output = 0; output < loopbackChannels_.size(); output++)
 		{
-			double* destination = loopbackSamples_.data() + output * static_cast<size_t>(applicationFrames_);
-			std::copy_n(applicationPlanes_[outputSlot].pointers[output], applicationFrames_, destination);
+			const size_t offset = output * static_cast<size_t>(applicationFrames_);
+			std::copy_n(applicationPlanes_[outputSlot].pointers[output], applicationFrames_, loopbackSamples_.begin() + offset);
 		}
 	}
 
@@ -1229,8 +1230,23 @@ namespace eapo::asio
 			return error;
 		}
 
+		auto unwind = [this](bool closeProcessor) noexcept {
+			if (retireCallbacks("a failed createBuffers"))
+				finishBufferCleanup(true, closeProcessor);
+			else
+				deferBufferCleanup(true, closeProcessor);
+		};
+
 		for (size_t i = 0; i < channels_.size(); i++)
 		{
+			// A wrapped driver can report success with a missing half; the bridge and
+			// loopback read both unconditionally (testMissingDriverBuffer, audit #711 TD-201).
+			if (!targetInfos_[i].buffers[0] || !targetInfos_[i].buffers[1])
+			{
+				unwind(false);
+				setError("The wrapped driver did not provide both buffers for every channel");
+				return ASE_HWMalfunction;
+			}
 			channels_[i].targetBuffers[0] = targetInfos_[i].buffers[0];
 			channels_[i].targetBuffers[1] = targetInfos_[i].buffers[1];
 		}
@@ -1241,13 +1257,6 @@ namespace eapo::asio
 				channel.hostInfo->buffers[1] = channel.hostBuffers[1];
 			}
 		});
-
-		auto unwind = [this](bool closeProcessor) noexcept {
-			if (retireCallbacks("a failed createBuffers"))
-				finishBufferCleanup(true, closeProcessor);
-			else
-				deferBufferCleanup(true, closeProcessor);
-		};
 
 		// audit #566 TD-93: frame selection and conversion use the same device
 		// rate snapshot. Only an unavailable initial rate needs a late query.

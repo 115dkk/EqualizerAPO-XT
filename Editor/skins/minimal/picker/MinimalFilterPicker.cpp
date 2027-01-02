@@ -442,7 +442,7 @@ void MinimalFilterPickerView::rebuildIndex()
 		}
 	}
 	// Coalesce by path (first-appearance order): one caption per category.
-	// Factories may revisit a category, and a repeated caption would read as
+	// The template list may revisit a category, and a repeated caption would read as
 	// corruption in an index. This walk revisits the entries in their
 	// original order, so the visible lines come out exactly in the page
 	// order rebuildDisplayNumbers() numbered.

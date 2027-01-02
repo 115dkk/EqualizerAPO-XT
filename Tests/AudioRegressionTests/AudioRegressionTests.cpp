@@ -88,11 +88,7 @@ const TestCase kCases[] = {
 	{ "delay_512",           "delay_512.txt",           SignalType::ImpulseStereo, 48000, 2, 2048, 256 },
 	{ "graphiceq_15band",    "graphiceq_15band.txt",    SignalType::ImpulseStereo, 48000, 2, 8192, 512 },
 	{ "convolution_short",   "convolution_short.txt",   SignalType::ImpulseStereo, 48000, 2, 4096, 512 },
-	// Audit #250 F055: MultiConvolution had no golden case although its
-	// process/mix path is entirely its own (per-mapping convolve-and-sum
-	// into the target's pre-command signal). The mapping form is the fork's
-	// signature grammar, so the case exercises it rather than the simple
-	// form the unit tests already pin.
+	{ "tone_converted_ir",   "tone_converted_ir.txt",   SignalType::ImpulseStereo, 44100, 2, 4096, 256 },
 	{ "multiconvolution_short", "multiconvolution_short.txt", SignalType::ImpulseStereo, 48000, 2, 4096, 512 },
 	{ "iir_order2_lowpass",  "iir_order2_lowpass.txt",  SignalType::ImpulseStereo, 48000, 2, 256,  64  },
 	{ "channel_left_only",   "channel_left_only.txt",   SignalType::DCStereo,      48000, 2, 256,  64  },
@@ -593,7 +589,7 @@ std::vector<float> runEngineOverBlocks(const std::wstring& configPath, unsigned 
 	for (unsigned b = 0; b < blockCount; ++b)
 	{
 		size_t offset = (size_t)b * blockFrames * channels;
-		engine.process(output.data() + offset, input.data() + offset, blockFrames);
+		engine.process(&output[offset], &input[offset], blockFrames);
 	}
 	return output;
 }
@@ -811,7 +807,7 @@ bool runCase(const TestCase& tc, const Options& opts, bool& outFailed)
 		for (unsigned offset = 0; offset < tc.frames; offset += tc.blockFrames)
 		{
 			const size_t sampleOffset = (size_t)offset * tc.channels;
-			engine.process(output.data() + sampleOffset, input.data() + sampleOffset, tc.blockFrames);
+			engine.process(&output[sampleOffset], &input[sampleOffset], tc.blockFrames);
 		}
 	}
 	catch (const std::exception& e)

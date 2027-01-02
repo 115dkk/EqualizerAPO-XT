@@ -55,9 +55,8 @@
 #include "Editor/MainWindow.h"
 #include "Editor/MainWindowParts/OpenDocument.h"
 #include "Editor/SkinManager.h"
-#include "Editor/helpers/EditorSettingsStore.h"
-#include "Editor/helpers/PointSizeDpi.h"
-#include "Editor/helpers/SpinBoxEditFieldFix.h"
+#include "Editor/widgets/PointSizeDpi.h"
+#include "Editor/widgets/SpinBoxEditFieldFix.h"
 #include "Editor/phone/BottomSheet.h"
 #include "Editor/phone/PhoneLayout.h"
 #include "Editor/phone/PhoneStyle.h"
@@ -358,7 +357,7 @@ bool renderShot(const Options& options, const QString& configPath, const QString
 	else
 		SkinManager::instance()->applySkin(skin, dark);
 
-	MainWindow window(QDir(EditorSettingsStore::configDirectory()), nullptr);
+	MainWindow window(QDir(EditorSettings::configDirectory()), nullptr);
 	window.probe().suppressPreferenceWrites();
 	window.resize(options.size);
 	window.load(configPath);
@@ -874,7 +873,7 @@ bool shootModule(MainWindow& window, const FilterTable& home, const std::functio
 		const QTabWidget* tabs = window.findChild<QTabWidget*>();
 		return window.probe().currentFilterTable() == &home && tabs != nullptr && tabs->count() == 1;
 	};
-	if (!QFileInfo::exists(QDir(EditorSettingsStore::configDirectory()).filePath(moduleName)))
+	if (!QFileInfo::exists(QDir(EditorSettings::configDirectory()).filePath(moduleName)))
 		return true;
 	// The card asks off the UI thread whether its file is there; the pencil
 	// is enabled once the answer is in.
@@ -1268,7 +1267,7 @@ bool renderPhoneShot(const Options& options, const QSize& size, const QString& c
 	else
 		SkinManager::instance()->applySkin(skin, dark);
 
-	MainWindow window(QDir(EditorSettingsStore::configDirectory()), nullptr);
+	MainWindow window(QDir(EditorSettings::configDirectory()), nullptr);
 	window.probe().suppressPreferenceWrites();
 	int analysisReports = 0;
 	window.probe().onAnalysisPanelUpdated([&analysisReports](double, double, double) { ++analysisReports; });
@@ -1591,7 +1590,7 @@ bool renderStates(const QString& configPath, const QString& skin, const QDir& ou
 {
 	setShotPreferences(skin, true, false);
 	SkinManager::instance()->applySkin(skin, true);
-	MainWindow window(QDir(EditorSettingsStore::configDirectory()), nullptr);
+	MainWindow window(QDir(EditorSettings::configDirectory()), nullptr);
 	window.probe().suppressPreferenceWrites();
 	window.resize(412, 915);
 	window.load(configPath);
@@ -1651,7 +1650,7 @@ bool checkSaveAsFromHome(const QString& configPath)
 {
 	setShotPreferences(QStringLiteral("studio"), true, false);
 	SkinManager::instance()->applySkin(QStringLiteral("studio"), true);
-	MainWindow window(QDir(EditorSettingsStore::configDirectory()), nullptr);
+	MainWindow window(QDir(EditorSettings::configDirectory()), nullptr);
 	window.probe().suppressPreferenceWrites();
 	window.resize(412, 915);
 	window.load(configPath);
@@ -1722,7 +1721,7 @@ int run(const QStringList& arguments)
 		std::fprintf(stderr, "phone shots: cannot create temporary settings directory\n");
 		return 1;
 	}
-	EditorSettingsStore::setTemporaryRoot(temporary.path());
+	EditorSettings::setTemporaryRoot(temporary.path());
 	qputenv("XDG_CONFIG_HOME", QFile::encodeName(QDir(temporary.path()).filePath(QStringLiteral("xdg-config"))));
 	qputenv("XDG_DATA_HOME", QFile::encodeName(QDir(temporary.path()).filePath(QStringLiteral("xdg-data"))));
 
@@ -1738,14 +1737,14 @@ int run(const QStringList& arguments)
 	{
 		// The phone's sample is home (config.txt), so the app bar shows what
 		// a phone shows there; the desktop pictures keep their file name.
-		const QDir configFolder(EditorSettingsStore::configDirectory());
+		const QDir configFolder(EditorSettings::configDirectory());
 		configPath = configFolder.filePath(options.phoneShell ? QStringLiteral("config.txt")
 			: QStringLiteral("phone-shots.txt"));
 		QString stagedVst;
 		if (options.phoneShell)
 		{
 			// A stand-in plug-in file, so the card's reference resolves.
-			const QDir plugins(QDir(EditorSettingsStore::configDirectory()).filePath(QStringLiteral("VSTPlugins")));
+			const QDir plugins(QDir(EditorSettings::configDirectory()).filePath(QStringLiteral("VSTPlugins")));
 			stagedVst = plugins.filePath(QStringLiteral("RoomReverb.vst3"));
 			QFile stand(stagedVst);
 			if (plugins.mkpath(QStringLiteral(".")) && stand.open(QIODevice::WriteOnly | QIODevice::Truncate))

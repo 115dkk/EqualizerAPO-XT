@@ -98,10 +98,6 @@ Auxiliary modes:
 
 - `--silent` is fully headless. No window, no dialogs; errors surface only
   through the exit code, so unattended installs can never block on UI.
-- `--ui-shot <dir>` renders every window state (detecting, downloading,
-  verifying, hand-off, both error panels) as PNGs at 1x and 2x through the
-  same render function the live window uses. This is the review evidence for
-  UI changes - the PNGs are pixel-exact, not screenshots.
 - If the window cannot be created (broken graphics stack), the flow falls back
   to the old headless-with-message-boxes behavior.
 

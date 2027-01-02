@@ -8,26 +8,27 @@
 #include <algorithm>
 #include <exception>
 
+#include "services/logging/Logging.h"
+
 namespace eapo::vst::isolated
 {
 namespace
 {
-EditSnapshot failure(const char* message, const char* detail = nullptr) noexcept
+EditSnapshot failure(EditError error, const char* reason = nullptr) noexcept
 {
-	EditSnapshot result;
-	try
+	if (reason)
 	{
-		result.error = message;
-		if (detail && *detail)
+		try
 		{
-			result.error += '\n';
-			result.error += detail;
+			LogFStatic(L"Isolated VST edit failed (EditError %u): %hs", static_cast<unsigned>(error), reason);
+		}
+		catch (...)
+		{
+			// Logging can allocate; the session must still report the original error.
 		}
 	}
-	catch (...)
-	{
-		// Even an allocation failure while describing an error must not escape.
-	}
+	EditSnapshot result;
+	result.error = error;
 	return result;
 }
 }
@@ -75,7 +76,7 @@ EditSnapshot EditSession::snapshot()
 EditSnapshot EditSession::load(std::span<const uint8_t> state,
 	const std::vector<std::pair<std::string, double>>& named) noexcept
 {
-	const char* message = "The plug-in could not be loaded.";
+	EditError error = EditError::Load;
 	try
 	{
 		const std::lock_guard lock(mutex);
@@ -86,10 +87,10 @@ EditSnapshot EditSession::load(std::span<const uint8_t> state,
 			plugin.emplace(host->load(pluginPath, 48000, 480, 10000));
 			if (!state.empty())
 			{
-				message = "The saved plug-in state could not be restored.";
+				error = EditError::Restore;
 				plugin->restoreState(state);
 			}
-			message = "The plug-in parameters could not be read or changed.";
+			error = EditError::Parameters;
 			std::vector<std::string> unknown;
 			if (!named.empty())
 			{
@@ -104,56 +105,54 @@ EditSnapshot EditSession::load(std::span<const uint8_t> state,
 						plugin->setParameter(found->id, value);
 				}
 			}
-			message = "The plug-in state could not be read.";
+			error = EditError::ReadState;
 			auto result = snapshot();
 			result.unknownNames = std::move(unknown);
 			return result;
 		}
-		catch (const std::exception& error)
-		{
-			reset();
-			return failure(message, error.what());
-		}
 		catch (...)
 		{
 			reset();
-			return failure(message);
+			throw;
 		}
+	}
+	catch (const std::exception& exception)
+	{
+		return failure(error, exception.what());
 	}
 	catch (...)
 	{
-		return failure(message);
+		return failure(error);
 	}
 }
 
 EditSnapshot EditSession::setParameter(uint32_t id, double value) noexcept
 {
-	const char* message = "The plug-in parameters could not be read or changed.";
+	EditError error = EditError::Parameters;
 	try
 	{
 		const std::lock_guard lock(mutex);
 		if (!plugin)
-			return failure("The plug-in is not loaded.");
+			return failure(EditError::NotLoaded);
 		try
 		{
 			plugin->setParameter(id, value);
-			message = "The plug-in state could not be read.";
+			error = EditError::ReadState;
 			return snapshot();
-		}
-		catch (const std::exception& error)
-		{
-			reset();
-			return failure(message, error.what());
 		}
 		catch (...)
 		{
 			reset();
-			return failure(message);
+			throw;
 		}
+	}
+	catch (const std::exception& exception)
+	{
+		return failure(error, exception.what());
 	}
 	catch (...)
 	{
-		return failure(message);
+		return failure(error);
 	}
 }
 }

@@ -26,6 +26,7 @@
 #endif
 #include <cstdlib>
 #include <exception>
+#include <filesystem>
 #include <iostream>
 #include <fstream>
 #include <iomanip>
@@ -154,7 +155,7 @@ int main(int argc, char** argv)
 			sf_count_t numRead = 0;
 			while (numRead < frameCount)
 			{
-				const sf_count_t read = sf_readf_float(inFile.get(), buf.data() + numRead * channelCount, frameCount - numRead);
+				const sf_count_t read = sf_readf_float(inFile.get(), &buf[numRead * channelCount], frameCount - numRead);
 				if (read <= 0)
 				{
 					cerr << "Reading " << input << " stopped after " << numRead << " of " << frameCount
@@ -337,9 +338,20 @@ int main(int argc, char** argv)
 			if (!dumpCsvPath.empty())
 			{
 				std::ofstream csv(dumpCsvPath);
+				if (!csv)
+				{
+					cerr << "Cannot open CSV file: " << dumpCsvPath << "\n";
+					return EXIT_FAILURE;
+				}
 				csv << "batch_index,seconds\n";
 				for (size_t i = 0; i < batchTimes.size(); i++)
 					csv << i << "," << batchTimes[i] << "\n";
+				csv.close();
+				if (!csv)
+				{
+					cerr << "Cannot write CSV file: " << dumpCsvPath << "\n";
+					return EXIT_FAILURE;
+				}
 				cout << "\nPer-batch timings written to " << dumpCsvPath << "\n";
 			}
 
@@ -361,15 +373,9 @@ int main(int argc, char** argv)
 			}
 			cout << "\n";
 
-			string output = outputArg.getValue();
-			if (output == "")
-			{
-				char temp[255];
-				GetTempPathA(sizeof(temp) / sizeof(temp[0]), temp);
-
-				output = temp;
-				output += "testout.wav";
-			}
+			std::filesystem::path output = outputArg.getValue();
+			if (output.empty())
+				output = std::filesystem::temp_directory_path() / "testout.wav";
 
 			int subtype = SF_FORMAT_PCM_16;
 			const char* formatName = "pcm16";
@@ -387,10 +393,10 @@ int main(int argc, char** argv)
 				break;
 			}
 
-			cout << "\nWriting " << frameCount << " frames (" << formatName << ") to " << output << "\n";
+			cout << "\nWriting " << frameCount << " frames (" << formatName << ") to " << output.string() << "\n";
 
 			SF_INFO info = {frameCount, static_cast<int>(sampleRate), static_cast<int>(channelCount), SF_FORMAT_WAV | subtype, 0};
-			sndfile::Handle outFile(sf_open(output.c_str(), SFM_WRITE, &info));
+			sndfile::Handle outFile(sf_wchar_open(output.c_str(), SFM_WRITE, &info));
 			if (!outFile)
 			{
 				cerr << sf_strerror(nullptr);
@@ -404,10 +410,10 @@ int main(int argc, char** argv)
 			sf_count_t numWritten = 0;
 			while (numWritten < frameCount)
 			{
-				const sf_count_t written = sf_writef_float(outFile.get(), buf2.data() + numWritten * channelCount, frameCount - numWritten);
+				const sf_count_t written = sf_writef_float(outFile.get(), &buf2[numWritten * channelCount], frameCount - numWritten);
 				if (written <= 0)
 				{
-					cerr << "Writing " << output << " stopped after " << numWritten << " of " << frameCount
+					cerr << "Writing " << output.string() << " stopped after " << numWritten << " of " << frameCount
 						<< " frames: " << sf_strerror(outFile.get()) << "\n";
 					return 1;
 				}

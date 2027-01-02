@@ -23,6 +23,7 @@
 #include "asio/StreamHost.h"
 #include "platform/windows/NamedPipeSecurity.h"
 #include "services/logging/Logging.h"
+#include "services/diagnostics/CrashHandler.h"
 #include "services/registry/WindowsRegistry.h"
 #include "vst/PluginResidency.h"
 #include "vst/PluginUiThread.h"
@@ -32,8 +33,9 @@
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 {
+	CrashHandler::install(L"EqualizerAPOHost");
 	PluginResidency::keepLoadedForProcessLifetime(true);
-	Logging::useUserFile(L"EqualizerAPOHost.log", false, false, false);
+	Logging::useUserFile(L"EqualizerAPOHost.log", Logging::Rotation::Keep, false, false, false);
 
 	int argc = 0;
 	wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
@@ -52,6 +54,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 	// so both have to be initialized on the thread that shows the editor: the
 	// runner is in place before any stream can open.
 	eapo::asio::HostUiThread uiThread;
+	eapo::asio::HostUiThread* editUi = nullptr;
 	if (arguments.editPipe)
 	{
 		if (uiThread.start())
@@ -63,6 +66,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 				uiThread.call([] {});
 			}
 			PluginUiThread::setRunner(&uiThread);
+			editUi = &uiThread;
 		}
 		else
 			LogFStatic(L"Engine host: the plug-in UI thread could not be started");
@@ -87,6 +91,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 	{
 		eapo::asio::HostEditOptions editOptions;
 		editOptions.endpoint = arguments.endpoint;
+		editOptions.uiThread = editUi;
 		if (winutil::pipes::hostRunsUnderWine())
 			editOptions.panels = &winePanels;
 		editServer.emplace(editOptions, activity);

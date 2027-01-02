@@ -17,7 +17,7 @@
     51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
-#include "Editor/helpers/GUIHelper.h"
+#include "Editor/ColorScheme.h"
 #include "GraphicEQFilterGUIScene.h"
 #include "GraphicEQFilterGUIView.h"
 
@@ -55,7 +55,7 @@ void GraphicEQFilterGUIView::drawBackground(QPainter* painter, const QRectF& rec
 			path.lineTo(x, y);
 		}
 	}
-    bool dark = GUIHelper::isDarkMode();
+    bool dark = ColorScheme::isDarkMode();
     painter->setPen(dark ? Qt::white : Qt::black);
 	painter->drawPath(path);
 }

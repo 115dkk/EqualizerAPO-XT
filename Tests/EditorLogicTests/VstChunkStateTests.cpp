@@ -4,8 +4,8 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#include "Editor/helpers/VstChunkState.h"
-#include "Editor/helpers/VstChunkScan.h"
+#include "Editor/vst/VstChunkState.h"
+#include "Editor/vst/VstChunkScan.h"
 #include "vst/VSTChunkBase64.h"
 #include "vst/ChunkBase64.h"
 

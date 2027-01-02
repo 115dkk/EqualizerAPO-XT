@@ -69,9 +69,11 @@
 #include "Editor/widgets/FilterInsertSeam.h"
 #include "Editor/widgets/FilterPickerView.h"
 #include "Editor/widgets/MainToolbarKit.h"
+#include "Editor/widgets/SegmentedControl.h"
 #include "Editor/widgets/TitleBar.h"
 #include "Editor/widgets/UpdateToast.h"
 #include "Editor/widgets/cards/DelayCardEditor.h"
+#include "Editor/widgets/cards/EffectCardEditor.h"
 #include "Editor/widgets/cards/VSTPluginSession.h"
 
 using namespace SkinGalleryDetail;
@@ -431,6 +433,31 @@ int checkDelayDecimals()
 	return failures;
 }
 
+int checkBassShapeRefusal()
+{
+	const QString parameters = QStringLiteral("Mode=Punch Amount=1000%");
+	EffectCardEditor card(QStringLiteral("BassShape"), parameters);
+	SegmentedControl* mode = card.findChild<SegmentedControl*>(QStringLiteral("EffectCardModeSegment"));
+	if (!mode || mode->currentIndex() != 1)
+	{
+		qWarning("SkinSwitchTest: BassShape did not open on Punch");
+		return 1;
+	}
+
+	int edits = 0;
+	QObject::connect(&card, &IFilterGUI::updateModel, &card, [&edits] { ++edits; });
+	mode->setCurrentIndex(0);
+	QString command, stored;
+	card.store(command, stored);
+	if (mode->currentIndex() != 1 || stored != parameters || edits != 0)
+	{
+		qWarning("SkinSwitchTest: refused Deep switch shows %d, stored '%s', emitted %d edits",
+			mode->currentIndex(), qPrintable(stored), edits);
+		return 1;
+	}
+	return 0;
+}
+
 int checkLegacyCopyScene(FilterTable* table)
 {
 	int failures = 0;
@@ -721,6 +748,7 @@ int runSwitchTest(const QStringList& arguments)
 	verdict.add(checkLegacyCopyScene(table));
 	verdict.add(checkLegacyDitherRow());
 	verdict.add(checkDelayDecimals());
+	verdict.add(checkBassShapeRefusal());
 	const int rounds = 3;
 	for (int round = 1; round <= rounds; round++)
 	{

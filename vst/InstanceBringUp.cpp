@@ -89,8 +89,8 @@ BringUpResult performSteps(VSTPluginInstance& effect, const BringUpPlan& plan)
 		result = {};
 	}
 	VSTPluginInstance::StateRestoreResult restored;
-	if (!runStep(result, BringUpStep::Restore, [&] {
-		restored = setup.restore();
+	if (setup.restore && !runStep(result, BringUpStep::Restore, [&] {
+		restored = setup.restore(effect);
 		return static_cast<bool>(restored);
 	}))
 	{

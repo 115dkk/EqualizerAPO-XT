@@ -128,7 +128,7 @@ std::vector<unsigned char> endpointFormatBlob(WORD tag, WORD containerBits, WORD
 	format.dwChannelMask = 3;
 	format.SubFormat = subFormat;
 	std::vector<unsigned char> blob(8 + waveBytes, 0);
-	std::memcpy(blob.data() + 8, &format, waveBytes);
+	std::memcpy(&blob[8], &format, waveBytes);
 	return blob;
 }
 
@@ -187,7 +187,7 @@ TEST_CASE(EngineOrchestrationTests, testLoadWithoutFxPropertiesReportsNoDriverEf
 	waveFormat.Format.wBitsPerSample = static_cast<WORD>(32);
 	waveFormat.Format.cbSize = static_cast<WORD>(sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX));
 	waveFormat.dwChannelMask = 0x3Ful; // 5.1
-	std::memcpy(formatBlob.data() + 8, &waveFormat, sizeof(waveFormat));
+	std::memcpy(&formatBlob[8], &waveFormat, sizeof(waveFormat));
 	registry.seedBinary(propertiesKey, formatValueName, formatBlob);
 
 	DeviceAPOInfo info(registry);

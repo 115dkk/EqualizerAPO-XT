@@ -221,7 +221,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureImage)
 	image[fixtureLayout.entryRva + 3] ^= 1;
 	harness.expectFalse(matchesImage(fixtureLayout, image.data(), image.size()), "one prologue byte differs");
 	fillImage(image.data(), fixtureLayout);
-	put(image.data() + fixtureLayout.entrySlotRva[1], image.data());
+	put(&image[fixtureLayout.entrySlotRva[1]], image.data());
 	harness.expectFalse(matchesImage(fixtureLayout, image.data(), image.size()), "the second slot differs");
 	fillImage(image.data(), fixtureLayout);
 	auto invalid = fixtureLayout;
@@ -314,7 +314,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureMetadata)
 		&& f.input.audio.pcm == std::vector<float>(expected.pcm.size()), "clear both planes only after publication");
 	f.reader.pop(0);
 	put(f.input.block + fixtureLayout.indexOffset, 0u);
-	put(f.input.desc.data() + fixtureLayout.descPropSizeOffset, 32u);
+	put(&f.input.desc[fixtureLayout.descPropSizeOffset], 32u);
 	f.input.setAudio(1, 480, 8);
 	harness.require(f.capture() == CaptureOutcome::Captured && f.reader.counters().metadata == 2,
 		"ordinary records do not increment the metadata counter");
@@ -339,11 +339,11 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureMetadataRefusals)
 			&& f.input.audio.pcm == original, "a bad metadata block neither publishes nor clears");
 	};
 	auto* desc = f.input.desc.data();
-	auto* second = f.input.blobs.data() + Endpoint::metadataSize;
-	refuse(second + 2, uint8_t(0), "bad magic on the second object rejects the entire block");
-	refuse(second, uint16_t(13), "blob smaller than its header");
-	refuse(second, uint16_t(975), "blob larger than the metadata stride");
-	refuse(f.input.records.data() + 24, 481u, "translated frame counts must fit the plane stride");
+	constexpr size_t second = Endpoint::metadataSize;
+	refuse(&f.input.blobs[second + 2], uint8_t(0), "bad magic on the second object rejects the entire block");
+	refuse(&f.input.blobs[second], uint16_t(13), "blob smaller than its header");
+	refuse(&f.input.blobs[second], uint16_t(975), "blob larger than the metadata stride");
+	refuse(&f.input.records[24], 481u, "translated frame counts must fit the plane stride");
 	for (uint32_t size : {13u, 4097u})
 		refuse(desc + fixtureLayout.descMetadataSizeOffset, size, "metadata stride out of bounds");
 	refuse(desc + fixtureLayout.metadataBase, uintptr_t(0), "missing metadata pointer");
@@ -353,18 +353,18 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureMetadataRefusals)
 	std::vector<uint8_t> storage(f.input.blobs.size() + pcmBytes);
 	std::memcpy(storage.data(), f.input.blobs.data(), f.input.blobs.size());
 	put(desc + fixtureLayout.metadataBase, storage.data());
-	refuse(desc + fixtureLayout.pcmBase, storage.data() + f.input.blobs.size() - 4, "PCM cannot overlap metadata padding");
+	refuse(desc + fixtureLayout.pcmBase, &storage[f.input.blobs.size() - 4], "PCM cannot overlap metadata padding");
 	put(desc + fixtureLayout.metadataBase, f.input.blobs.data());
 	std::memcpy(storage.data(), f.input.records.data(), f.input.records.size());
 	put(desc + fixtureLayout.propsBase, storage.data());
-	auto* adjacent = storage.data() + f.input.records.size();
-	refuse(desc + fixtureLayout.pcmBase, adjacent - 4, "PCM cannot overlap the second source record");
+	const size_t adjacent = f.input.records.size();
+	refuse(desc + fixtureLayout.pcmBase, &storage[adjacent - 4], "PCM cannot overlap the second source record");
 	auto legacy = fixtureLayout;
 	legacy.metadataBase = 0;
 	ObjectCapture reader(legacy, f.base, oneStream);
 	harness.expect(reader.capture(f.input.endpoint) == CaptureOutcome::Invalid, "legacy layouts cannot take metadata objects");
-	std::memcpy(adjacent, original.data(), pcmBytes);
-	put(desc + fixtureLayout.pcmBase, adjacent);
+	std::memcpy(&storage[adjacent], original.data(), pcmBytes);
+	put(desc + fixtureLayout.pcmBase, &storage[adjacent]);
 	harness.require(f.capture() == CaptureOutcome::Captured && f.reader.counters().silenced == 1,
 		"the grant survives all malformed blocks and PCM may start just after the 20-byte records");
 	checkBlock(harness, f.reader, 0, 0, f.input.audio);
@@ -479,7 +479,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureSilenceRefusals)
 	harness.expect(f.input.audio.pcm == original.pcm && f.input.audio.records.back().frames == 481, "invalid input stays intact");
 	f.input.setAudio(1, 4, 10);
 	const auto properties = f.input.audio.records;
-	put(f.input.desc.data() + fixtureLayout.pcmBase, f.input.audio.properties() + 4);
+	put(&f.input.desc[fixtureLayout.pcmBase], f.input.audio.properties() + 4);
 	harness.require(f.capture() == CaptureOutcome::Invalid, "samples cannot alias object properties");
 	harness.expect(std::memcmp(properties.data(), f.input.audio.properties(), objectRecordBytes) == 0,
 		"malformed sample pointer cannot clear properties");
@@ -506,7 +506,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureSilenceFault)
 	std::memcpy(page.get(), original.pcm.data(), bytes);
 	DWORD previous = 0;
 	harness.require(VirtualProtect(page.get(), bytes, PAGE_READONLY, &previous) != FALSE, "make PCM read-only");
-	put(f.input.desc.data() + fixtureLayout.pcmBase, page.get());
+	put(&f.input.desc[fixtureLayout.pcmBase], page.get());
 	harness.require(f.capture() == CaptureOutcome::Captured, "write fault does not cancel publication");
 	checkBlock(harness, f.reader, 0, 0, original);
 	const auto totals = f.reader.counters();
@@ -520,7 +520,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureSilenceFault)
 	harness.require(f.capture() == CaptureOutcome::Captured && f.reader.peek(0, block) && !block.sourceCleared
 		&& f.reader.counters().silenceFaults == 1, "no repeated write fault on the same slot");
 	f.reader.pop(0);
-	put(f.input.desc.data() + fixtureLayout.pcmBase, f.input.audio.pcm.data());
+	put(&f.input.desc[fixtureLayout.pcmBase], f.input.audio.pcm.data());
 	harness.require(f.capture() == CaptureOutcome::Captured, "write fault releases the producer slot");
 	checkBlock(harness, f.reader, 0, 2, original);
 	harness.require(f.reader.peek(0, block) && !block.sourceCleared && f.input.audio.pcm == original.pcm,
@@ -609,8 +609,8 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureChangingIndex)
 	Fixture f;
 	Audio otherIndex;
 	otherIndex.fill(12, 480, 12000);
-	put(f.input.desc.data() + fixtureLayout.propsBase + fixtureLayout.propStride, otherIndex.properties());
-	put(f.input.desc.data() + fixtureLayout.pcmBase + fixtureLayout.propStride, otherIndex.pcm.data());
+	put(&f.input.desc[fixtureLayout.propsBase + fixtureLayout.propStride], otherIndex.properties());
+	put(&f.input.desc[fixtureLayout.pcmBase + fixtureLayout.propStride], otherIndex.pcm.data());
 	std::atomic_ref<uint32_t> index(*reinterpret_cast<uint32_t*>(f.input.block + fixtureLayout.indexOffset));
 	std::latch started(1);
 	std::jthread writer([&](std::stop_token stop)
@@ -675,9 +675,9 @@ TEST_CASE(EngineOrchestrationTests, testSpatialCaptureFault)
 	harness.require(f.capture() == CaptureOutcome::Captured, "fault does not strand the busy flag");
 	checkBlock(harness, f.reader, 0, 0, f.input.audio);
 	f.reader.pop(0);
-	put(f.input.desc.data() + fixtureLayout.pcmBase, reserved.get());
+	put(&f.input.desc[fixtureLayout.pcmBase], reserved.get());
 	harness.require(f.capture() == CaptureOutcome::Fault && !f.reader.peek(0, block), "fault during copy hides partial record");
-	put(f.input.desc.data() + fixtureLayout.pcmBase, f.input.audio.pcm.data());
+	put(&f.input.desc[fixtureLayout.pcmBase], f.input.audio.pcm.data());
 	harness.require(f.capture() == CaptureOutcome::Captured, "slot reusable after copy fault");
 	checkBlock(harness, f.reader, 0, 1, f.input.audio);
 #endif

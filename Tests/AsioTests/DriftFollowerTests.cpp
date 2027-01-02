@@ -46,6 +46,8 @@ namespace
 		double phase = 0.37;
 		bool packetTimes = true;
 		bool deviceClocks = false;          // also supply correlated playback and recording positions
+		unsigned outputLead = 0;
+		unsigned tickNanos = 0;             // shared timer cadence instead of the nominal periods
 		double eventJitterSeconds = 0.0;
 		unsigned seed = 658;
 		bool fingerprint = false;
@@ -91,6 +93,8 @@ namespace
 		uint64_t repeatsAfter = 0;      // after settling: frames repeated
 		uint64_t heldAfter = 0;         // after settling: frames of held silence
 		uint64_t underrunsAfter = 0;
+		uint64_t underruns = 0;
+		uint64_t corrections = 0;
 		uint64_t lostAfter = 0;         // after settling: frames the queue discarded on overflow
 		uint64_t steps[3] = {};         // after settling: taken value steps of 0, 1 and 2
 		uint64_t otherSteps = 0;
@@ -154,8 +158,8 @@ namespace
 		void* const planes[1] = {plane.data()};
 		// The timeline starts at 1 s: a first-frame time of 0 means "none".
 		const double base = 1e9;
-		const double eventNanos = static_cast<double>(devicePeriod) * 1e9 / s.rate;
-		const double packetNanos = static_cast<double>(s.packetFrames) * 1e9 / (s.rate * (1.0 + s.ppm * 1e-6));
+		const double eventNanos = s.tickNanos ? s.tickNanos : static_cast<double>(devicePeriod) * 1e9 / s.rate;
+		const double packetNanos = s.tickNanos ? s.tickNanos : static_cast<double>(s.packetFrames) * 1e9 / (s.rate * (1.0 + s.ppm * 1e-6));
 		const double start = base + s.phase * packetNanos;
 		const uint64_t events = static_cast<uint64_t>(s.seconds * s.rate / devicePeriod);
 
@@ -189,7 +193,7 @@ namespace
 				// frame k * devicePeriod does not.
 				const uint64_t extra = static_cast<uint64_t>(jitter * s.rate);
 				const double stamp = boundary + static_cast<double>(extra) * 1e9 / s.rate;
-				follower.playbackClock(k * devicePeriod + extra, static_cast<uint64_t>(std::llround(stamp)), k * devicePeriod);
+				follower.playbackClock(k * devicePeriod + extra, static_cast<uint64_t>(std::llround(stamp)), k * devicePeriod + s.outputLead, s.outputLead);
 			}
 			// Every packet whose burst is complete by now. The target reads
 			// the recorder at the recorder's own events (#658), so each
@@ -283,6 +287,7 @@ namespace
 				const unsigned hold = adjust.hold < s.periodFrames ? adjust.hold : s.periodFrames;
 				if (!queue.take(planes, s.periodFrames, adjust))
 				{
+					out.underruns++;
 					if (wasSettled)
 						out.underrunsAfter++;
 					continue;
@@ -338,6 +343,7 @@ namespace
 				}
 			}
 		}
+		out.corrections = follower.droppedFrames() + follower.repeatedFrames();
 		out.learned = s.start;
 		out.learned.arrivalFrames = follower.largestArrivalFrames();
 		out.learned.lateFrames = follower.latestEventFrames();
@@ -521,6 +527,68 @@ namespace
 			harness.expect(out.repeatsAfter >= 374 && out.repeatsAfter <= 475,
 				at(phase, "the follower repeats 374 to 475 frames over 59 s; repeated", out.repeatsAfter));
 		}
+	}
+
+	TEST_CASE(DriftFollowerTests, testSharedTicksWithRegularAndBurstyCapture)
+	{
+	Simulation s;
+	s.periodFrames = s.packetFrames = s.statedPacketFrames = 256;
+	s.seconds = 3.2;
+	for (unsigned ticks : {0u, 5000000u})
+	{
+			s.tickNanos = ticks;
+			for (unsigned burst : {1u, 3u})
+			{
+				s.packetsPerBurst = burst;
+				for (double phase : recorderPhases)
+				{
+					s.phase = phase;
+					const Outcome out = simulate(s);
+					harness.expect(out.settleCall > 0 && out.settleCall <= (burst == 1 ? 560u : 600u), at(phase, "shared ticks settle in the recorded run"));
+					harness.expectEqual(out.underruns, 0ull, at(phase, "shared ticks never exhaust the capture queue"));
+					harness.expect(out.corrections < 50, at(phase, "synchronous capture corrects fewer than 50 frames; corrected", out.corrections));
+				}
+			}
+	}
+
+	// The timer counts every tick for capture, but its auto-reset event
+	// coalesces playback signals if the stream thread is not scheduled.
+	s.phase = 0;
+	s.stallAtSeconds = 1.6;
+	s.stallSeconds = 0.015;
+	const Outcome stalled = simulate(s);
+	harness.expectEqual(stalled.largeDropsAfterStall, 1ull, "three missed ticks require one alignment");
+	harness.expect(stalled.droppedAfterStall > 768 - 128 && stalled.droppedAfterStall < 768 + 128,
+			"the alignment accounts for the three unplayed packets within half a packet");
+	harness.expectEqual(stalled.singleDropsAfterStall + stalled.singleRepeatsAfterStall, 0ull, "the gap is not treated as drift");
+	}
+
+	TEST_CASE(DriftFollowerTests, testBufferedBridgeAgeAndLearnedBurst)
+	{
+	Simulation s;
+	s.deviceClocks = true;
+	s.start.reserveFrames = 2400;
+	s.bridge = 2;
+	s.outputLead = s.packetFrames = s.statedPacketFrames = 256;
+	s.seconds = 32.0 * 256 / s.rate;
+	s.phase = 0;
+	const Outcome ramp = simulate(s);
+	harness.expect(ramp.settleCall > 0 && ramp.settleCall <= 64 && ramp.periodsMeasured >= 32, "both bridge slots deliver the ramp after landing");
+	harness.expect(ramp.earlyPeak <= 1.0, "the silent prime does not add input latency to either slot");
+
+	s.bridge = 1;
+	s.periodFrames = 256;
+	s.packetsPerBurst = 3;
+	s.seconds = 48.0 * 256 / s.rate;
+	const Outcome burst = simulate(s);
+	harness.expect(burst.settleCall > 0 && burst.settleCall <= 48, "the buffered burst lands within 48 switches");
+	wasapi::DriftFollower next;
+	auto learned = burst.learned;
+	learned.reserveFrames = 0;
+	next.reset(48000, 256, 256, 256, learned);
+	harness.expectEqual(next.largestArrivalFrames(), 768u, "a plain run recalls the three-packet burst");
+	next.reset(48000, 256, 256, 256, burst.learned);
+	harness.expectEqual(next.targetFrames(), 3096u, "a buffered run recalls its actual delay rather than adding the burst twice");
 	}
 
 	// A recorder that hands over three packets at once, all stamped with the

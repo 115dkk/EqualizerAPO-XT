@@ -25,6 +25,7 @@
 #include "../services/registry/WindowsRegistry.h"
 #include "VoicemeeterClient.h"
 #include "services/logging/Logging.h"
+#include "services/diagnostics/CrashHandler.h"
 #include "../devices/VoicemeeterAPOInfo.h"
 
 #include "../devices/VoicemeeterDetection.h"
@@ -48,6 +49,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 	_In_ LPWSTR lpCmdLine,
 	_In_ int nShowCmd)
 {
+	CrashHandler::install(L"VoicemeeterClient");
 	vector<wstring> outputs;
 	if (lpCmdLine[0] != 0)
 	{
@@ -194,18 +196,7 @@ void VoicemeeterClient::handleCallback(long nCommand, void* lpData, long nnn) no
 	// A failed initialization also bypasses subsequent buffers. Replace every
 	// output written before a processing exception with its original input.
 	if (nCommand == VBVMR_CBCOMMAND_BUFFER_OUT && lpData != nullptr)
-	{
-		const auto* buffer = static_cast<const VBVMR_T_AUDIOBUFFER*>(lpData);
-		const long channels = min(128L, min(buffer->audiobuffer_nbi, buffer->audiobuffer_nbo));
-		if (buffer->audiobuffer_nbs <= 0)
-			return;
-		for (int channel = 0; channel < channels; ++channel)
-		{
-			if (buffer->audiobuffer_r[channel] != nullptr && buffer->audiobuffer_w[channel] != nullptr
-				&& buffer->audiobuffer_r[channel] != buffer->audiobuffer_w[channel])
-				std::copy_n(buffer->audiobuffer_r[channel], buffer->audiobuffer_nbs, buffer->audiobuffer_w[channel]);
-		}
-	}
+		voicemeeter::bypassOutput(*static_cast<const VBVMR_T_AUDIOBUFFER*>(lpData));
 }
 
 void VoicemeeterClient::handle(long nCommand, void* lpData, long nnn)
@@ -234,43 +225,8 @@ void VoicemeeterClient::handle(long nCommand, void* lpData, long nnn)
 		break;
 	case VBVMR_CBCOMMAND_BUFFER_OUT:
 	{
-		VBVMR_LPT_AUDIOBUFFER audioBuffer = (VBVMR_LPT_AUDIOBUFFER)lpData;
-		int nbi = audioBuffer->audiobuffer_nbi;
-		int nbo = audioBuffer->audiobuffer_nbo;
-		unsigned n = min(nbi, nbo) / 8;
-
 		engineState.withLock([&](EngineState& state) {
-			for (unsigned i = 0; i < n; i++)
-			{
-				FilterEngine* engine = nullptr;
-				if (i < state.engines.size())
-					engine = state.engines[i].get();
-
-				bool idle = true;
-				bool inputSilent = true;
-				if (engine != nullptr)
-				{
-					inputSilent = isBufferSilent(audioBuffer->audiobuffer_r + 8 * i, audioBuffer->audiobuffer_nbs);
-					idle = inputSilent && state.idleSampleCounts[i] > 10 * engine->getSampleRate();
-				}
-
-				// avoid processing when idle (Voicemeeter does still call this when no audio is played)
-				if (!idle)
-				{
-					engine->process(audioBuffer->audiobuffer_w + 8 * i, audioBuffer->audiobuffer_r + 8 * i, audioBuffer->audiobuffer_nbs);
-
-					bool outputSilent = isBufferSilent(audioBuffer->audiobuffer_w + 8 * i, audioBuffer->audiobuffer_nbs);
-					if (inputSilent && outputSilent)
-						state.idleSampleCounts[i] += audioBuffer->audiobuffer_nbs;
-					else
-						state.idleSampleCounts[i] = 0;
-				}
-				else
-				{
-					for (int j = 0; j < 8; j++)
-						std::copy_n(audioBuffer->audiobuffer_r[8 * i + j], audioBuffer->audiobuffer_nbs, audioBuffer->audiobuffer_w[8 * i + j]);
-				}
-			}
+			voicemeeter::processOutput(*static_cast<VBVMR_T_AUDIOBUFFER*>(lpData), state);
 		});
 	}
 	break;
@@ -434,26 +390,6 @@ void VoicemeeterClient::handleCommand(WPARAM wparam, LPARAM lparam)
 			vmr.VBVMR_AudioCallbackStart();
 		break;
 	}
-}
-
-bool VoicemeeterClient::isBufferSilent(float** sampleData, long sampleCount)
-{
-	bool silent = true;
-
-	for (int j = 0; j < 8; j++)
-	{
-		const float* buf = sampleData[j];
-		for (int k = 0; k < sampleCount; k++)
-		{
-			if (buf[k] != 0.0f)
-			{
-				silent = false;
-				break;
-			}
-		}
-	}
-
-	return silent;
 }
 
 static long __stdcall callback(void* lpUser, long nCommand, void* lpData, long nnn)

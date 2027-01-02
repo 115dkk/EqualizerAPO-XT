@@ -19,7 +19,9 @@
 
 #include "ConfigCheck/ConfigChecker.h"
 #include "ConfigCheck/FolderSnapshot.h"
-#include "filters/FilterFactoryRegistry.h"
+#include "filters/ConfigCommands.h"
+#include "filters/DynamicsCommand.h"
+#include "filters/EffectCommands.h"
 #include "text/WideString.h"
 
 #include "EngineOrchestrationTestSupport.h"
@@ -98,6 +100,34 @@ TEST_CASE(ClaudePluginTests, testEveryExampleIsRight)
 	harness.expectTrue(count >= 20, "the examples were found");
 }
 
+TEST_CASE(ClaudePluginTests, testTheReferenceShowsTheCodecsDefaults)
+{
+	const auto examples = examplesIn(contentOf(pluginFolder() / "skills" / "config" / "reference.md"));
+	const auto expect = [&](const std::string& command, const auto& defaults) {
+		const auto expected = command + ": " + text::toUtf8(defaults.serialize());
+		for (const auto& example : examples)
+		{
+			std::istringstream lines(example);
+			for (std::string line; std::getline(lines, line);)
+			{
+				if (line.starts_with(command + ":"))
+				{
+					harness.expectEqual(line, expected, "the reference gives the default " + command + " settings");
+					return;
+				}
+			}
+		}
+		harness.fail("missing default settings for " + command);
+	};
+	expect("Contour", ContourCommand{});
+	expect("BassShape", BassShapeCommand{});
+	expect("TrebleLift", TrebleLiftCommand{});
+	expect("Harmonics", HarmonicsCommand{});
+	expect("StereoWidth", StereoWidthCommand{});
+	expect("Compressor", DynamicsCommand::defaults(false));
+	expect("Limiter", DynamicsCommand::defaults(true));
+}
+
 TEST_CASE(ClaudePluginTests, testEveryCommandIsInTheReference)
 {
 	const std::string reference = contentOf(pluginFolder() / "skills" / "config" / "reference.md");
@@ -112,11 +142,8 @@ TEST_CASE(ClaudePluginTests, testEveryCommandIsInTheReference)
 		for (std::string word; words >> word;)
 			headings.insert(word.substr(0, word.find_first_of(",\r")));
 	}
-	for (const std::wstring& command : FilterFactoryRegistry::knownConfigCommands())
+	for (const std::wstring& command : config::knownConfigCommands())
 	{
-		// Commands this suite registers for its own tests.
-		if (command.starts_with(L"EapoTest"))
-			continue;
 		const std::string name = text::toUtf8(command);
 		harness.expectTrue(headings.contains(name), "the reference has a section on " + name);
 	}

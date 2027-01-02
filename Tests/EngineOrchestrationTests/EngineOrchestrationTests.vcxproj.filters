@@ -32,6 +32,12 @@
     <ClCompile Include="EngineOrchestrationTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="VoicemeeterTests.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\VoicemeeterClient\OutputBuffer.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="AudioPathAllocationTests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

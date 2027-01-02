@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "pluginterfaces/base/funknown.h"
+#include "vst/PluginCallGuard.h"
 #include "vst/VST3Lifecycle.h"
 #include "../TestHarness.h"
 
@@ -238,6 +239,34 @@ namespace
 		harness.expectTrue(lifecycle.canProcessNow(), "editor Processing state can process");
 		lifecycle.endEditorSession();
 		harness.expectFalse(lifecycle.canProcessNow(), "ended editor session cannot process");
+	}
+
+	// audit #711 TD-181
+	TEST_CASE(VST3LifecycleTests, aFaultInATransitionLeavesTheLockFree)
+	{
+		struct Transition { const char* call; void (*run)(VST3Lifecycle&); };
+		const Transition transitions[] = {
+			{"active on", [](VST3Lifecycle& lifecycle) { lifecycle.beginEditorSession(kSample64); }},
+			{"active off", [](VST3Lifecycle& lifecycle) {
+				lifecycle.beginEditorSession(kSample64);
+				lifecycle.endEditorSession();
+			}},
+			{"processing off", [](VST3Lifecycle& lifecycle) {
+				lifecycle.startProcessing();
+				lifecycle.stopProcessing();
+			}},
+		};
+		for (const auto& transition : transitions)
+		{
+			FakePlugin plugin;
+			VST3Lifecycle lifecycle;
+			lifecycle.setInterfaces(&plugin, &plugin);
+			plugin.onTransition(transition.call, [] { RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr); });
+			harness.expectFalse(static_cast<bool>(pluginCallGuarded([&] { transition.run(lifecycle); })),
+				"the plug-in dies in the transition");
+			lifecycle.clearInterfaces();
+			harness.expectFalse(lifecycle.canProcessNow(), "the instance can still be detached");
+		}
 	}
 
 	// Issue #478: kNotImplemented from setProcessing(true) is what the VST3

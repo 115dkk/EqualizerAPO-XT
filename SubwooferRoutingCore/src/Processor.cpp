@@ -6,7 +6,9 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <span>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -140,319 +142,179 @@ public:
 			return;
 		}
 
-		const bool isFloat = block.sampleFormat() == SampleFormat::Float32;
-
-		if (isFloat)
+		if (block.sampleFormat() == SampleFormat::Float32)
 		{
-			const float* const* inputs = block.floatInputs();
-			float* const* outputsForValidation = block.floatOutputs();
-
-			if (inputs == nullptr || outputsForValidation == nullptr)
-			{
-				return;
-			}
-
-			for (std::size_t channel = 0; channel < channelCount; ++channel)
-			{
-				if (inputs[channel] == nullptr ||
-					outputsForValidation[channel] == nullptr)
-				{
-					return;
-				}
-			}
+			processChannels(block.floatInputs(), block.floatOutputs(), floatConversionPlanes, frameCount);
 		}
 		else
 		{
-			const double* const* inputs = block.doubleInputs();
-			double* const* outputsForValidation = block.doubleOutputs();
+			processChannels(block.doubleInputs(), block.doubleOutputs(), preservedInputs, frameCount);
+		}
+	}
 
-			if (inputs == nullptr || outputsForValidation == nullptr)
+	template<typename Sample>
+	void processChannels(const Sample* const* inputs, Sample* const* destinations,
+		std::vector<Sample>& native, std::size_t frameCount) noexcept
+	{
+		if (inputs == nullptr || destinations == nullptr)
+		{
+			return;
+		}
+
+		const std::size_t channels = prepareSpec.channelLayout.size();
+		for (std::size_t channel = 0; channel < channels; ++channel)
+		{
+			if (inputs[channel] == nullptr || destinations[channel] == nullptr)
 			{
 				return;
 			}
-
-			for (std::size_t channel = 0; channel < channelCount; ++channel)
-			{
-				if (inputs[channel] == nullptr ||
-					outputsForValidation[channel] == nullptr)
-				{
-					return;
-				}
-			}
 		}
 
-		if (isFloat)
+		preserveInputs<Sample>({inputs, channels}, native, frameCount);
+		processPaths(frameCount);
+		// Pass-through must precede matrix writes to tolerate cross-input aliases.
+		passThrough<Sample>({inputs, channels}, {destinations, channels}, native, frameCount);
+		writeOutputs<Sample>({destinations, channels}, frameCount);
+	}
+
+	template<typename Sample>
+	void preserveInputs(std::span<const Sample* const> inputs,
+		std::vector<Sample>& native, std::size_t frameCount) noexcept
+	{
+		for (std::size_t channel = 0; channel < inputs.size(); ++channel)
 		{
-			const float* const* inputs = block.floatInputs();
+			const std::size_t offset = channel * prepareSpec.maximumBlockSize;
+			std::memcpy(&native[offset], inputs[channel], frameCount * sizeof(Sample));
 
-			for (std::size_t channel = 0; channel < channelCount; ++channel)
+			if constexpr (std::is_same_v<Sample, float>)
 			{
-				const std::size_t offset =
-					channel * prepareSpec.maximumBlockSize;
-				float* const nativePreserved =
-					floatConversionPlanes.data() + offset;
-				double* const preserved = preservedInputs.data() + offset;
-
-				std::memcpy(
-					nativePreserved,
-					inputs[channel],
-					frameCount * sizeof(float));
-
 				for (std::size_t frame = 0; frame < frameCount; ++frame)
 				{
-					preserved[frame] =
-						static_cast<double>(nativePreserved[frame]);
+					preservedInputs[offset + frame] = static_cast<double>(native[offset + frame]);
 				}
 			}
 		}
-		else
-		{
-			const double* const* inputs = block.doubleInputs();
+	}
 
-			for (std::size_t channel = 0; channel < channelCount; ++channel)
-			{
-				const std::size_t offset =
-					channel * prepareSpec.maximumBlockSize;
-
-				std::memcpy(
-					preservedInputs.data() + offset,
-					inputs[channel],
-					frameCount * sizeof(double));
-			}
-		}
-
-		for (std::size_t pathIndex = 0;
-			pathIndex < paths.size();
-			++pathIndex)
+	void processPaths(std::size_t frameCount) noexcept
+	{
+		for (std::size_t pathIndex = 0; pathIndex < paths.size(); ++pathIndex)
 		{
 			const CompiledPath& path = paths[pathIndex];
 			RuntimePath& runtimePath = runtimePaths[pathIndex];
-			double* const scratch = runtimePath.scratch.data();
+			const auto scratch = std::span(runtimePath.scratch).first(frameCount);
+			mixSources(path, scratch);
 
-			std::fill(scratch, scratch + frameCount, 0.0);
-
-			for (const CompiledSourceTerm& source : path.sourceMix)
-			{
-				const double* const preserved =
-					preservedInputs.data() +
-					source.inputChannelIndex *
-						prepareSpec.maximumBlockSize;
-
-				for (std::size_t frame = 0; frame < frameCount; ++frame)
-				{
-					scratch[frame] +=
-						preserved[frame] * source.gainLinear;
-				}
-			}
-
-			for (std::size_t stageIndex = 0;
-				stageIndex < path.stages.size();
-				++stageIndex)
+			for (std::size_t stageIndex = 0; stageIndex < path.stages.size(); ++stageIndex)
 			{
 				const CompiledStage& stage = path.stages[stageIndex];
-				RuntimeStage& runtimeStage =
-					runtimePath.stages[stageIndex];
-
+				RuntimeStage& state = runtimePath.stages[stageIndex];
 				switch (stage.kind)
 				{
 				case CompiledStageKind::Gain:
-					for (std::size_t frame = 0;
-						frame < frameCount;
-						++frame)
+					for (double& sample : scratch)
 					{
-						scratch[frame] *= stage.gainLinear;
+						sample *= stage.gainLinear;
 					}
 					break;
-
 				case CompiledStageKind::Delay:
-				{
-					double* const delayLine =
-						runtimeStage.delayLine.data();
-					const std::size_t delayLineSize =
-						runtimeStage.delayLine.size();
-					const std::size_t integerDelay =
-						stage.integerDelaySamples;
-					const double fractionalDelay =
-						stage.fractionalDelaySamples;
-					const double currentWeight =
-						1.0 - fractionalDelay;
-
-					for (std::size_t frame = 0;
-						frame < frameCount;
-						++frame)
-					{
-						const std::size_t writeIndex =
-							runtimeStage.delayWriteIndex;
-						delayLine[writeIndex] = scratch[frame];
-
-						const std::size_t currentIndex =
-							writeIndex >= integerDelay
-								? writeIndex - integerDelay
-								: writeIndex +
-									delayLineSize -
-									integerDelay;
-						const std::size_t previousOffset =
-							integerDelay + 1;
-						const std::size_t previousIndex =
-							writeIndex >= previousOffset
-								? writeIndex - previousOffset
-								: writeIndex +
-									delayLineSize -
-									previousOffset;
-
-						scratch[frame] =
-							currentWeight * delayLine[currentIndex] +
-							fractionalDelay * delayLine[previousIndex];
-
-						runtimeStage.delayWriteIndex =
-							writeIndex + 1 == delayLineSize
-								? 0
-								: writeIndex + 1;
-					}
-				}
+					applyDelay(stage, state, scratch);
 					break;
-
 				case CompiledStageKind::Biquad:
-				{
-					const BiquadCoefficients& coefficients =
-						stage.biquad;
-					double state1 = runtimeStage.biquadState1;
-					double state2 = runtimeStage.biquadState2;
-
-					// DF2T retains only the two states required by each section.
-					for (std::size_t frame = 0;
-						frame < frameCount;
-						++frame)
-					{
-						const double input = scratch[frame];
-						const double output =
-							coefficients.b0 * input + state1;
-
-						state1 =
-							coefficients.b1 * input -
-							coefficients.a1 * output +
-							state2;
-						state2 =
-							coefficients.b2 * input -
-							coefficients.a2 * output;
-
-						scratch[frame] = output;
-					}
-
-					runtimeStage.biquadState1 = state1;
-					runtimeStage.biquadState2 = state2;
-				}
+					applyBiquad(stage.biquad, state, scratch);
 					break;
 				}
 			}
 		}
+	}
 
-		// Pass-through copies happen before matrix writes to tolerate cross-input aliases.
-		if (isFloat)
+	void mixSources(const CompiledPath& path, std::span<double> scratch) const noexcept
+	{
+		std::fill(scratch.begin(), scratch.end(), 0.0);
+		for (const CompiledSourceTerm& source : path.sourceMix)
 		{
-			const float* const* inputs = block.floatInputs();
-			float* const* nativeOutputs = block.floatOutputs();
-
-			for (std::size_t channel = 0; channel < channelCount; ++channel)
+			const std::size_t offset = source.inputChannelIndex * prepareSpec.maximumBlockSize;
+			for (std::size_t frame = 0; frame < scratch.size(); ++frame)
 			{
-				if (targetedChannels[channel] != 0 ||
-					nativeOutputs[channel] == inputs[channel])
-				{
-					continue;
-				}
-
-				const std::size_t offset =
-					channel * prepareSpec.maximumBlockSize;
-
-				std::memcpy(
-					nativeOutputs[channel],
-					floatConversionPlanes.data() + offset,
-					frameCount * sizeof(float));
+				scratch[frame] += preservedInputs[offset + frame] * source.gainLinear;
 			}
 		}
-		else
+	}
+
+	static void applyDelay(const CompiledStage& stage, RuntimeStage& state,
+		std::span<double> scratch) noexcept
+	{
+		const std::size_t size = state.delayLine.size();
+		const std::size_t delay = stage.integerDelaySamples;
+		const std::size_t previous = delay + 1;
+		const double fraction = stage.fractionalDelaySamples;
+		const double currentWeight = 1.0 - fraction;
+
+		for (double& sample : scratch)
 		{
-			const double* const* inputs = block.doubleInputs();
-			double* const* nativeOutputs = block.doubleOutputs();
-
-			for (std::size_t channel = 0; channel < channelCount; ++channel)
-			{
-				if (targetedChannels[channel] != 0 ||
-					nativeOutputs[channel] == inputs[channel])
-				{
-					continue;
-				}
-
-				const std::size_t offset =
-					channel * prepareSpec.maximumBlockSize;
-
-				std::memcpy(
-					nativeOutputs[channel],
-					preservedInputs.data() + offset,
-					frameCount * sizeof(double));
-			}
+			const std::size_t write = state.delayWriteIndex;
+			state.delayLine[write] = sample;
+			const std::size_t currentIndex = write >= delay ? write - delay : write + size - delay;
+			const std::size_t previousIndex = write >= previous ? write - previous : write + size - previous;
+			sample = currentWeight * state.delayLine[currentIndex] + fraction * state.delayLine[previousIndex];
+			state.delayWriteIndex = write + 1 == size ? 0 : write + 1;
 		}
+	}
 
+	static void applyBiquad(const BiquadCoefficients& coefficients, RuntimeStage& state,
+		std::span<double> scratch) noexcept
+	{
+		double state1 = state.biquadState1;
+		double state2 = state.biquadState2;
+		for (double& sample : scratch)
+		{
+			const double output = coefficients.b0 * sample + state1;
+			state1 = coefficients.b1 * sample - coefficients.a1 * output + state2;
+			state2 = coefficients.b2 * sample - coefficients.a2 * output;
+			sample = output;
+		}
+		state.biquadState1 = state1;
+		state.biquadState2 = state2;
+	}
+
+	template<typename Sample>
+	void passThrough(std::span<const Sample* const> inputs, std::span<Sample* const> destinations,
+		const std::vector<Sample>& native, std::size_t frameCount) const noexcept
+	{
+		for (std::size_t channel = 0; channel < inputs.size(); ++channel)
+		{
+			if (targetedChannels[channel] != 0 || destinations[channel] == inputs[channel])
+			{
+				continue;
+			}
+			const std::size_t offset = channel * prepareSpec.maximumBlockSize;
+			std::memcpy(destinations[channel], &native[offset], frameCount * sizeof(Sample));
+		}
+	}
+
+	template<typename Sample>
+	void writeOutputs(std::span<Sample* const> destinations, std::size_t frameCount) noexcept
+	{
 		for (const CompiledOutput& output : outputs)
 		{
-			const std::size_t targetOffset =
-				output.targetChannelIndex *
-				prepareSpec.maximumBlockSize;
-			const double* const originalTarget =
-				preservedInputs.data() + targetOffset;
-
-			if (isFloat)
+			const std::size_t offset = output.targetChannelIndex * prepareSpec.maximumBlockSize;
+			Sample* const destination = destinations[output.targetChannelIndex];
+			for (std::size_t frame = 0; frame < frameCount; ++frame)
 			{
-				float* const converted =
-					floatConversionPlanes.data() + targetOffset;
-
-				for (std::size_t frame = 0; frame < frameCount; ++frame)
+				double value = output.mode == OutputMode::Add ? preservedInputs[offset + frame] : 0.0;
+				for (const CompiledOutputTerm& term : output.terms)
 				{
-					double value =
-						output.mode == OutputMode::Add
-							? originalTarget[frame]
-							: 0.0;
-
-					for (const CompiledOutputTerm& term : output.terms)
-					{
-						value +=
-							runtimePaths[term.sourcePathIndex]
-								.scratch[frame] *
-							term.gainLinear;
-					}
-
-					converted[frame] = static_cast<float>(
-						value * headroom.appliedTrimLinear);
+					value += runtimePaths[term.sourcePathIndex].scratch[frame] * term.gainLinear;
 				}
-
-				std::memcpy(
-					block.floatOutputs()[output.targetChannelIndex],
-					converted,
-					frameCount * sizeof(float));
+				const Sample sample = static_cast<Sample>(value * headroom.appliedTrimLinear);
+				if constexpr (std::is_same_v<Sample, float>)
+					floatConversionPlanes[offset + frame] = sample;
+				else
+					destination[frame] = sample;
 			}
-			else
+			if constexpr (std::is_same_v<Sample, float>)
 			{
-				double* const nativeOutput =
-					block.doubleOutputs()[output.targetChannelIndex];
-
-				for (std::size_t frame = 0; frame < frameCount; ++frame)
-				{
-					double value =
-						output.mode == OutputMode::Add
-							? originalTarget[frame]
-							: 0.0;
-
-					for (const CompiledOutputTerm& term : output.terms)
-					{
-						value +=
-							runtimePaths[term.sourcePathIndex]
-								.scratch[frame] *
-							term.gainLinear;
-					}
-
-					nativeOutput[frame] =
-						value * headroom.appliedTrimLinear;
-				}
+				std::memcpy(destination, &floatConversionPlanes[offset], frameCount * sizeof(float));
 			}
 		}
 	}

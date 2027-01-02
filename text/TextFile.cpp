@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <limits>
 #include <locale>
+#include <string_view>
 #include <vector>
 #include "text/TextFile.h"
 
@@ -67,11 +68,11 @@ bool encode(const std::wstring& value, text::FileEncoding encoding, std::string&
 		if (facet.out(state, &ch, &ch + 1, next, buffer.data(), buffer.data() + buffer.size(), end)
 			!= std::codecvt_base::ok || next != &ch + 1)
 			return false;
-		for (const char* at = buffer.data(); at != end; ++at)
+		for (char byte : std::string_view(buffer.data(), end))
 		{
-			if (*at == '\n')
+			if (byte == '\n')
 				bytes += '\r';
-			bytes += *at;
+			bytes += byte;
 		}
 	}
 	return true;

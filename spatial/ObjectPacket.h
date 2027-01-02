@@ -50,8 +50,9 @@ namespace eapo::spatial
 			uint32_t words[8]{};
 			for (size_t i = 0; i < 8; ++i)
 			{
-				const uint8_t* p = bytes + i * 4;
-				words[i] = p[0] | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
+				const size_t offset = i * 4;
+				words[i] = bytes[offset] | (uint32_t(bytes[offset + 1]) << 8)
+					| (uint32_t(bytes[offset + 2]) << 16) | (uint32_t(bytes[offset + 3]) << 24);
 			}
 			std::memcpy(&record, words, objectRecordBytes);
 		}

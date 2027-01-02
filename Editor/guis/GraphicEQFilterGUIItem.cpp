@@ -19,7 +19,7 @@
 
 #include <QPainter>
 
-#include "Editor/helpers/GUIHelper.h"
+#include "Editor/ColorScheme.h"
 #include "GraphicEQFilterGUIScene.h"
 #include "GraphicEQFilterGUIItem.h"
 
@@ -47,7 +47,7 @@ QPainterPath GraphicEQFilterGUIItem::shape() const
 
 void GraphicEQFilterGUIItem::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget)
 {
-    bool dark = GUIHelper::isDarkMode();
+    bool dark = ColorScheme::isDarkMode();
     painter->setBrush(dark ? Qt::black : Qt::white);
 	if (isSelected())
 		painter->setBrush(QColor(38, 147, 255));

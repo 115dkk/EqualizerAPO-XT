@@ -19,12 +19,10 @@ namespace engineoptions
 		ReloadCrashedPlugins
 	};
 
-	// ignoreConvolutionSilenceValueName / parallelConvolutionValueName.
 	const wchar_t* valueName(Option option) noexcept;
 	// Exact, case-sensitive match on the value name; anything else is nullopt.
 	std::optional<Option> optionNamed(const std::wstring& valueName) noexcept;
 
-	// The state the engine reads (readIgnoreConvolutionSilence / readParallelConvolution).
 	bool read(const IRegistry& registry, Option option) noexcept;
 #ifdef _WIN32
 	bool cpuOptionsDisabledForTests() noexcept;

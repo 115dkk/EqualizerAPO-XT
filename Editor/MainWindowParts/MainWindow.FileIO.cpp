@@ -35,12 +35,10 @@
 #include "Editor/phone/PhoneLayout.h"
 #include "Editor/phone/PhoneMessage.h"
 #include "services/logging/Logging.h"
-#include "Editor/helpers/CrashHandler.h"
+#include "services/diagnostics/CrashHandler.h"
 #include "audio/ChannelLayout.h"
-#include "Editor/helpers/GUIChannelHelper.h"
-#include "Editor/helpers/GUIHelper.h"
 #ifdef Q_OS_WIN
-#include "Editor/helpers/SingleInstance.h"
+#include "Editor/SingleInstance.h"
 #endif
 #include "version.h"
 #include "FilterTable.h"
@@ -96,7 +94,7 @@ void MainWindow::load(QString path)
 	QFileInfo fileInfo(path);
 	FilterTable* filterTable = addTab(fileInfo.fileName(), QDir::toNativeSeparators(fileInfo.absoluteFilePath()), path, lines);
 
-	connect(filterTable, SIGNAL(linesChanged()), this, SLOT(linesChanged()));
+	connect(filterTable, &FilterTable::linesChanged, this, &MainWindow::linesChanged);
 
 	TraceF(L"Loading took %.1f ms", timer.nsecsElapsed() / 1e6);
 

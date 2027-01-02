@@ -40,8 +40,7 @@ bool StageCommand::matchesByDefault(bool instancePreMix, bool instanceCapture, b
 
 bool StageCommand::matches(bool instancePreMix, bool instanceCapture, wstring* matchingStage) const
 {
-	// Matching loop preserved from the engine factory: every selector is
-	// checked, so the last matching one is the one reported.
+	// Check every selector to report the last match.
 	bool result = false;
 	for (const wstring& part : stages)
 	{
@@ -81,8 +80,7 @@ bool StageCommand::parse(const wstring& command, const wstring& parameters, Stag
 	if (command != L"Stage")
 		return false;
 
-	// Tokenizer preserved from the engine factory: trim, lower-case, split on
-	// single spaces (empty parts are skipped, other whitespace is not split).
+	// Split on single spaces only. Other whitespace does not separate stages.
 	out.stages = text::split(text::toLower(text::trim(parameters)), L' ');
 
 	return true;

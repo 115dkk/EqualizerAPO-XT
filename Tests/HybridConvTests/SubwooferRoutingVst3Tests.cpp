@@ -49,11 +49,11 @@ wstring encodeChunk(const std::string& json)
 
 	std::vector<std::uint8_t> bytes(sizeof(magic) + sizeof(length) + json.size());
 	std::memcpy(bytes.data(), &magic, sizeof(magic));
-	std::memcpy(bytes.data() + sizeof(magic), &length, sizeof(length));
+	std::memcpy(&bytes[sizeof(magic)], &length, sizeof(length));
 	if (!json.empty())
 	{
 		std::memcpy(
-			bytes.data() + sizeof(magic) + sizeof(length),
+			&bytes[sizeof(magic) + sizeof(length)],
 			json.data(),
 			json.size());
 	}
@@ -233,7 +233,7 @@ TEST_CASE(SubwooferRoutingVst3Tests, testStateFrame)
 			{
 				if (size > frame.size() - offset)
 					return false;
-				std::memcpy(destination, frame.data() + offset, size);
+				std::memcpy(destination, &frame[offset], size);
 				offset += size;
 				return true;
 			},
@@ -252,7 +252,7 @@ TEST_CASE(SubwooferRoutingVst3Tests, testStateFrame)
 		{
 			if (size > badMagic.size() - badOffset)
 				return false;
-			std::memcpy(destination, badMagic.data() + badOffset, size);
+			std::memcpy(destination, &badMagic[badOffset], size);
 			badOffset += size;
 			return true;
 		},
@@ -266,7 +266,7 @@ TEST_CASE(SubwooferRoutingVst3Tests, testStateFrame)
 		{
 			if (size > shortFrame.size() - shortOffset)
 				return false;
-			std::memcpy(destination, shortFrame.data() + shortOffset, size);
+			std::memcpy(destination, &shortFrame[shortOffset], size);
 			shortOffset += size;
 			return true;
 		},

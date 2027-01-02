@@ -8,24 +8,15 @@
 	The Editor-side vocabulary of every config command, in one table: card
 	identity (descriptor type, badge, accent, title), the badge/picker
 	pictogram, the picker description, and the add-picker template roster
-	with its section grouping and order. Audit #250 B1: this knowledge used
-	to live in four tables that did not know about each other (the card
-	model's ladder and icon maps, the picker's description table, and the
-	sixteen legacy GUI factories' template lists), so adding one filter
-	meant touching them all and creating a legacy factory the UI policy
-	says is frozen. Consumers now pull from here; the legacy factories keep
-	their frozen createFilterGUI role only.
+	with its section grouping and order (audit #250 B1).
 
 	This unit is QtCore-only on purpose: EditorLogicTests compiles it
 	directly, so the roster's completeness (every command has an icon, every
 	template parses as its command, the section order is the intended one)
 	is asserted as data instead of discovered in the field.
 
-	Translation contexts are pinned per string to wherever the string lived
-	before the catalog existed (factory class contexts, "FilterCardModel",
-	"FilterPickerView"), so every already-translated string keeps its
-	translation. The QT_TRANSLATE_NOOP + QCoreApplication::translate pair is
-	the same pattern FilterPickerView's description table already used.
+	Keep each template translation in its own context: identical section
+	names can have different translations.
 */
 
 #pragma once
@@ -37,7 +28,7 @@
 namespace FilterCommandCatalog
 {
 // One row per command keyword the Editor decorates. `keyword` is the
-// engine's canonical spelling (FilterFactoryRegistry), plus the Editor-only
+// engine's canonical spelling (config::canonicalCommand), plus the Editor-only
 // "#" pseudo-command for pure comment lines.
 struct CommandEntry
 {
@@ -68,7 +59,7 @@ struct CommandEntry
 };
 
 // The biquad response-type vocabulary: pictogram and description per type
-// code. Badge matching uses startsWith so the factory's long spellings fold
+// code. Badge matching uses startsWith so the command's long spellings fold
 // onto the eight glyphs (LPQ rides with LP, LSC with LS, PEQ/MODAL fall
 // through to the PK default).
 struct BiquadCurveEntry
@@ -121,7 +112,7 @@ const QList<BiquadCurveEntry>& biquadCurves();
 
 // List order determines both the sections and the entries within them, so
 // the add picker shows Convolution before MultiConvolution regardless of
-// factory registration or link order.
+// link order.
 const QList<TemplateEntry>& pickerTemplates();
 
 QString iconResource(const char* baseName);

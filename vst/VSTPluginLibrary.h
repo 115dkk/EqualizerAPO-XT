@@ -19,11 +19,13 @@
 
 #pragma once
 
+#include <atomic>
 #include <memory>
 #include <queue>
 #include <string>
 #include <unordered_map>
 #include "AbstractLibrary.h"
+#include "FaultQuarantine.h"
 // aeffectx.h for the VST2 entry-point signature and the two base VST3 headers for
 // the factory this class owns. It deliberately does not include
 // VSTPluginInstance.h: nothing here refers to an instance.
@@ -43,7 +45,6 @@ public:
 	{
 		std::shared_ptr<VSTPluginLibrary> library;
 		InitializeResult status = InitializeResult::LoadingFailed;
-		bool faulted = false;
 		bool succeeded() const { return AbstractLibrary::succeeded(status); }
 	};
 	// Gets the shared library, initializes it and retains a successful load
@@ -66,11 +67,16 @@ public:
 	// host uses it to recognize upmixer-type plugins whose input bus must
 	// stay stereo while the output bus spans the device.
 	const std::string& getVST3SubCategories() const;
+	// An instance was left behind unreleased. Its objects, and any thread it
+	// still has, live in the module: it stays mapped for the rest of the
+	// process, and neither its factory nor ExitDll is called again.
+	void abandon() noexcept { abandoned.store(true, std::memory_order_release); }
+	bool isAbandoned() const noexcept { return abandoned.load(std::memory_order_acquire); }
 
 protected:
 	bool loadFunctions() override;
-	InitializeResult customInitialize() override;
-	void customUninitialize() noexcept override;
+	InitializeResult customInitialize(const JudgedPath& path) override;
+	bool customUninitialize() noexcept override;
 
 private:
 	using AbstractLibrary::initialize;
@@ -86,7 +92,7 @@ private:
 	};
 
 	VSTPluginLibrary(const std::wstring& libPath);
-	void releasePluginFactory() noexcept;
+	bool releasePluginFactory() noexcept;
 	static std::wstring resolveVST3ModulePath(const std::wstring& libPath);
 	static std::unordered_map<std::wstring, std::weak_ptr<VSTPluginLibrary>> instanceMap;
 	static std::wstring defaultPluginPath;
@@ -111,6 +117,8 @@ private:
 	vst3ModuleEntryFunc InitDll = nullptr;
 	vst3ModuleEntryFunc ExitDll = nullptr;
 	bool vst3ModuleInitialized = false;
+	vst::FaultKey moduleKey;
+	std::atomic<bool> abandoned{false};
 	Steinberg::PClassInfo vst3ClassInfo;
 	std::string vst3SubCategories;
 };

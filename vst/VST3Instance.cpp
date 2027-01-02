@@ -218,6 +218,8 @@ void VST3Instance::detachImpl()
 		vst3HostContext->detach();
 	vst3ViewAttached = false;
 	vst3View.take();
+	// The window itself goes with the instance, on the thread that created it.
+	silenceEditorWindows(vst3EditorHostWindow.get());
 	vst3Lifecycle.clearInterfaces();
 	vst3ComponentConnection.take();
 	vst3ControllerConnection.take();
@@ -226,50 +228,45 @@ void VST3Instance::detachImpl()
 	vst3Component.take();
 }
 
-void VST3Instance::releaseVST3()
+bool VST3Instance::releasePlugin()
 {
 	clearCallbacks();
-	stopEditing();
-	stopProcessingSafely();
+	if (!stopEditingSafely() || !stopProcessingSafely())
+		return false;
 
 	// From here on nothing the plug-in calls through the host context may
 	// reach this instance: not during terminate below, and not later through
 	// a reference the plug-in kept (audit #348 TD-48).
 	if (vst3HostContext != NULL)
 		vst3HostContext->detach();
-	if (vst3Controller != NULL)
-		vst3Controller->setComponentHandler(NULL);
-
-	if (vst3ComponentConnection != NULL && vst3ControllerConnection != NULL)
-	{
-		vst3ComponentConnection->disconnect(vst3ControllerConnection);
-		vst3ControllerConnection->disconnect(vst3ComponentConnection);
-	}
-	if (vst3ComponentConnection != NULL)
+	// Nothing in here may need unwinding. IPtr::reset() releases before it
+	// forgets the pointer, so after a fault detachImpl() still finds the object
+	// that died and everything behind it, and drops them without a call.
+	if (!leavePlugin(L"release", [&] {
+		if (vst3Controller != NULL)
+			vst3Controller->setComponentHandler(NULL);
+		if (vst3ComponentConnection != NULL && vst3ControllerConnection != NULL)
+		{
+			vst3ComponentConnection->disconnect(vst3ControllerConnection);
+			vst3ControllerConnection->disconnect(vst3ComponentConnection);
+		}
 		vst3ComponentConnection.reset();
-	if (vst3ControllerConnection != NULL)
 		vst3ControllerConnection.reset();
-	vst3Lifecycle.clearInterfaces();
-	if (vst3Controller != NULL)
-	{
+		vst3Lifecycle.clearInterfaces();
 		// A controller obtained from the component object is terminated once,
 		// through the component below.
-		if (vst3ControllerInitializedSeparately)
+		if (vst3Controller != NULL && vst3ControllerInitializedSeparately)
 			vst3Controller->terminate();
 		vst3Controller.reset();
-	}
-	vst3ControllerInitializedSeparately = false;
-	if (vst3Processor != NULL)
 		vst3Processor.reset();
-	if (vst3Component != NULL)
-	{
-		if (vst3ComponentInitialized)
+		if (vst3Component != NULL && vst3ComponentInitialized)
 			vst3Component->terminate();
 		vst3Component.reset();
-	}
+	}))
+		return false;
+	vst3ControllerInitializedSeparately = false;
 	vst3ComponentInitialized = false;
-	if (vst3HostContext != NULL)
-		vst3HostContext.reset();
+	vst3HostContext.reset();
 
 	vst3InputArrangement = SpeakerArr::kEmpty;
 	vst3OutputArrangement = SpeakerArr::kEmpty;
@@ -277,6 +274,7 @@ void VST3Instance::releaseVST3()
 	vst3OutputChannelNameHints.clear();
 	inputMapping.clear();
 	outputMapping.clear();
+	return true;
 }
 
 void VST3Instance::configureVST3Buses(int requestedChannelCount,

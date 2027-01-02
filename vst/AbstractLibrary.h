@@ -62,8 +62,10 @@ public:
 
 protected:
 	virtual bool loadFunctions() = 0;
-	virtual InitializeResult customInitialize();
-	virtual void customUninitialize() noexcept;
+	virtual InitializeResult customInitialize(const JudgedPath& path);
+	// False when the module's own unload code crashed. It is then left mapped:
+	// unloading it would run more of that code.
+	virtual bool customUninitialize() noexcept;
 
 	winutil::UniqueModule module;
 

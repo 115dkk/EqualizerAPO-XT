@@ -71,9 +71,22 @@ Describe "Claude plug-in" {
     }
 
     It "ships the program built from the current source" {
-        # Build-PluginLauncher.ps1 writes both files.
-        $recorded = (Get-Content (Join-Path $Repo "ConfigCheck\PluginLauncher\built-from.txt")).Trim()
-        & (Join-Path $PSScriptRoot "..\Build-PluginLauncher.ps1") -WorkspaceRoot $Repo -HashOnly | Should -Be $recorded
+        $build = Join-Path $PSScriptRoot "..\Build-PluginLauncher.ps1"
+        $recorded = Get-Content (Join-Path $Repo "ConfigCheck\PluginLauncher\built-from.txt") -Raw | ConvertFrom-StringData
+        & $build -WorkspaceRoot $Repo -HashOnly | Should -Be $recorded.Source
+        (Get-FileHash $Program -Algorithm SHA256).Hash | Should -Be $recorded.Program
+        $recorded.Compiler | Should -Match '^\d+\.\d+\.\d+\.\d+$'
+        if ($IsWindows) {
+            $version = & pwsh -NoProfile -File $build -CompilerVersionOnly | Select-Object -Last 1
+            $LASTEXITCODE | Should -Be 0
+            $version | Should -Match '^\d+\.\d+\.\d+\.\d+$'
+            if ($version -eq $recorded.Compiler) {
+                & pwsh -NoProfile -File $build -WorkspaceRoot $Repo -OutputRoot $TestDrive
+                $LASTEXITCODE | Should -Be 0
+                $rebuilt = Join-Path $TestDrive "ConfigCheck\claude-plugin\programs\eqapo-xt.exe"
+                (Get-FileHash $rebuilt -Algorithm SHA256).Hash | Should -Be $recorded.Program
+            }
+        }
     }
 
     It "does nothing on a computer without the equalizer" -Skip:(-not $IsWindows -or (Test-Path "HKLM:\SOFTWARE\EqualizerAPO")) {

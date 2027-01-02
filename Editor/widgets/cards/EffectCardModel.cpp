@@ -198,6 +198,8 @@ double acceptable(Id id, double value)
 		return std::clamp(value, -LevelLimitDb, LevelLimitDb);
 	case Id::Ratio:
 		return std::max(value, 1.0);
+	case Id::Compression:
+		return std::clamp(value, 0.0, 100.0);
 	case Id::Frequency:
 		return value <= 0.0 ? LowestFrequency : value;
 	default:
@@ -288,6 +290,13 @@ bool EffectCardModel::setValue(EffectParameterId id, double value)
 	if (!std::isfinite(value))
 		return false;
 	value = acceptable(id, value);
+	if (const auto* bass = std::get_if<BassShapeCommand>(&current); bass && id == Id::Amount)
+	{
+		auto candidate = *bass;
+		candidate.amountPercent = value;
+		if (!candidate.boostInRange())
+			return false;
+	}
 	return std::visit([this, id, value](auto& command) {
 		double& target = command.*fieldOf(command, id);
 		const bool changed = target != value;
@@ -318,6 +327,10 @@ bool EffectCardModel::setMode(BassShapeCommand::Mode mode)
 {
 	BassShapeCommand* bass = std::get_if<BassShapeCommand>(&current);
 	if (bass == nullptr)
+		return false;
+	auto candidate = *bass;
+	candidate.mode = mode;
+	if (!candidate.boostInRange())
 		return false;
 	const bool changed = bass->mode != mode;
 	bass->mode = mode;

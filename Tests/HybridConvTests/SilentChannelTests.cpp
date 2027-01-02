@@ -69,7 +69,7 @@ std::vector<double> render(const std::vector<double>& impulse, int blockLength,
 			value = sounding[block] ? nextRandom(random) : 0.0;
 		hcPutPartitioned(&filter, input.data());
 		hcProcessPartitioned(&filter);
-		hcGetPartitioned(&filter, output.data() + block * length);
+		hcGetPartitioned(&filter, &output[block * length]);
 	}
 	hcClosePartitioned(&filter);
 	return output;
@@ -147,7 +147,7 @@ TEST_CASE(SilentChannelTests, testConvolverGapsChangeNoSample)
 		const std::string name = std::to_string(shape.impulseLength) + " taps in blocks of "
 			+ std::to_string(shape.blockLength);
 		harness.expectEqual(mismatches, size_t{0}, name + ": gaps change no sample");
-		harness.expectTrue(silence::isDigital(actual.data() + actual.size() - shape.blockLength,
+		harness.expectTrue(silence::isDigital(&actual[actual.size() - shape.blockLength],
 			static_cast<size_t>(shape.blockLength)), name + ": the output ends in exact zeros");
 	}
 }

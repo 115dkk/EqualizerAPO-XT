@@ -50,7 +50,6 @@
 #include "EditorGateArguments.h"
 #include "EditorGates.h"
 #include "MainWindow.h"
-#include "SkinManager.h"
 #include "import/LegacyMigration.h"
 #include "vst/PluginResidency.h"
 #include "services/logging/Logging.h"
@@ -76,14 +75,13 @@
 #include "dsp/FftwPlanningPolicy.h"
 #include "version.h"
 #include "services/app/QtAppBootstrap.h"
-#include "Editor/helpers/CrashHandler.h"
-#include "Editor/helpers/GUIHelper.h"
-#include "Editor/helpers/BackgroundProbe.h"
-#include "Editor/helpers/PluginLoadQueue.h"
-#include "Editor/helpers/PluginUiThreadBridge.h"
-#include "Editor/helpers/SingleInstance.h"
+#include "services/diagnostics/CrashHandler.h"
+#include "Editor/widgets/cards/BackgroundProbe.h"
+#include "Editor/vst/PluginLoadQueue.h"
+#include "Editor/vst/PluginUiThreadBridge.h"
+#include "Editor/SingleInstance.h"
 #include <QScopeGuard>
-#include "Editor/helpers/SpinBoxEditFieldFix.h"
+#include "Editor/widgets/SpinBoxEditFieldFix.h"
 #include "services/settings/EditorSettings.h"
 #include "Editor/skins/SkinThemeData.h"
 
@@ -351,9 +349,7 @@ void launchDeviceSelector(const std::wstring& exeDir)
 	const std::wstring deviceSelector = pathutil::joinPath(exeDir, L"DeviceSelector.exe");
 
 	HINSTANCE result = ShellExecuteW(nullptr, L"open", deviceSelector.c_str(), L"/i", exeDir.c_str(), SW_SHOWNORMAL);
-	// The Editor is a GUI-subsystem program, so the stderr line this used to
-	// write went nowhere and a first run that never opened the Device Selector
-	// left no trace (audit #348 TD-49).
+	// A GUI launch has no console for stderr (audit #348 TD-49).
 	if (reinterpret_cast<INT_PTR>(result) <= 32)
 	{
 		const DWORD gle = GetLastError();
@@ -374,9 +370,7 @@ int main(int argc, char* argv[])
 	// and APO removal from devices. Otherwise hook messages can end up in
 	// %TEMP%\EqualizerAPO.log. Under elevation, both %LOCALAPPDATA% and
 	// %TEMP% belong to the elevated account.
-	if (!Logging::useUserFile(L"Editor.log", true, false, false))
-		Logging::useDefaultApoLog();
-	QtAppBootstrap::installMessageHandler();
+	QtAppBootstrap::startLogging(L"Editor.log", Logging::Rotation::AtStartup, true);
 
 	int hookResult = handleVelopackHook(argc, argv);
 	if (hookResult >= 0)
@@ -498,8 +492,7 @@ int main(int argc, char* argv[])
 	// High-DPI: let Qt scale the whole UI by the monitor's device pixel ratio,
 	// so the code's pixel values need no DPI factor of their own; Qt's device
 	// pixel ratio is then the single scaling source and we avoid double
-	// scaling (the GUIHelper::scale helpers were identities under this and are
-	// gone, audit #348 F7). AA_Use96Dpi sets the DPI of fonts with no paint
+	// scaling (audit #348 F7). AA_Use96Dpi sets the DPI of fonts with no paint
 	// device, pixmaps and images to 96; a widget resolves point sizes at its
 	// screen's logical DPI, which is 96 on Windows. On Android, where it is
 	// 72, mainUnix.cpp (the entry point there) installs PointSizeDpi for the
@@ -584,22 +577,9 @@ int main(int argc, char* argv[])
 		}
 
 		QSettings settings = EditorSettings::openStore();
-		if (legacyEditorMode)
-		{
-			SkinManager::instance()->applyHeritage();
-		}
-		else
-		{
-			const EditorSettings::SkinChoice choice = EditorSettings::readSkinChoice(settings, GUIHelper::isSystemDarkMode());
-			// applySkin also derives the application palette from the tokens.
-			SkinManager::instance()->applySkin(choice.id, choice.dark);
-		}
-
-		QtAppBootstrap::applyUserLocale();
-
 		QTranslator qtTranslator;
 		QTranslator editorTranslator;
-		QtAppBootstrap::installTranslators(application, QStringLiteral("Editor"), qtTranslator, editorTranslator);
+		QtAppBootstrap::startEditor(application, settings, legacyEditorMode, qtTranslator, editorTranslator);
 
 		// HKLM ConfigPath, else the stable XT config root, else the working
 		// directory: the same rule the file dialog's sidebar uses.

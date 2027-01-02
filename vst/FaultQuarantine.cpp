@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <map>
 #include <mutex>
+#include <set>
 #include <span>
 #include <string_view>
 #include <tuple>
@@ -27,6 +28,7 @@ struct Quarantine
 {
 	std::mutex mutex;
 	std::map<FaultKey, std::shared_ptr<std::atomic_bool>> flags;
+	std::set<FaultKey> modules;
 
 	// The caller holds mutex. Allocate before inserting so a failed allocation
 	// cannot leave a null flag in the map.
@@ -112,6 +114,8 @@ bool FaultKey::quarantined() const
 {
 	auto& cache = quarantine();
 	std::lock_guard lock(cache.mutex);
+	if (!cache.modules.empty() && cache.modules.contains(moduleOnly()))
+		return true;
 	const auto it = cache.flags.find(*this);
 	return it != cache.flags.end() && it->second->load(std::memory_order_relaxed);
 }
@@ -152,6 +156,29 @@ void FaultKey::record() const noexcept
 	catch (...)
 	{
 		// Teardown must still abandon the instance if the cache cannot grow.
+	}
+}
+
+FaultKey FaultKey::moduleOnly() const
+{
+	FaultKey key = *this;
+	key.state = 0;
+	return key;
+}
+
+void FaultKey::recordModule() const noexcept
+{
+	if (empty())
+		return;
+	try
+	{
+		auto& cache = quarantine();
+		std::lock_guard lock(cache.mutex);
+		cache.modules.insert(moduleOnly());
+	}
+	catch (...)
+	{
+		// The module must still be abandoned if the cache cannot grow.
 	}
 }
 }

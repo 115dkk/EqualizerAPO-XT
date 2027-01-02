@@ -82,18 +82,8 @@ rm -f "$stamp"
 
 source_archive="$cache/${QT_SOURCE_URL##*/}"
 mkdir -p "$cache"
-if [[ ! -f "$source_archive" ]]; then
-    curl --fail --location --retry 3 --user-agent 'EqualizerAPO-XT-dependency-fetcher' \
-        --output "$source_archive.part" "$QT_SOURCE_URL"
-    mv "$source_archive.part" "$source_archive"
-fi
-actual=$(sha256sum "$source_archive" | cut -d' ' -f1)
-if [[ "$actual" != "$QT_SOURCE_SHA256" ]]; then
-    echo "SHA-256 mismatch for ${source_archive##*/}" >&2
-    echo "expected: $QT_SOURCE_SHA256" >&2
-    echo "actual:   $actual" >&2
-    exit 1
-fi
+. "$script_dir/fetch.sh"
+fetch "${source_archive##*/}" "$QT_SOURCE_URL" "$QT_SOURCE_SHA256"
 
 rm -rf "$work"
 mkdir -p "$work/build"

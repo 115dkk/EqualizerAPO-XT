@@ -12,15 +12,24 @@ param(
 $ErrorActionPreference = "Stop"
 Import-Module (Join-Path $PSScriptRoot "ReleaseAssets.psm1") -Force
 
+$release = $null
+$everyAsset = @($AssetNames)
 if (-not $PSBoundParameters.ContainsKey("AssetNames")) {
-    $releaseJson = gh release view $Tag --repo $Repository --json assets,body 2>$null
+    $releaseJson = gh release view $Tag --repo $Repository --json assets,body,isPrerelease,isDraft 2>&1
     if ($LASTEXITCODE -eq 0) {
         $release = $releaseJson | ConvertFrom-Json
-        $AssetNames = @($release.assets.name)
+        # GitHub keeps the entry of an upload that broke off, in the state
+        # "starter": the name is there and the file is not.
+        $everyAsset = @($release.assets.name)
+        $AssetNames = @($release.assets | Where-Object state -eq "uploaded" | ForEach-Object name)
         $ReleaseNotes = [string]$release.body
         $releaseExists = $true
     }
     else {
+        $message = ($releaseJson -join "`n").Trim()
+        if ($message -cne 'release not found') {
+            throw "gh release view $Tag failed ($LASTEXITCODE): $message"
+        }
         $global:LASTEXITCODE = 0
         $AssetNames = @()
         $ReleaseNotes = ""
@@ -41,18 +50,28 @@ foreach ($channel in @($manifest.Variants.Channel)) {
     }
 }
 
+# What a broken upload left of a missing channel. vpk uploads a channel whole
+# and GitHub refuses a name the release already has, so these go first.
+$staleAssets = @(foreach ($channel in $missingChannels) {
+    $everyAsset | Where-Object { $_ -and (Test-ChannelAssetName -Channel $channel -Name $_) }
+})
+
 $sourceName = Get-SourceZipAssetName -PackVersion $PackVersion
 $needsSource = $AssetNames -notcontains $sourceName
 $needsInstaller = $AssetNames -notcontains (Get-UniversalSetupAssetName)
 $releaseShapeChanged = $missingChannels.Count -gt 0 -or $needsSource -or $needsInstaller
 $needsChecksums = $releaseShapeChanged -or $AssetNames -notcontains (Get-ChecksumsAssetName)
 $needsNotes = $releaseShapeChanged -or [string]::IsNullOrWhiteSpace($ReleaseNotes)
-$complete = -not $needsChecksums -and -not $needsNotes
+$ready = -not $needsChecksums -and -not $needsNotes
 
 $plan = [pscustomobject]@{
     ReleaseExists  = $releaseExists
-    Complete       = $complete
+    Ready          = $ready
+    Complete       = $ready -and -not ($release.isPrerelease -or $release.isDraft)
+    IsPrerelease   = [bool]$release.isPrerelease
+    IsDraft        = [bool]$release.isDraft
     MissingChannels = @($missingChannels)
+    StaleAssets    = $staleAssets
     NeedsSource    = $needsSource
     NeedsInstaller = $needsInstaller
     NeedsChecksums = $needsChecksums

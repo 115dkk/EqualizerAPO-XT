@@ -111,25 +111,26 @@
     <ClCompile Include="VSTRowDocumentTests.cpp" />
     <ClCompile Include="VSTAutomatedReadTests.cpp" />
     <ClCompile Include="VSTPanelIntentTests.cpp" />
+    <ClCompile Include="VSTPluginSessionLogicTests.cpp" />
     <ClCompile Include="VstPanelCrashMarkerTests.cpp" />
     <ClCompile Include="VSTBusVerdictTests.cpp" />
     <ClCompile Include="MainWindowStateTests.cpp" />
     <ClCompile Include="SingleInstanceTests.cpp" />
-    <ClCompile Include="..\..\Editor\helpers\SingleInstance.cpp" />
-    <ClInclude Include="..\..\Editor\helpers\SingleInstance.h" />
+    <ClCompile Include="..\..\Editor\SingleInstance.cpp" />
+    <ClInclude Include="..\..\Editor\SingleInstance.h" />
     <ClCompile Include="TroubleshootingNoticesTests.cpp" />
-    <ClInclude Include="..\..\Editor\helpers\TroubleshootingNotices.h" />
+    <ClInclude Include="..\..\Editor\diagnostics\TroubleshootingNotices.h" />
     <ClCompile Include="PanelMonitorGateTests.cpp" />
     <ClCompile Include="PluginUiThreadBridgeTests.cpp" />
     <ClCompile Include="PluginLoadQueueTests.cpp" />
-    <ClCompile Include="..\..\Editor\helpers\PluginUiThreadBridge.cpp" />
-    <ClCompile Include="..\..\Editor\helpers\PluginLoadQueue.cpp">
+    <ClCompile Include="..\..\Editor\vst\PluginUiThreadBridge.cpp" />
+    <ClCompile Include="..\..\Editor\vst\PluginLoadQueue.cpp">
       <AdditionalIncludeDirectories>@(QtPrivateHeader->'%(RootDir)%(Directory)..\..');@(QtPrivateHeader->'%(RootDir)%(Directory)..');%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
-    <ClCompile Include="..\..\Editor\helpers\BackgroundProbe.cpp" />
+    <ClCompile Include="..\..\Editor\widgets\cards\BackgroundProbe.cpp" />
     <ClCompile Include="InfrastructureTests.cpp" />
     <ClCompile Include="..\..\Editor\EditorGateArguments.cpp" />
-    <ClCompile Include="..\..\Editor\helpers\CrashHandler.cpp" />
+    <ClCompile Include="..\..\services\diagnostics\CrashHandler.cpp" />
     <ClCompile Include="FilterCardModelTests.cpp" />
     <ClCompile Include="FilterListModelTests.cpp" />
     <ClCompile Include="CommandRowFactsTests.cpp" />
@@ -155,8 +156,8 @@
     <ClCompile Include="HoverProgressTests.cpp" />
     <ClCompile Include="..\..\platform\qt\HoverProgress.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\FilterLineCard.cpp" />
-    <ClCompile Include="..\..\Editor\widgets\cards\FilterCardEditorRegistry.cpp" />
-    <ClCompile Include="..\..\Editor\widgets\cards\FilterCardEditorFactory.cpp" />
+    <ClCompile Include="..\..\Editor\widgets\cards\CardSelection.cpp" />
+    <ClCompile Include="..\..\Editor\widgets\cards\SubwooferRoutingCardState.cpp" />
     <ClCompile Include="..\..\Editor\widgets\subwooferrouting\SubwooferRoutingUiState.cpp" />
     <ClCompile Include="..\..\Editor\widgets\subwooferrouting\SubwooferRoutingStateReads.cpp" />
     <ClCompile Include="..\..\Editor\widgets\subwooferrouting\SubwooferRoutingDefaults.cpp" />
@@ -168,6 +169,7 @@
     <ClCompile Include="..\..\services\update\UpdateSession.cpp" />
     <ClCompile Include="..\..\services\update\UpdateLeftovers.cpp" />
     <ClCompile Include="..\..\Editor\ConfigFileCodec.cpp" />
+    <ClCompile Include="..\..\Editor\ConfigFileCodecWindows.cpp" />
     <ClCompile Include="..\..\Editor\analysis\AnalysisResponse.cpp" />
     <ClCompile Include="..\..\Editor\analysis\AnalysisRequestFence.cpp" />
     <ClCompile Include="..\..\Editor\analysis\ImpulseMeasurement.cpp" />
@@ -186,9 +188,9 @@
     <!-- AudioEngineAccess is an executable-side source (Editor/DeviceSelector),
          not a Common.lib member. InstallSources.props below supplies it because
          the chunk-scan helper's readability filter calls it. -->
-    <ClCompile Include="..\..\Editor\helpers\VstChunkScan.cpp" />
-    <ClCompile Include="..\..\Editor\helpers\VstChunkState.cpp" />
-    <ClCompile Include="..\..\Editor\helpers\VstPanelCrashMarker.cpp" />
+    <ClCompile Include="..\..\Editor\vst\VstChunkScan.cpp" />
+    <ClCompile Include="..\..\Editor\vst\VstChunkState.cpp" />
+    <ClCompile Include="..\..\Editor\vst\VstPanelCrashMarker.cpp" />
     <ClCompile Include="..\..\Editor\widgets\FilterCardModel.cpp" />
     <ClCompile Include="..\..\Editor\widgets\FilterRowGuiPolicy.cpp" />
     <ClCompile Include="..\..\Editor\widgets\CommandRowFacts.cpp" />
@@ -211,6 +213,8 @@
     <ClCompile Include="..\..\Editor\widgets\cards\VSTSlotFillModel.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\VSTRowDocument.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\VSTPanelIntent.cpp" />
+    <ClCompile Include="..\..\Editor\widgets\cards\VSTPluginStatus.cpp" />
+    <ClCompile Include="..\..\Editor\widgets\cards\VSTLibraryReplacement.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\VSTBusVerdict.cpp" />
     <ClCompile Include="..\..\Editor\analysis\AnalysisPanelState.cpp" />
     <ClCompile Include="..\..\Editor\widgets\DeviceFormatBadgeState.cpp" />
@@ -251,12 +255,12 @@
     <ClInclude Include="..\..\services\security\ConfigDirectoryHandles.h" />
     <ClInclude Include="..\..\Editor\skins\SkinThemeData.h" />
     <ClInclude Include="..\..\Editor\import\ImportManifest.h" />
-    <ClInclude Include="..\..\Editor\helpers\PluginUiThreadBridge.h" />
-    <ClInclude Include="..\..\Editor\helpers\PluginLoadQueue.h" />
-    <ClInclude Include="..\..\Editor\helpers\BackgroundProbe.h" />
-    <ClInclude Include="..\..\Editor\helpers\VstChunkScan.h" />
-    <ClInclude Include="..\..\Editor\helpers\VstChunkState.h" />
-    <ClInclude Include="..\..\Editor\helpers\VstPanelCrashMarker.h" />
+    <ClInclude Include="..\..\Editor\vst\PluginUiThreadBridge.h" />
+    <ClInclude Include="..\..\Editor\vst\PluginLoadQueue.h" />
+    <ClInclude Include="..\..\Editor\widgets\cards\BackgroundProbe.h" />
+    <ClInclude Include="..\..\Editor\vst\VstChunkScan.h" />
+    <ClInclude Include="..\..\Editor\vst\VstChunkState.h" />
+    <ClInclude Include="..\..\Editor\vst\VstPanelCrashMarker.h" />
     <ClInclude Include="..\..\Installer\AutoInstallerLogic.h" />
     <ClInclude Include="..\..\Installer\InstallerUiModel.h" />
     <ClInclude Include="..\..\Editor\widgets\FilterCardModel.h" />
@@ -279,6 +283,8 @@
     <ClInclude Include="..\..\Editor\widgets\cards\IrRateVerdict.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\VSTAutomatedRead.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\VSTPanelIntent.h" />
+    <ClInclude Include="..\..\Editor\widgets\cards\VSTPluginStatus.h" />
+    <ClInclude Include="..\..\Editor\widgets\cards\VSTLibraryReplacement.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\VSTBusVerdict.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\DitherCardModel.h" />
     <ClInclude Include="..\..\Editor\widgets\cards\LogKnobScale.h" />
@@ -299,7 +305,7 @@
     <ClInclude Include="..\..\platform\windows\ThreadWait.h" />
     <ClInclude Include="..\..\filters\BiQuadCommand.h" />
     <ClInclude Include="..\..\filters\ChannelCommand.h" />
-    <ClInclude Include="..\..\filters\FilterFactoryRegistry.h" />
+    <ClInclude Include="..\..\filters\ConfigCommands.h" />
     <ClInclude Include="EditorLogicTestSupport.h" />
     <ClInclude Include="SkinSheets.h" />
     <ClInclude Include="..\..\Editor\analysis\AnalysisRequestFence.h" />

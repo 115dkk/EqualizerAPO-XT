@@ -6,9 +6,7 @@
 
 #include "ReadBack.h"
 
-#include <cwchar>
 #include <cwctype>
-#include <iterator>
 #include <map>
 #include <set>
 #include <string_view>
@@ -17,7 +15,7 @@
 #include "filters/BiQuadCommand.h"
 #include "filters/CopyCommand.h"
 #include "filters/DelayCommand.h"
-#include "filters/FilterFactoryRegistry.h"
+#include "filters/ConfigCommands.h"
 #include "filters/GraphicEQCommand.h"
 #include "filters/IIRCommand.h"
 #include "filters/PreampCommand.h"
@@ -35,19 +33,17 @@ using std::vector;
 using std::wstring;
 using std::wstring_view;
 
-// Match the precision of the command writers. In particular, converting a
-// coefficient to six significant digits is not evidence of a discarded word.
-wstring number(double value)
+// The writers checked here round to six digits; a rounded coefficient
+// is not evidence of a discarded word.
+wstring rounded(double value)
 {
-	wchar_t buffer[64] = {};
-	std::swprintf(buffer, std::size(buffer), L"%g", value == 0 ? 0.0 : value);
-	return buffer;
+	return text::number(value == 0 ? 0.0 : value, 6);
 }
 
 wstring comparisonKey(const wstring& word)
 {
 	if (const auto value = numeric_text::parseNumber(word))
-		return number(*value);
+		return rounded(*value);
 	return word;
 }
 
@@ -277,7 +273,7 @@ wstring assignmentKey(const Assignment& assignment)
 		first = false;
 		if (term.channel.empty() || term.isDecibel || term.factor != 1.0)
 		{
-			result += number(term.factor);
+			result += rounded(term.factor);
 			if (term.isDecibel)
 				result += L"dB";
 			if (!term.channel.empty())
@@ -338,18 +334,18 @@ wstring biquadReading(const BiQuadCommand& parsed, const wstring& type)
 	const bool shelf = parsed.type == BiQuad::LOW_SHELF || parsed.type == BiQuad::HIGH_SHELF;
 	wstring reading = L"ON " + type;
 	if (shelf && parsed.isBandwidthOrS)
-		reading += L" " + number(parsed.bandwidthOrQOrS * 12) + L" dB";
-	reading += L" Fc " + number(parsed.freq) + L" Hz";
+		reading += L" " + rounded(parsed.bandwidthOrQOrS * 12) + L" dB";
+	reading += L" Fc " + rounded(parsed.freq) + L" Hz";
 	if (shelf || parsed.type == BiQuad::PEAKING)
-		reading += L" Gain " + number(parsed.dbGain) + L" dB";
+		reading += L" Gain " + rounded(parsed.dbGain) + L" dB";
 	if (parsed.type == BiQuad::ALL_PASS_1)
 		reading += L" Order 1";
 	else
 	{
 		if (!parsed.isBandwidthOrS)
-			reading += L" Q " + number(parsed.bandwidthOrQOrS);
+			reading += L" Q " + rounded(parsed.bandwidthOrQOrS);
 		else if (!shelf)
-			reading += L" BW Oct " + number(parsed.bandwidthOrQOrS);
+			reading += L" BW Oct " + rounded(parsed.bandwidthOrQOrS);
 		if (parsed.orderWasExplicit)
 			reading += L" Order 2";
 	}
@@ -361,16 +357,16 @@ void compareFrequency(wstring& token, const BiQuadCommand& parsed, bool decimalC
 	const size_t point = token.find(L'.');
 	const size_t comma = token.find(L',');
 	if (point != wstring::npos && comma != wstring::npos)
-		notes.push_back(L"The engine reads \"" + token.substr(0, 80) + L"\" as " + number(parsed.freq)
+		notes.push_back(L"The engine reads \"" + token.substr(0, 80) + L"\" as " + rounded(parsed.freq)
 			+ L" Hz. Use just one decimal mark and no thousands separator.");
 	else if (token.size() >= 5 && token[token.size() - 4] == L'.' && !decimalComma
 		&& token.find_first_of(L"eE") == wstring::npos)
 		notes.push_back(L"The point in \"" + token.substr(0, 80) + L"\" separates thousands, so the engine reads "
-			+ number(parsed.freq) + L" Hz. Use more or fewer than three decimal places.");
+			+ rounded(parsed.freq) + L" Hz. Use more or fewer than three decimal places.");
 	else if (!numeric_text::parseNumber(token))
 		return;
 	// getFreq applies the same thousands rule after replacing a decimal comma.
-	token = number(parsed.freq);
+	token = rounded(parsed.freq);
 }
 
 optional<ReadBack> filter(const wstring& parameters, const ReadBackContext& context)
@@ -485,7 +481,7 @@ ReadBackCoverage readBackCoverage(const std::wstring& canonicalCommand)
 std::optional<ReadBack> readBack(const std::wstring& command, const std::wstring& parameters,
 	const ReadBackContext& context)
 {
-	const auto it = readers().find(FilterFactoryRegistry::canonicalCommand(command));
+	const auto it = readers().find(config::canonicalCommand(command));
 	if (it == readers().end() || !it->second)
 		return {};
 	const auto full = it->second(parameters, context);

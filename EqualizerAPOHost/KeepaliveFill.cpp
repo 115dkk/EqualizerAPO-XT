@@ -58,11 +58,11 @@ void fillKeepalive(BYTE* data, UINT32 frames, const WAVEFORMATEX& format, bool d
 	{
 		const double first = uniform(rngState);
 		const double noise = (first - uniform(rngState)) * 1e-5;
-		BYTE* target = data + i * bytes;
+		const size_t offset = i * bytes;
 		if (sample.floating)
 		{
 			const float value = static_cast<float>(noise);
-			std::memcpy(target, &value, sizeof(value));
+			std::memcpy(&data[offset], &value, sizeof(value));
 		}
 		else
 		{
@@ -73,7 +73,7 @@ void fillKeepalive(BYTE* data, UINT32 frames, const WAVEFORMATEX& format, bool d
 			// a negative signed value. Store little-endian, including packed 24.
 			const uint32_t packed = static_cast<uint32_t>(value) << (format.wBitsPerSample - sample.validBits);
 			for (unsigned b = 0; b < bytes; b++)
-				target[b] = static_cast<BYTE>(packed >> (b * 8));
+				data[offset + b] = static_cast<BYTE>(packed >> (b * 8));
 		}
 	}
 }

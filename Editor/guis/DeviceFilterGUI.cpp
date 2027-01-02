@@ -29,11 +29,10 @@
 using std::shared_ptr;
 using std::string;
 
-DeviceFilterGUI::DeviceFilterGUI(DeviceFilterGUIFactory* factory)
-	: ui(std::make_unique<Ui::DeviceFilterGUI>())
+DeviceFilterGUI::DeviceFilterGUI(const QList<std::shared_ptr<AbstractAPOInfo>>& devices)
+	: ui(std::make_unique<Ui::DeviceFilterGUI>()), devices(devices)
 {
 	ui->setupUi(this);
-	this->factory = factory;
 }
 
 DeviceFilterGUI::~DeviceFilterGUI() = default;
@@ -68,7 +67,6 @@ void DeviceFilterGUI::load(const QString& parameters)
 		// the engine would match for this pattern.
 		DeviceCommand cmd = DeviceCommand::fromPattern(pattern.toStdWString());
 
-		const QList<shared_ptr<AbstractAPOInfo>>& devices = factory->getDevices();
 		bool anyInstalled = false;
 		for (const shared_ptr<AbstractAPOInfo>& apoInfo : devices)
 		{
@@ -136,7 +134,7 @@ void DeviceFilterGUI::store(QString& command, QString& parameters)
 
 void DeviceFilterGUI::on_pushButton_clicked()
 {
-	DeviceFilterGUIDialog dialog(this, factory, pattern);
+	DeviceFilterGUIDialog dialog(this, devices, pattern);
 	if (dialog.exec() == QDialog::Accepted)
 	{
 		load(dialog.getPattern());

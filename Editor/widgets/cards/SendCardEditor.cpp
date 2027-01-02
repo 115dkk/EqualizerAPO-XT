@@ -28,7 +28,7 @@
 #include "audio/ChannelLayout.h"
 #include "devices/AbstractAPOInfo.h"
 #include "Editor/FilterTable.h"
-#include "Editor/helpers/BackgroundProbe.h"
+#include "Editor/widgets/cards/BackgroundProbe.h"
 #include "Editor/SkinManager.h"
 #include "Editor/skins/ISkin.h"
 #include "Editor/widgets/AudioKnob.h"
@@ -169,7 +169,7 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 	targetCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
 	targetCombo->setMinimumContentsLength(24);
 	targetCombo->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-	connect(targetCombo, SIGNAL(activated(int)), this, SLOT(targetChosen(int)));
+	connect(targetCombo, &QComboBox::activated, this, &SendCardEditor::targetChosen);
 	fields->addWidget(targetCombo, 0, 1, Qt::AlignVCenter);
 
 	modeSegment = new SegmentedControl(this);
@@ -199,7 +199,7 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 	// The knob keeps its size; on a narrow card the value window gives way.
 	latencyKnob->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 	latencyKnob->setToolTip(tr("How far the receiving endpoint plays behind this one. Raise it if the log reports underruns. Double-click for the default."));
-	connect(latencyKnob, SIGNAL(valueChanged(int)), this, SLOT(latencyTurned(int)));
+	connect(latencyKnob, &AudioKnob::valueChanged, this, &SendCardEditor::latencyTurned);
 	connect(latencyKnob, &AudioKnob::resetRequested, this, &SendCardEditor::latencyReset);
 	latencyRow->addWidget(latencyKnob, 0, Qt::AlignVCenter);
 	// The default is printed under the value window, inside the knob's
@@ -210,7 +210,7 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 	valueColumn->addStretch(1);
 	latencyValue = new EditableValue(latencyBlock);
 	latencyValue->setObjectName(QStringLiteral("SendLatencyValue"));
-	connect(latencyValue, SIGNAL(valueChanged(double)), this, SLOT(latencyTyped(double)));
+	connect(latencyValue, &EditableValue::valueChanged, this, &SendCardEditor::latencyTyped);
 	valueColumn->addWidget(latencyValue);
 	latencyDefault = new QLabel(latencyBlock);
 	latencyDefault->setObjectName(QStringLiteral("SendLatencyDefault"));
@@ -627,7 +627,7 @@ void SendCardEditor::rebuildRoutingView()
 		PhoneScroll::enable(routingScroll->viewport());
 	}
 	routingLayout->addWidget(routingScroll);
-	connect(routingView, SIGNAL(routingChanged()), this, SLOT(routingEdited()));
+	connect(routingView, &RoutingView::routingChanged, this, &SendCardEditor::routingEdited);
 	// The new view takes the section's fold state.
 	routingHead->setBody(routingScroll);
 	routingHead->show();
@@ -643,9 +643,10 @@ void SendCardEditor::updateWarning()
 	warning->setVisible(!text.isEmpty());
 }
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 
-REGISTER_FILTER_CARD_EDITOR(Send, [](FilterTable* filterTable, const QString&, const QString& parameters) -> IFilterGUI* {
+IFilterGUI* CardEditors::createSend(FilterTable* filterTable, const QString&, const QString& parameters)
+{
 	// SendCommand owns the grammar. Text it rejects falls through to the raw
 	// line editor rather than opening a card the first click would rewrite;
 	// the picker's empty "Send:" opens an empty card, as MultiConvolution's
@@ -654,4 +655,4 @@ REGISTER_FILTER_CARD_EDITOR(Send, [](FilterTable* filterTable, const QString&, c
 	if (!probe.load(parameters))
 		return nullptr;
 	return new SendCardEditor(filterTable, parameters);
-})
+}

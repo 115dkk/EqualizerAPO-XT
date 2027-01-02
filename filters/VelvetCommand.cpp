@@ -10,7 +10,6 @@
 #include "VelvetCommand.h"
 
 #include <cmath>
-#include <cstdio>
 #include <cwchar>
 #include <limits>
 #include <set>
@@ -18,12 +17,7 @@
 
 namespace
 {
-std::wstring number(double value)
-{
-	wchar_t buffer[64];
-	swprintf(buffer, sizeof(buffer) / sizeof(buffer[0]), L"%.10g", value);
-	return buffer;
-}
+using text::number;
 
 bool suffixNumber(const std::wstring& source, const std::wstring& suffix,
 	double& out)

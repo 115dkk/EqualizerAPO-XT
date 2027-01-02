@@ -17,9 +17,7 @@ class NewChannelFilter : public IFilter
 public:
 	NewChannelFilter(std::vector<std::wstring> names, std::vector<std::wstring> alreadyDeclared);
 	~NewChannelFilter() override = default;
-	bool getAllChannels() override {return false;}
 	bool getSelectChannels() override {return true;}
-	bool getInPlace() override {return true;}
 	bool producesTailFromSilentInput() const override {return false;}
 	std::vector<std::wstring> initialize(float sampleRate, unsigned maxFrameCount,
 		std::vector<std::wstring> channelNames) override;

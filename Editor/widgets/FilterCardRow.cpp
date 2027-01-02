@@ -35,7 +35,7 @@
 #include "Editor/FilterTemplate.h"
 #include "Editor/IFilterGUI.h"
 #include "Editor/SkinManager.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "platform/qt/TintedIcon.h"
 #include "Editor/widgets/ButtonName.h"
 #include "Editor/widgets/ChBadge.h"
 #include "Editor/widgets/CommandRowFacts.h"
@@ -107,14 +107,8 @@ FilterCardRow::FilterCardRow(FilterTable* table, int number, FilterTable::Item* 
 
 	QVBoxLayout* cardLayout = buildCardFrame();
 
-	// Dress the frame and header now, while the card is two widgets deep:
-	// setStyleSheet() re-resolves the style of every descendant, so applying
-	// these sheets to the finished ~40-widget card (the applyDescriptor() call
-	// at the end of this constructor used to be the first apply) re-styled the
-	// whole subtree per card - measured ~3 ms each on a 300-row config.
-	// Children created below inherit the sheets as they appear, and the
-	// applyDescriptor() re-run finds identical strings and properties, so it
-	// skips both the re-set and the construction-time repolish entirely.
+	// Set the sheet before building children. Restyling a complete card
+	// costs about 3 ms per card on a 300-row configuration.
 	syncVisualState();
 
 	QHBoxLayout* headerLayout = buildHeaderControls(number);
@@ -234,8 +228,7 @@ FilterCardRow::FilterCardRow(FilterTable* table, int number, FilterTable::Item* 
 
 	// Mouse events from the header's blank/label surface naturally bubble to
 	// FilterTable, which also owns drag selection. Interactive controls accept
-	// their events, though, so a click in an expanded card used to leave a
-	// different row focused and could strand a multi-selection indefinitely.
+	// their events, so those clicks never reach FilterTable.
 	// Observe only the non-drag surfaces and select their owning card before
 	// the control handles the same plain click.
 	watchPointerSelection(bodyStack);
@@ -394,7 +387,7 @@ QHBoxLayout* FilterCardRow::buildHeaderControls(int number)
 	// A bin, not "-": beside "+" a minus reads as one step of something, and
 	// a field report (#456) took it for another control and lost a filter it
 	// meant to keep. Same stroke set, size and ink as the code mark below.
-	removeButton->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/trash.svg"),
+	removeButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/trash.svg"),
 		QColor(SkinManager::instance()->tokens().text), 14));
 	removeButton->setAccessibleName(tr("Remove filter"));
 	removeButton->setToolTip(tr("Remove this filter. %1 brings it back.")
@@ -411,7 +404,7 @@ QHBoxLayout* FilterCardRow::buildHeaderControls(int number)
 	// Include card's pencil, which edits the included file's contents. This
 	// button edits the config line itself. Rows are rebuilt on every skin
 	// switch, so the construction-time ink stays current.
-	editButton->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/code-line.svg"),
+	editButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/code-line.svg"),
 		QColor(SkinManager::instance()->tokens().text), 14));
 	editButton->setToolTip(tr("Edit raw command"));
 	nameButtonByToolTip(editButton);
@@ -888,11 +881,7 @@ void FilterCardRow::mountEditorBody(const std::function<QWidget*(QWidget* editor
 bool FilterCardRow::fitEditorScrollHeight(QScrollArea* scroll, int contentHeight)
 {
 	// The body is as tall as its content, so it never scrolls on its own:
-	// the list is the one thing that scrolls vertically. This used to stop at
-	// 600 px with the vertical bar off, and a body taller than that (a
-	// MultiConvolution mapping opened over a 7.1.4 endpoint is 794 px in one
-	// skin) moved under the wheel inside its card with nothing on screen to
-	// say so.
+	// only the list should scroll vertically.
 	//
 	// The guard that remains is for a hint that is not a real height: legacy
 	// filter GUIs can report tens of thousands of pixels (the same hints the
@@ -1219,7 +1208,7 @@ void FilterCardRow::paintEvent(QPaintEvent*)
 }
 
 // Renders the badge pictogram at the label's device pixel ratio in the
-// skin-resolved ink. The toolbar's GUIHelper::tintedIcon
+// skin-resolved ink. The toolbar's TintedIcon::make
 // bakes a DPR-1 pixmap for QIcon consumers; a QLabel needs an explicit
 // DPR-aware pixmap or the glyph blurs on scaled displays. Overshooting the
 // fill past the device-independent size is harmless - untouched pixels have

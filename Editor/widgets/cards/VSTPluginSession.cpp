@@ -33,10 +33,10 @@
 
 #include "services/security/AudioEngineAccess.h"
 #include "Editor/guis/VSTPluginFilterGUIDialog.h"
-#include "Editor/helpers/BackgroundProbe.h"
-#include "Editor/helpers/VstChunkScan.h"
-#include "Editor/helpers/VstPanelCall.h"
-#include "Editor/helpers/VstPanelCrashMarker.h"
+#include "Editor/widgets/cards/BackgroundProbe.h"
+#include "Editor/vst/VstChunkScan.h"
+#include "Editor/vst/VstPanelCall.h"
+#include "Editor/vst/VstPanelCrashMarker.h"
 
 using std::unordered_map;
 using std::wstring;
@@ -210,60 +210,18 @@ bool VSTPluginSession::waitForPendingLoads(int timeoutMs)
 
 void VSTPluginSession::applyLoadResult(PluginLoadQueue::Result load)
 {
-	const bool card = row == Row::Card;
-	currentStatus = Status();
 	effect = load.createInstance(pluginLibrary);
 	loadedKey = std::move(load.key);
-	const auto result = load.status;
-	if (!AbstractLibrary::succeeded(result))
+	std::optional<QString> pluginName;
+	if (effect)
 	{
-		currentStatus.critical = true;
-
-		switch (result)
-		{
-		case AbstractLibrary::InitializeResult::Loaded:
-		case AbstractLibrary::InitializeResult::AlreadyLoaded:
-			break;
-		case AbstractLibrary::InitializeResult::FileNotFound:
-			currentStatus.libraryMissing = true;
-			if (!card)
-				currentStatus.text = QCoreApplication::translate("VSTPluginFilterGUI", "File not found.");
-			break;
-		case AbstractLibrary::InitializeResult::LoadingFailed:
-			setLoadFailed();
-			break;
-		case AbstractLibrary::InitializeResult::FunctionsMissing:
-			currentStatus.text = QCoreApplication::translate("VSTPluginFilterGUI", "Library does not contain needed functions.");
-			break;
-		case AbstractLibrary::InitializeResult::WrongArchitecture:
-		{
-#ifdef _WIN64
-			int bitDepth = 64;
-#else
-			int bitDepth = 32;
-#endif
-			currentStatus.text = QCoreApplication::translate("VSTPluginFilterGUI",
-				"Library has the wrong architecture. Only %1-bit libraries are supported.").arg(bitDepth);
-			break;
-		}
-		}
+		effect->setLanguage(QLocale().language() == QLocale::German ? 2 : 1);
+		effect->setAutomateFunc([this]() { onAutomate(); });
+		wstring name;
+		pluginCallGuarded([&] { name = effect->getName(); });
+		pluginName = QString::fromStdWString(name);
 	}
-	else
-	{
-		if (effect)
-		{
-			effect->setLanguage(QLocale().language() == QLocale::German ? 2 : 1);
-			effect->setAutomateFunc([this]() { onAutomate(); });
-			wstring name;
-			pluginCallGuarded([&] { name = effect->getName(); });
-			currentStatus.text = QString::fromStdWString(name);
-		}
-		else
-		{
-			currentStatus.critical = true;
-			currentStatus.text = QCoreApplication::translate("VSTPluginFilterGUI", "Plugin crashed during initialization.");
-		}
-	}
+	currentStatus = Status::loaded(load.status, pluginName, row == Row::Card);
 
 	emit statusChanged();
 	finishPendingReplacement();
@@ -272,6 +230,11 @@ void VSTPluginSession::applyLoadResult(PluginLoadQueue::Result load)
 bool VSTPluginSession::libraryDiffers(const QString& writtenPath) const
 {
 	return QString::fromStdWString(pluginLibrary->getLibPath()) != writtenPath;
+}
+
+QString VSTPluginSession::libraryFileName() const
+{
+	return QFileInfo(QString::fromStdWString(pluginLibrary->getLibPath())).fileName();
 }
 
 void VSTPluginSession::replaceLibrary(const QString& writtenPath)
@@ -283,17 +246,10 @@ void VSTPluginSession::replaceLibrary(const QString& writtenPath)
 	applyEmbed(false);
 	intent.replacementStarted();
 
-	// A replacement that lands before the previous one finished compares
-	// against the plug-in the row started from, not the one never loaded.
-	if (!replacementPending)
-	{
-		replacementOldId = effect != nullptr ? effect->uniqueID() : 0;
-		replacementOldFile = QFileInfo(QString::fromStdWString(pluginLibrary->getLibPath())).fileName();
-	}
+	replacement.start(effect != nullptr ? std::optional(effect->uniqueID()) : std::nullopt, libraryFileName());
 	effect.reset();
 	// A read the old instance asked for is nobody's now.
 	automatedRead = VSTAutomatedRead();
-	replacementPending = true;
 
 	QDir pluginsDir(QString::fromStdWString(VSTPluginLibrary::getDefaultPluginPath()));
 	QString path = writtenPath;
@@ -406,29 +362,26 @@ void VSTPluginSession::applyEmbed(bool enable)
 
 void VSTPluginSession::finishPendingReplacement()
 {
-	if (!replacementPending)
+	const auto landing = replacement.finish(effect != nullptr ? std::optional(effect->uniqueID()) : std::nullopt,
+		libraryFileName());
+	if (landing.keepsState)
 		return;
-	replacementPending = false;
-	if (effect == nullptr || replacementOldId == 0 || effect->uniqueID() != replacementOldId)
+	currentChunkData.clear();
+	currentParamMap.clear();
+	// The load was judged with the settings of the plug-in this one replaces.
+	// What the panel will restore is the empty state: if this plug-in already
+	// faulted with it, stop here, before a panel prepares it again. The
+	// instance is alive and nothing borrows it yet, so it is destroyed normally.
+	const vst::FaultKey emptyState = loadedKey.withState({currentChunkData, currentParamMap});
+	if (effect != nullptr && emptyState.quarantined())
 	{
-		currentChunkData.clear();
-		currentParamMap.clear();
-		// The load was judged with the settings of the plug-in this one replaces.
-		// What the panel will restore is the empty state: if this plug-in already
-		// faulted with it, stop here, before a panel prepares it again. The
-		// instance is alive and nothing borrows it yet, so it is destroyed normally.
-		if (effect != nullptr && loadedKey.withState({currentChunkData, currentParamMap}).quarantined())
-		{
-			effect.reset();
-			setLoadFailed();
-			emit statusChanged();
-		}
-		const QString newFile = QFileInfo(QString::fromStdWString(pluginLibrary->getLibPath())).fileName();
-		newPluginLanded = effect != nullptr
-			&& (replacementOldId != 0 || newFile.compare(replacementOldFile, Qt::CaseInsensitive) != 0);
+		effect.reset();
+		setLoadFailed();
+		emit statusChanged();
 	}
-	replacementOldId = 0;
-	replacementOldFile.clear();
+	if (effect != nullptr)
+		effect->setFaultKey(emptyState);
+	newPluginLanded = effect != nullptr && landing.newPlugin;
 }
 
 void VSTPluginSession::openDialog(QWidget* dialogParent)
@@ -494,6 +447,11 @@ void VSTPluginSession::openDialog(QWidget* dialogParent)
 		this, &VSTPluginSession::onIdle);
 	previewFeeder.stop();
 	releasePanelProcessing();
+	if (endIfDetached())
+		return;
+	activeDialog = nullptr;
+	dialog.reset();
+	endIfDetached();
 }
 
 bool VSTPluginSession::setEmbedded(bool enable, QWidget* host)
@@ -567,12 +525,13 @@ bool VSTPluginSession::setEmbedded(bool enable, QWidget* host)
 			if (!effect)
 				return false;
 			releasePanelProcessing();
-			pluginCallGuarded([&] { effect->stopEditing(); });
+			effect->stopEditingSafely();
 			effect->setSizeWindowFunc(nullptr);
 		}
 		clearPanelMarker();
 		disconnect(QAbstractEventDispatcher::instance(), &QAbstractEventDispatcher::aboutToBlock,
 			this, &VSTPluginSession::onIdle);
+		endIfDetached();
 	}
 	const bool result = isEmbedded;
 	if (stateStoredOnClose)
@@ -702,6 +661,7 @@ bool VSTPluginSession::readAndStoreState(bool automated, bool forceRawState, boo
 	automatedRead.stateReadEnded();
 	if (endIfDetached() || !stored)
 		return false;
+	effect->setFaultKey(loadedKey.withState({currentChunkData, currentParamMap}));
 	if (announce)
 	{
 		if (automated)
@@ -777,9 +737,7 @@ void VSTPluginSession::reportSkippedPanelRestore()
 
 void VSTPluginSession::setLoadFailed()
 {
-	currentStatus = Status();
-	currentStatus.critical = true;
-	currentStatus.text = QCoreApplication::translate("VSTPluginFilterGUI", "Library could not be loaded.");
+	currentStatus = Status::loaded(AbstractLibrary::InitializeResult::LoadingFailed, std::nullopt, row == Row::Card);
 }
 
 bool VSTPluginSession::endIfDetached()
@@ -787,7 +745,7 @@ bool VSTPluginSession::endIfDetached()
 	// audit #669 TD-90: the feeder, lease and dialog all borrow the wrapper.
 	// Release them before dropping it, without reading or closing the plug-in.
 	const bool watching = !scaleWatchWindow.isNull();
-	if (!discardDetachedPanelInstance(effect, loadedKey, currentChunkData, currentParamMap, [this] {
+	if (!discardDetachedPanelInstance(effect, [this] {
 		previewFeeder.stop();
 		releasePanelProcessing();
 		if (activeDialog)

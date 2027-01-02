@@ -7,8 +7,7 @@
 # was forgotten. The newest section is exempt: between the bump and the end
 # of its release it has no tag yet.
 #
-# The tags are read from the remote, so the cases are skipped where there is
-# no remote to ask (a source archive, a machine without network).
+# A local source archive can lack a remote. CI must verify the tags.
 
 BeforeAll {
     $script:Root = (Resolve-Path (Join-Path $PSScriptRoot '..' '..' '..')).Path
@@ -29,6 +28,9 @@ BeforeAll {
         $script:Tags = @($listed | ForEach-Object {
                 if ($_ -match 'refs/tags/v(\d+\.\d+\.\d+)(?:-main\.\d+)?(?:\^\{\})?$') { $Matches[1] }
             } | Sort-Object -Unique)
+    }
+    if ($env:GITHUB_ACTIONS -eq 'true' -and -not $script:Tags) {
+        throw "git ls-remote returned no release tags; cannot verify changelog sections."
     }
 }
 

@@ -102,14 +102,14 @@ DeviceCardEditor::DeviceCardEditor(FilterTable* filterTable, const QString& para
 	allChip->setCheckable(true);
 	allChip->setProperty("allDevices", true);
 	allChip->setToolTip(tr("Apply to every device"));
-	connect(allChip, SIGNAL(toggled(bool)), this, SLOT(allToggled(bool)));
+	connect(allChip, &QToolButton::toggled, this, &DeviceCardEditor::allToggled);
 	flow->addWidget(allChip);
 
 	showAllButton = new QToolButton(this);
 	showAllButton->setObjectName(QStringLiteral("DeviceChipMore"));
 	showAllButton->setCheckable(true);
 	showAllButton->setToolTip(tr("Show devices that do not have the APO installed"));
-	connect(showAllButton, SIGNAL(toggled(bool)), this, SLOT(showAllToggled(bool)));
+	connect(showAllButton, &QToolButton::toggled, this, &DeviceCardEditor::showAllToggled);
 	flow->addWidget(showAllButton);
 
 	model.load(parameters, buildEntries(filterTable));
@@ -236,8 +236,9 @@ void DeviceCardEditor::reloadChips()
 	updating = false;
 }
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 
-REGISTER_FILTER_CARD_EDITOR(Device, [](FilterTable* filterTable, const QString&, const QString& parameters) -> IFilterGUI* {
+IFilterGUI* CardEditors::createDevice(FilterTable* filterTable, const QString&, const QString& parameters)
+{
 	return new DeviceCardEditor(filterTable, parameters);
-})
+}

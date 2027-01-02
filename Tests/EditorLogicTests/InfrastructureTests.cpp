@@ -11,7 +11,7 @@
 #include <chrono>
 #include <future>
 #include <thread>
-#include "Editor/helpers/CrashHandler.h"
+#include "services/diagnostics/CrashHandler.h"
 #include "version.h"
 #include <stdexcept>
 
@@ -25,18 +25,20 @@
 #include <QFileInfo>
 #include <QLocale>
 #include <QObject>
+#include <QProcess>
 #include <QRegularExpression>
 #include <QTemporaryDir>
 
 #include "Benchmark/BatchPlan.h"
 #include "Benchmark/OutputFormat.h"
 #include "Editor/EditorGateArguments.h"
-#include "Editor/helpers/AnalysisWorkerRecovery.h"
-#include "Editor/helpers/BackgroundProbe.h"
+#include "Editor/analysis/AnalysisWorkerRecovery.h"
+#include "Editor/widgets/cards/BackgroundProbe.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "Editor/widgets/EditableValueText.h"
 #include "Editor/widgets/cards/FileReferenceController.h"
 #include "runtime/memory/AlignedMemory.h"
+#include "runtime/lifetime/ScopeExit.h"
 #include "runtime/concurrency/ShutdownSequence.h"
 
 TEST_CASE(EditorLogicTests, testEditorCheckRunRecognizesEverySupportedFlagSpelling)
@@ -237,6 +239,26 @@ TEST_CASE(EditorLogicTests, testCrashBreadcrumbConcurrentWriters)
 		QStringLiteral("snapshot records the complete last file action"));
 }
 
+TEST_CASE(EditorLogicTests, testUnhandledCrashLeavesLocalReport)
+{
+	QTemporaryDir local;
+	requireTrue(local.isValid(), "private child profile");
+	QProcess child;
+	auto environment = QProcessEnvironment::systemEnvironment();
+	environment.insert(QStringLiteral("LOCALAPPDATA"), local.path());
+	child.setProcessEnvironment(environment);
+	child.start(QCoreApplication::applicationFilePath(), {QStringLiteral("--crash-child")});
+	requireTrue(child.waitForFinished(), "crashing child exited");
+	const QDir crashes(local.filePath(QStringLiteral("EqualizerAPO/logs/crash")));
+	const auto reports = crashes.entryList({QStringLiteral("EqualizerAPOHost-*.txt")}, QDir::Files);
+	requireTrue(reports.size() == 1, "the host left one local crash report");
+	QFile report(crashes.filePath(reports.first()));
+	requireTrue(report.open(QIODevice::ReadOnly), "read crash report");
+	const auto bytes = report.readAll();
+	expectTrue(QString::fromUtf16(reinterpret_cast<const char16_t*>(bytes.constData()), bytes.size() / 2)
+		.contains(QStringLiteral("0xE0711001")), "the report identifies the child exception");
+}
+
 TEST_CASE(EditorLogicTests, testCrashArtifactNamesKeepEditorCompatibility)
 {
 	wchar_t name[128];
@@ -292,8 +314,16 @@ TEST_CASE(EditorLogicTests, testTheSkinRosterIsTheOneList)
 		"a registry that stored the Stock Flat skin under its old id still opens it");
 	expectTrue(SkinThemeData::entry(QStringLiteral("soft")).id == QStringLiteral("flat"),
 		"and gets that skin's sheet and tokens, not Studio's");
+	static std::atomic<int> warnings = 0;
+	const auto previous = qInstallMessageHandler([](QtMsgType type, const QMessageLogContext&, const QString& message) {
+		if (type == QtWarningMsg && message.contains(QStringLiteral("no such skin")))
+			++warnings;
+	});
+	SCOPE_EXIT { qInstallMessageHandler(previous); };
 	expectTrue(SkinThemeData::resolveId(QStringLiteral("no such skin")) == roster.first().id,
 		"an unknown id falls back to the first entry rather than producing no skin at all");
+	SkinThemeData::entry(QStringLiteral("no such skin"));
+	expectEqual(warnings.load(), 1, "an unknown id is logged once with its original name");
 }
 
 TEST_CASE(EditorLogicTests, testSkinTokensCarryExplicitMode)
@@ -580,8 +610,6 @@ TEST_CASE(EditorLogicTests, testMemoryHelperConstructReleasesStorageWhenConstruc
 		}
 	};
 
-	// The counters live in AlignedMemory itself; this binary links Common.lib
-	// whole-archive and therefore cannot substitute its own alloc()/free().
 	AlignedMemory::resetAllocationCountsForTesting();
 	bool threw = false;
 	try

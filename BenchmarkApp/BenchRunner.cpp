@@ -19,7 +19,7 @@
 #include "services/app/ProcessShutdown.h"
 
 #include "audio/ChannelLayout.h"
-#include "Editor/helpers/PluginUiThreadBridge.h"
+#include "Editor/vst/PluginUiThreadBridge.h"
 #include "platform/windows/Win32Error.h"
 
 using namespace eapo::bench;

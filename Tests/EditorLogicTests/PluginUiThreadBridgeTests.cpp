@@ -18,9 +18,9 @@
 #include <QSemaphore>
 #include <QThread>
 
-#include "Editor/helpers/PluginUiThreadBridge.h"
+#include "Editor/vst/PluginUiThreadBridge.h"
 #include "vst/VSTPluginInstance.h"
-#include "Editor/helpers/VstPanelCall.h"
+#include "Editor/vst/VstPanelCall.h"
 #include "../TestHarness.h"
 #include "EditorLogicTestSupport.h"
 

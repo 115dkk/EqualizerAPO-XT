@@ -7,7 +7,7 @@
 	(DelayCommand::parse + DelayCommand::serialize). They confirm that
 	"Delay:" lines parse to the expected delay value and unit, that the cases
 	which build no filter (zero delay, unknown unit, negative value) are
-	rejected exactly as the engine factory decides, that the codec itself still
+	rejected exactly as the engine reader decides, that the codec itself still
 	accepts a zero delay (the Editor opens a card for the no-op line), and that
 	serializing a parsed command reproduces the canonical "<delay> ms|samples"
 	parameter string.

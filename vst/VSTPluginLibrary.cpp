@@ -92,18 +92,6 @@ Steinberg::IPtr<Steinberg::IPluginFactory3> queryFactory3(Steinberg::IPluginFact
 		return Steinberg::IPtr<Steinberg::IPluginFactory3>::adopt(rawFactory3);
 	return Steinberg::IPtr<Steinberg::IPluginFactory3>();
 }
-
-// Detach the host context from the factory before either side goes away, so
-// the module never holds a dangling host pointer.
-void clearFactoryHostContext(Steinberg::IPluginFactory* factory, Steinberg::IPtr<Steinberg::FUnknown>& context) noexcept
-{
-	if (factory != nullptr && context != nullptr)
-	{
-		if (auto factory3 = queryFactory3(factory))
-			factory3->setHostContext(nullptr);
-	}
-	context.reset();
-}
 }
 
 std::unordered_map<std::wstring, std::weak_ptr<VSTPluginLibrary>> VSTPluginLibrary::instanceMap;
@@ -165,10 +153,9 @@ VSTPluginLibrary::LoadResult VSTPluginLibrary::load(const wstring& libPath, cons
 {
 	auto library = getInstance(libPath);
 	const auto status = path != nullptr ? library->initialize(*path) : library->initialize();
-	// Keep the existing load diagnostic for callers that only consume status.
-	// The fault belongs to this attempt, not to the shared library object.
+	// The callers have words for a module that does not load, not for its cause.
 	if (status == InitializeResult::PluginFault)
-		return {std::move(library), InitializeResult::LoadingFailed, true};
+		return {std::move(library), InitializeResult::LoadingFailed};
 	if (succeeded(status))
 		retainIfKeepingLoaded(library);
 	return {std::move(library), status};
@@ -213,8 +200,8 @@ size_t VSTPluginLibrary::cachedLibraryCountForTesting()
 
 wstring VSTPluginLibrary::getDefaultPluginPath()
 {
-	// VSTPluginFilterFactory resolves relative library paths through this lazily
-	// initialised static, and the factory runs on both the GUI thread and the
+	// config::readVSTPlugin resolves relative library paths through this lazily
+	// initialised static, and the reader runs on both the GUI thread and the
 	// AnalysisThread, so the first-call assignment must be serialised too.
 	static std::mutex defaultPathMutex;
 	lock_guard<mutex> lock(defaultPathMutex);
@@ -316,10 +303,11 @@ bool VSTPluginLibrary::loadFunctions()
 	return hasVst2EntryPoint;
 }
 
-AbstractLibrary::InitializeResult VSTPluginLibrary::customInitialize()
+AbstractLibrary::InitializeResult VSTPluginLibrary::customInitialize(const JudgedPath& path)
 {
 	if (!vst3)
 		return InitializeResult::AlreadyLoaded;
+	moduleKey = vst::FaultKey(path, {}, {});
 
 	Steinberg::IPtr<Steinberg::IPluginFactory3> factory3;
 	Steinberg::IPtr<Steinberg::IPluginFactory2> factory2;
@@ -396,6 +384,7 @@ AbstractLibrary::InitializeResult VSTPluginLibrary::customInitialize()
 		factory2.take();
 		static_cast<void>(factory.release());
 		vst3ModuleInitialized = false;
+		moduleKey.recordModule();
 		if (fault.result)
 			LogF(L"VST3 plugin %s threw a C++ exception during initialization in %s.", libPath.c_str(), fault.step);
 		else
@@ -405,22 +394,53 @@ AbstractLibrary::InitializeResult VSTPluginLibrary::customInitialize()
 	}
 }
 
-void VSTPluginLibrary::customUninitialize() noexcept
+bool VSTPluginLibrary::customUninitialize() noexcept
 {
-	releasePluginFactory();
+	return releasePluginFactory();
 }
 
-void VSTPluginLibrary::releasePluginFactory() noexcept
+bool VSTPluginLibrary::releasePluginFactory() noexcept
 {
-	// Reverse of customInitialize: detach the host context while the factory
-	// is alive, drop the factory, then let the module tear itself down.
-	clearFactoryHostContext(factory.get(), vst3FactoryHostContext);
-	factory.reset();
-	if (vst3ModuleInitialized && ExitDll != nullptr)
-		ExitDll();
+	bool released = !abandoned.load(std::memory_order_acquire);
+	if (released)
+	{
+		// Reverse of customInitialize: detach the host context while the factory
+		// is alive, drop the factory, then let the module tear itself down.
+		// audit #711 TD-181: FaultExitDll.vst3 dies here, both refused and after
+		// it ran (aModuleThatDiesStaysOutWhateverItsState). Raw calls only: an
+		// owner would call the module again while unwinding.
+		const PluginCallResult result = pluginCallGuarded([&] {
+			if (factory && vst3FactoryHostContext != nullptr)
+			{
+				if (auto* factory3 = queryFactory3(factory.get()).take())
+				{
+					factory3->setHostContext(nullptr);
+					factory3->release();
+				}
+			}
+			if (factory)
+				factory->release();
+			if (vst3ModuleInitialized && ExitDll != nullptr)
+				ExitDll();
+		});
+		released = static_cast<bool>(result);
+		if (!released)
+		{
+			moduleKey.recordModule();
+			LogF(L"The VST plugin %s crashed while it was being unloaded (0x%08lX) and was left loaded.",
+				libPath.c_str(), result.exceptionCode);
+		}
+	}
+	static_cast<void>(factory.release());
+	// A module that stays mapped may still hold the context.
+	if (released)
+		vst3FactoryHostContext.reset();
+	else
+		vst3FactoryHostContext.take();
 	vst3ModuleInitialized = false;
 	GetPluginFactory = nullptr;
 	VSTPluginMain = nullptr;
+	return released;
 }
 
 VSTPluginLibrary::~VSTPluginLibrary()
@@ -428,7 +448,8 @@ VSTPluginLibrary::~VSTPluginLibrary()
 	// AbstractLibrary's base destructor unloads the module after this derived
 	// destructor returns. Release module-owned VST3 objects while their code is
 	// still resident.
-	releasePluginFactory();
+	if (!releasePluginFactory())
+		static_cast<void>(module.release());
 
 	lock_guard<mutex> lock(instanceMapMutex());
 	const auto it = instanceMap.find(libPath);

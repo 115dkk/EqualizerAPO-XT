@@ -55,17 +55,16 @@
 #include "services/update/UpdateSession.h"
 #endif
 #include "Editor/widgets/UpdateToast.h"
-#include "Editor/helpers/BackgroundProbe.h"
+#include "Editor/widgets/cards/BackgroundProbe.h"
 #ifdef Q_OS_WIN
-#include "Editor/helpers/TroubleshootingNotices.h"
+#include "Editor/diagnostics/TroubleshootingNotices.h"
 #include <algorithm>
 #include "platform/windows/WindowsPath.h"
 #endif
-#include "Editor/helpers/GUIChannelHelper.h"
 // Complete type for frameChildForwarder's destructor in ~MainWindow.
 #ifdef Q_OS_WIN
-#include "Editor/helpers/WindowFrameHitTest.h"
-#include "Editor/helpers/SingleInstance.h"
+#include "Editor/widgets/WindowFrameHitTest.h"
+#include "Editor/SingleInstance.h"
 #endif
 #include "Editor/phone/PhoneLayout.h"
 #include "Editor/widgets/SkinComboBox.h"
@@ -74,7 +73,7 @@
 #include "version.h"
 #include "FilterTable.h"
 #include "MainWindow.h"
-#include "Editor/helpers/EditorDeviceProvider.h"
+#include "Editor/devices/EditorDeviceProvider.h"
 #include "Editor/MainWindowParts/OpenDocument.h"
 #include "Editor/widgets/cards/FileReferenceController.h"
 #ifdef Q_OS_WIN
@@ -188,7 +187,7 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 	deviceComboBox = toolbarWidgets.device;
 	deviceFormatBadge = toolbarWidgets.deviceFormat;
 	channelConfigurationComboBox = toolbarWidgets.channels;
-	connect(instantModeCheckBox, SIGNAL(toggled(bool)), this, SLOT(instantModeEnabled(bool)));
+	connect(instantModeCheckBox, &QCheckBox::toggled, this, &MainWindow::instantModeEnabled);
 	connect(deviceComboBox, QOverload<int>::of(&QComboBox::activated), this, &MainWindow::deviceSelected);
 
 	QStandardItemModel* model = qobject_cast<QStandardItemModel*>(deviceComboBox->model());
@@ -281,7 +280,7 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 
 	analysisThread = std::make_unique<AnalysisThread>();
 	analysisThread->start();
-	connect(analysisThread.get(), SIGNAL(analysisFinished()), this, SLOT(updateAnalysisPanel()));
+	connect(analysisThread.get(), &AnalysisThread::analysisFinished, this, &MainWindow::updateAnalysisPanel);
 
 	// Derive the language roster from the catalogs that actually shipped
 	// (:/translations/Editor_<code>.qm) instead of a hand-maintained list, so
@@ -322,7 +321,7 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 		QAction* action = ui->menuLanguage->addAction(text);
 		action->setData(language);
 		action->setCheckable(true);
-		connect(action, SIGNAL(triggered(bool)), this, SLOT(languageSelected(bool)));
+		connect(action, &QAction::triggered, this, &MainWindow::languageSelected);
 	}
 
 	setupRedesignActions();

@@ -19,7 +19,7 @@
 #include "Editor/widgets/routing/IRoutingRenderer.h"
 #include "Editor/widgets/FilterRowGuiPolicy.h"
 #include "filters/ExpressionCommand.h"
-#include "filters/FilterFactoryRegistry.h"
+#include "filters/ConfigCommands.h"
 
 #include "EditorLogicTestSupport.h"
 
@@ -76,15 +76,8 @@ TEST_CASE(EditorLogicTests, testCardEditsKeepSwitchedOffLinesOff)
 
 TEST_CASE(EditorLogicTests, testFilterCardDescriptors)
 {
-	// Every classification below runs through FilterCardModel::canonicalCommand,
-	// which asks the engine's registry. The registry is filled by file-scope
-	// statics in the *FilterFactory translation units, which nothing here
-	// references by name - that is why this project links Common.lib whole
-	// (/WHOLEARCHIVE) instead of on demand. Gate on the vocabulary so a
-	// dropped factory object shows up as one clear failure instead of thirty
-	// badge mismatches on cards that all fell back to raw text.
-	harness.require(!FilterFactoryRegistry::knownConfigCommands().empty(),
-		"knownConfigCommands() is empty; no filter factory translation unit is linked into this test binary");
+	// An empty command table would turn every card into raw text.
+	harness.require(!config::knownConfigCommands().empty(), "the engine command table is not empty");
 
 	// Raw-exposure cleanup round 2: the header summary never echoes or
 	// paraphrases a recognized command's parameters (a VSTPlugin header used
@@ -303,7 +296,7 @@ TEST_CASE(EditorLogicTests, testFilterCardDescriptors)
 	expectEqual(lowerCaseCopyNote.type, "text", "the 1.4.2 \"copy: a note to self\" line must not become a routing card");
 
 	// A numbered key is the Filter family's own grammar (REW and Dirac write
-	// it), so those keep their card. No other factory accepts a trailing token:
+	// it), so those keep their card. No other command accepts a trailing token:
 	// "Channel 2:" is a line the engine recognizes but never runs, and its card
 	// would rewrite the key to "Channel" on the first edit.
 	FilterCardDescriptor numberedFilter = FilterCardModel::describeLine("Filter 1: ON PK Fc 1000 Hz Gain -3 dB Q 0.71");

@@ -21,7 +21,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <mmsystem.h>
-#include "Editor/helpers/QtSndfileHandle.h"
+#include "Editor/audio/QtSndfileHandle.h"
 
 #include "LoudnessCorrectionFilterGUIDialog.h"
 #include "ui_LoudnessCorrectionFilterGUIDialog.h"

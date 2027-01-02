@@ -38,7 +38,7 @@
 #include "services/security/ConfigPathPolicy.h"
 #include "filters/VSTPluginCommand.h"
 
-#include "Editor/helpers/GUIHelper.h"
+#include "platform/qt/TintedIcon.h"
 #include "Editor/FilterTable.h"
 #include "Editor/SkinManager.h"
 #include "Editor/skins/ISkin.h"
@@ -87,8 +87,8 @@ VSTCardEditor::VSTCardEditor(std::unique_ptr<VstCardBackend> backend, bool stere
 	view = SkinManager::instance()->createReferenceCardView(ReferenceCardKind::Vst, this);
 	rowBody.reference = view;
 	// DAW slot grammar: the device identity opens the panel.
-	connect(view, SIGNAL(nameActivated()), this, SLOT(openPanel()));
-	connect(view, SIGNAL(pathCommitted(QString)), this, SLOT(pathCommitted(QString)));
+	connect(view, &ReferenceCardView::nameActivated, this, &VSTCardEditor::openPanel);
+	connect(view, &ReferenceCardView::pathCommitted, this, &VSTCardEditor::pathCommitted);
 	root->addWidget(view);
 
 	const SkinTokens& tokens = SkinManager::instance()->tokens();
@@ -96,8 +96,8 @@ VSTCardEditor::VSTCardEditor(std::unique_ptr<VstCardBackend> backend, bool stere
 
 	selectButton = new QToolButton(view);
 	selectButton->setObjectName(QStringLiteral("FilterCardIconButton"));
-	selectButton->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/folder-open.svg"), actionColor, 18));
-	connect(selectButton, SIGNAL(clicked()), this, SLOT(selectFile()));
+	selectButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/folder-open.svg"), actionColor, 18));
+	connect(selectButton, &QToolButton::clicked, this, &VSTCardEditor::selectFile);
 	view->addActionButton(ReferenceCardView::ActionRole::Browse, selectButton);
 
 	// The remedy for a library the audio service cannot read: copy it into
@@ -110,10 +110,10 @@ VSTCardEditor::VSTCardEditor(std::unique_ptr<VstCardBackend> backend, bool stere
 	// button explicitly imports the library, including a whole VST3 bundle).
 	importButton = new QToolButton(view);
 	importButton->setObjectName(QStringLiteral("FilterCardIconButton"));
-	importButton->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/import.svg"), actionColor, 18));
+	importButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/import.svg"), actionColor, 18));
 	importButton->setToolTip(tr("Copy the library into the config directory so the audio service can read it"));
 	importButton->setVisible(false);
-	connect(importButton, SIGNAL(clicked()), this, SLOT(importToConfig()));
+	connect(importButton, &QToolButton::clicked, this, &VSTCardEditor::importToConfig);
 	view->addActionButton(ReferenceCardView::ActionRole::Import, importButton);
 
 	// A phone shows the plug-in's parameters as a sheet (VstParameterPanel.h)
@@ -131,7 +131,7 @@ VSTCardEditor::VSTCardEditor(std::unique_ptr<VstCardBackend> backend, bool stere
 
 	openPanelButton = new QPushButton(tr("Open panel"), view);
 	openPanelButton->setObjectName(QStringLiteral("VSTCardPanelButton"));
-	connect(openPanelButton, SIGNAL(clicked()), this, SLOT(panelButtonClicked()));
+	connect(openPanelButton, &QToolButton::clicked, this, &VSTCardEditor::panelButtonClicked);
 	view->addActionButton(ReferenceCardView::ActionRole::OpenPanel, openPanelButton);
 
 	optionsButton = new QToolButton(view);
@@ -143,20 +143,20 @@ VSTCardEditor::VSTCardEditor(std::unique_ptr<VstCardBackend> backend, bool stere
 	embedAction = menu->addAction(tr("Embed panel in card"));
 	embedAction->setObjectName(QStringLiteral("VSTCardEmbedAction"));
 	embedAction->setCheckable(true);
-	connect(embedAction, SIGNAL(toggled(bool)), this, SLOT(embedToggled(bool)));
+	connect(embedAction, &QAction::toggled, this, &VSTCardEditor::embedToggled);
 	// The repair affordance for saved layout keys: the way to a bare Auto
 	// line, and the answer to stale keys on a module that loaded as VST2.
 	removeBusAction = menu->addAction(tr("Remove Input/Output layouts"));
 	removeBusAction->setToolTip(tr("Deletes the saved VST3 bus layouts from this line."));
 	removeBusAction->setEnabled(false);
-	connect(removeBusAction, SIGNAL(triggered()), this, SLOT(removeBusLayouts()));
+	connect(removeBusAction, &QAction::triggered, this, &VSTCardEditor::removeBusLayouts);
 	// The way back from an explicit channel fill to the engine's implicit
 	// first-channels default (an identity-looking fill is NOT the same
 	// thing: it changes the untargeted channels' passthrough).
 	removeFillAction = menu->addAction(tr("Remove channel fill"));
 	removeFillAction->setToolTip(tr("Deletes the saved per-slot channel lists from this line."));
 	removeFillAction->setEnabled(false);
-	connect(removeFillAction, SIGNAL(triggered()), this, SLOT(removeChannelFill()));
+	connect(removeFillAction, &QAction::triggered, this, &VSTCardEditor::removeChannelFill);
 	optionsButton->setMenu(menu);
 	view->addActionButton(ReferenceCardView::ActionRole::Options, optionsButton);
 
@@ -823,18 +823,12 @@ void VSTCardEditor::updatePermissionWarning()
 #include <unordered_map>
 #include <vector>
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 
 
-REGISTER_FILTER_CARD_EDITOR(VSTPlugin, [](FilterTable* filterTable, const QString&, const QString& parameters) -> IFilterGUI* {
-	// Parse straight into the shared command struct, like the legacy row's
-	// factory: the engine's exact grammar without building (and destroying)
-	// a VSTPluginFilter, and no plugin binary is loaded here - getInstance
-	// only returns the cached library object. A line the engine's factory
-	// would refuse (a malformed contract, no library, a library path the
-	// config path policy does not open) still opens an empty card, as it did
-	// when this path went through the factory. The store()/parse round-trip
-	// is verified lossless (--selftest-vst).
+IFilterGUI* CardEditors::createVSTPlugin(FilterTable* filterTable, const QString&, const QString& parameters)
+{
+	// A refused line still opens an empty card without loading the binary.
 	const VSTPluginCommand cmd = VSTPluginCommand::parse(parameters.toStdWString());
 	std::wstring refusal;
 	const bool usable = cmd.valid && !cmd.libraryPath.empty()
@@ -845,8 +839,7 @@ REGISTER_FILTER_CARD_EDITOR(VSTPlugin, [](FilterTable* filterTable, const QStrin
 	VSTCardEditor* editor;
 	if (usable)
 	{
-		// The factory keeps the contract for parser-only callers and drops
-		// the StereoInput flag with it (the parser rejects the two together).
+		// The parser rejects StereoInput and a bus contract together.
 		const std::optional<VST3BusContract> busContract = cmd.hasBusContract
 			? std::optional<VST3BusContract>(cmd.busContract) : std::nullopt;
 		editor = new VSTCardEditor(makeVstCardBackend(VstCardBackend::Row::Card, cmd.libraryPath, cmd.chunkData, cmd.paramMap),
@@ -861,4 +854,4 @@ REGISTER_FILTER_CARD_EDITOR(VSTPlugin, [](FilterTable* filterTable, const QStrin
 			false, std::nullopt, std::move(deviceChannels), filterTable);
 	}
 	return editor;
-})
+}

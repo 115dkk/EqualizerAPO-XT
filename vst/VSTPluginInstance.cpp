@@ -34,10 +34,12 @@ VSTPluginInstancePtr createVST2Instance(
 VSTPluginInstancePtr createVST3Instance(
 	const std::shared_ptr<VSTPluginLibrary>& library, VSTPluginInstance::ProcessLevel processLevel);
 
-VSTPluginInstancePtr VSTPluginInstance::create(
-	const std::shared_ptr<VSTPluginLibrary>& library, VSTPluginInstance::ProcessLevel processLevel)
+VSTPluginInstancePtr VSTPluginInstance::create(const std::shared_ptr<VSTPluginLibrary>& library,
+	VSTPluginInstance::ProcessLevel processLevel, vst::FaultKey key)
 {
-	return library->isVST3() ? createVST3Instance(library, processLevel) : createVST2Instance(library, processLevel);
+	auto instance = library->isVST3() ? createVST3Instance(library, processLevel) : createVST2Instance(library, processLevel);
+	instance->faultKey = std::move(key);
+	return instance;
 }
 
 void VSTPluginInstanceDeleter::operator()(VSTPluginInstance* instance) const noexcept
@@ -261,9 +263,37 @@ bool VSTPluginInstance::ProcessingLease::acquire(VSTPluginInstance* instance)
 
 void VSTPluginInstance::ProcessingLease::reset()
 {
-	if (owner != nullptr && !owner->detached())
+	if (owner != nullptr)
 		owner->stopProcessingSafely();
 	owner = nullptr;
+}
+
+bool VSTPluginInstance::detachBesideDead()
+{
+	if (!library || !library->isAbandoned() || !faultKey.quarantined())
+		return false;
+	detach();
+	return true;
+}
+
+void VSTPluginInstance::abandonPlugin(const wchar_t* step, const PluginCallResult& fault)
+{
+	if (library)
+		library->abandon();
+	detachAfterSetupFault();
+	if (library)
+		LogF(L"The VST plugin %s crashed while it was being closed (%s, 0x%08lX) and was left loaded.",
+			library->getLibPath().c_str(), step, fault.exceptionCode);
+}
+
+void VSTPluginInstance::silenceEditorWindows(HWND parent)
+{
+	if (parent == nullptr)
+		return;
+	EnumChildWindows(parent, [](HWND window, LPARAM) -> BOOL {
+		SetWindowLongPtrW(window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&DefWindowProcW));
+		return TRUE;
+	}, 0);
 }
 
 short VSTPluginInstance::logicalEditorSize(int physical, double scaleFactor)

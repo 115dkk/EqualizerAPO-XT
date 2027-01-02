@@ -14,7 +14,8 @@
 #include <utility>
 #include <vector>
 
-#include "filters/EffectFilterFactory.h"
+#include "engine/FilterEngine.h"
+#include "filters/ConfigReaders.h"
 #include "../TestHarness.h"
 
 namespace
@@ -27,8 +28,9 @@ constexpr double radians = 2.0 * std::numbers::pi / 48000.0;
 
 FilterPtr prepare(std::wstring key, std::wstring text, float rate, const Names& names, unsigned block)
 {
-	EffectFilterFactory factory;
-	auto result = factory.createFilter(L"", key, text);
+	FilterEngine engine;
+	ConfigLine line{engine, L"", key, text};
+	auto result = config::readEffect(line);
 	harness.require(result.filters.size() == 1, "one active effect");
 	auto filter = std::move(result.filters.front());
 	harness.expect(filter->getInPlace() && !filter->getAllChannels(), "in-place on the current selection");
@@ -42,7 +44,7 @@ void render(IFilter& filter, Channels& data, unsigned block)
 	for (size_t offset = 0; offset < data.front().size(); offset += block)
 	{
 		for (size_t ch = 0; ch < data.size(); ++ch)
-			pointers[ch] = data[ch].data() + offset;
+			pointers[ch] = &data[ch][offset];
 		filter.process(pointers.data(), pointers.data(),
 			static_cast<unsigned>(std::min<size_t>(block, data.front().size() - offset)));
 	}
@@ -116,8 +118,24 @@ TEST_CASE(EffectFilterTests, onlyPunchTurnsPhaseAtArbitrarilySmallNonzeroAmounts
 	}
 	const auto punch = mono(L"BassShape", L"Mode=Punch Amount=1e-7", dry);
 	harness.expectNear(std::abs(spectrum(punch, 51.6) + 1.0), 0.0, 1e-7, "half-turn at the band centre");
-	harness.expect(mono(L"BassShape", L"Amount=1e6", dry) == dry, "overflowing gain bypasses the entire effect");
 	harness.expect(mono(L"Contour", L"Frequency=1e-50", dry) == dry, "a degenerate pole bypasses all branches");
+}
+
+TEST_CASE(EffectFilterTests, bassBoostIsLimitedInDecibelsRatherThanPercent)
+{
+	FilterEngine engine;
+	std::wstring key = L"BassShape";
+	for (std::wstring parameters : {L"Amount=1000%", L"Amount=1000% Compression=50%", L"Mode=Punch Amount=1400%", L"Amount=1e6"})
+	{
+		ConfigLine line{engine, L"", key, parameters};
+		auto result = config::readEffect(line);
+		harness.expect(result.kind == LineOutcome::Kind::Malformed && result.reason.find(L"200") != std::wstring::npos,
+			"a boost above +200 dB is a line error");
+	}
+	std::wstring parameters = L"Mode=Punch Amount=1000% Compression=150%";
+	ConfigLine line{engine, L"", key, parameters};
+	harness.expect(config::readEffect(line).kind == LineOutcome::Kind::Produced,
+		"the same amount in Punch is only +146 dB and compression still clamps");
 }
 
 TEST_CASE(EffectFilterTests, bassCompressorTurnsDownOnlyTheAddedLowEndWhileItIsLoud)

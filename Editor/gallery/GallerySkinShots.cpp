@@ -80,8 +80,9 @@
 #include "Editor/SkinManager.h"
 #include "Editor/analysis/AnalysisMetric.h"
 #include "Editor/analysis/AnalysisResponse.h"
-#include "Editor/helpers/FileDialogShellMenu.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "Editor/dialogs/FileDialogShellMenu.h"
+#include "Editor/dialogs/FileDialogs.h"
+#include "platform/qt/TintedIcon.h"
 #include "Editor/skins/ISkin.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "Editor/skins/Skins.h"
@@ -344,11 +345,7 @@ QWidget* buildAnalysisPanelReplica(QWidget* parent)
 
 	EqGraphView* graph = new EqGraphView(panel);
 	graph->setObjectName(QStringLiteral("ModernAnalysisGraph"));
-	// Fed the same synthetic spectrum as the standalone graph shots. Left
-	// empty, this replica used to draw a flat line across the middle, because
-	// a response with no data read as a perfectly flat 0 dB one - a measurement
-	// the analyzer had never taken. An unanalyzed graph now draws no trace at
-	// all, which is correct and which would make this shot an empty pane.
+	// An unanalyzed graph draws no trace, so use the standalone shots' spectrum.
 	graph->setResponse(galleryAnalysisResponse(), QStringLiteral("All"));
 	dockLayout->addWidget(bar);
 	dockLayout->addWidget(graph, 1);
@@ -1296,14 +1293,14 @@ void renderChromeScenes(SkinRenderContext& ctx)
 		const QColor ink(SkinManager::instance()->tokens().text);
 		QMenu* menu = new QMenu();
 		menu->setObjectName(QStringLiteral("GalleryMenu"));
-		menu->addAction(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/cut.svg"), ink, 18), QStringLiteral("Cut"));
-		menu->addAction(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/copy.svg"), ink, 18), QStringLiteral("Copy"));
-		menu->addAction(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/paste.svg"), ink, 18), QStringLiteral("Paste"));
+		menu->addAction(TintedIcon::make(QStringLiteral(":/icons/modern/cut.svg"), ink, 18), QStringLiteral("Cut"));
+		menu->addAction(TintedIcon::make(QStringLiteral(":/icons/modern/copy.svg"), ink, 18), QStringLiteral("Copy"));
+		menu->addAction(TintedIcon::make(QStringLiteral(":/icons/modern/paste.svg"), ink, 18), QStringLiteral("Paste"));
 		menu->addSeparator();
 		QAction* checkable = menu->addAction(QStringLiteral("설정 항목 (Instant mode)"));
 		checkable->setCheckable(true);
 		checkable->setChecked(true);
-		QAction* disabled = menu->addAction(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/trash.svg"), ink, 18), QStringLiteral("Delete"));
+		QAction* disabled = menu->addAction(TintedIcon::make(QStringLiteral(":/icons/modern/trash.svg"), ink, 18), QStringLiteral("Delete"));
 		disabled->setEnabled(false);
 		menu->show();
 		QApplication::processEvents();
@@ -1642,7 +1639,7 @@ int checkFileDialogContract(QFileDialog& dialog, QTreeView* view, const QString&
 	return failures;
 }
 
-// The skinned file dialog (GUIHelper::prepareFileDialog): Qt's widget
+// The skinned file dialog (FileDialogs::prepareFileDialog): Qt's widget
 // dialog under the app-wide sheet, its navigation buttons dressed through
 // ISkin::styleFileDialog. The fixture's pinned timestamps keep the Detail
 // columns deterministic, and the sidebar is overridden with fixture-local
@@ -1664,7 +1661,7 @@ void renderFileDialogScene(SkinRenderContext& ctx)
 		QFileDialog dialog(nullptr, QStringLiteral("Open file"), fixturePath, QStringLiteral("*.txt"));
 		dialog.setFileMode(QFileDialog::ExistingFiles);
 		dialog.setNameFilter(QStringLiteral("E-APO configurations (*.txt)"));
-		GUIHelper::prepareFileDialog(dialog);
+		FileDialogs::prepareFileDialog(dialog);
 		dialog.setSidebarUrls({ QUrl::fromLocalFile(QDir(fixturePath).filePath(QStringLiteral("config"))),
 			QUrl::fromLocalFile(QDir(fixturePath).filePath(QStringLiteral("IRs"))) });
 		dialog.show();
@@ -1730,9 +1727,7 @@ void renderGraphScenes(SkinRenderContext& ctx)
 		segment.setLabels({ QStringLiteral("Mag"), QStringLiteral("Phase"), QStringLiteral("GD") });
 		segment.resize(230, segment.sizeHint().height());
 		// Window activation offscreen hands the lone control the keyboard
-		// focus, and it arrives after show(), so clearing it does not hold:
-		// every shot used to be a focused one. The control takes no focus
-		// here; the focused states below ask for it through the preview hook.
+		// focus after show(). Only the preview hook should request focus.
 		segment.setFocusPolicy(Qt::NoFocus);
 		segment.show();
 		// setPreviewState rather than setCurrentIndex: the indicator animates,

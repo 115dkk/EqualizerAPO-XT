@@ -52,14 +52,14 @@ namespace platform::cpu
 				constexpr size_t headerSize = sizeof(info.Size) + sizeof(info.Type);
 				if (required - offset < headerSize)
 					return {};
-				std::memcpy(&info, bytes.data() + offset, headerSize);
+				std::memcpy(&info, &bytes[offset], headerSize);
 				if (info.Size < headerSize || info.Size > required - offset)
 					return {};
 				if (info.Type == CpuSetInformation)
 				{
 					if (info.Size < sizeof(info))
 						return {};
-					std::memcpy(&info, bytes.data() + offset, sizeof(info));
+					std::memcpy(&info, &bytes[offset], sizeof(info));
 					sets.emplace_back(info.CpuSet.Id, info.CpuSet.EfficiencyClass);
 					places.push_back({info.CpuSet.Id, info.CpuSet.Group, info.CpuSet.LogicalProcessorIndex});
 				}

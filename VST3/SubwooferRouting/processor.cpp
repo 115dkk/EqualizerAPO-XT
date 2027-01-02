@@ -100,7 +100,7 @@ struct SubwooferRoutingProcessor::PreparedEngine
 			for (std::size_t channel = 0; channel < channelCount; ++channel)
 			{
 				std::memcpy(
-					bypassScratch64.data() + channel * maximumBlockSize,
+					&bypassScratch64[channel * maximumBlockSize],
 					data.inputs[0].channelBuffers64[channel],
 					frames * sizeof(double));
 			}
@@ -108,7 +108,7 @@ struct SubwooferRoutingProcessor::PreparedEngine
 			{
 				std::memcpy(
 					data.outputs[0].channelBuffers64[channel],
-					bypassScratch64.data() + channel * maximumBlockSize,
+					&bypassScratch64[channel * maximumBlockSize],
 					frames * sizeof(double));
 			}
 		}
@@ -117,7 +117,7 @@ struct SubwooferRoutingProcessor::PreparedEngine
 			for (std::size_t channel = 0; channel < channelCount; ++channel)
 			{
 				std::memcpy(
-					bypassScratch32.data() + channel * maximumBlockSize,
+					&bypassScratch32[channel * maximumBlockSize],
 					data.inputs[0].channelBuffers32[channel],
 					frames * sizeof(float));
 			}
@@ -125,7 +125,7 @@ struct SubwooferRoutingProcessor::PreparedEngine
 			{
 				std::memcpy(
 					data.outputs[0].channelBuffers32[channel],
-					bypassScratch32.data() + channel * maximumBlockSize,
+					&bypassScratch32[channel * maximumBlockSize],
 					frames * sizeof(float));
 			}
 		}

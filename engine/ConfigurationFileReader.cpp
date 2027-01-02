@@ -65,20 +65,6 @@ const configfile::OpenedFileAccess windowsAccess = {
 
 }
 
-std::stringstream ConfigurationFileReader::readWithRetry(
-	const std::wstring& path, HANDLE cancel, DWORD deadlineMilliseconds)
-{
-	ReadResult result = readWithRetryResult(path, cancel, deadlineMilliseconds);
-	return std::move(result.stream);
-}
-
-std::stringstream ConfigurationFileReader::readWithRetry(const std::wstring& path, HANDLE cancel,
-	DWORD deadlineMilliseconds, const FileSharingRetryPolicy& retryPolicy)
-{
-	ReadResult result = readWithRetryResult(path, cancel, deadlineMilliseconds, retryPolicy);
-	return std::move(result.stream);
-}
-
 ConfigurationFileReader::ReadResult ConfigurationFileReader::readWithRetryResult(
 	const std::wstring& path, HANDLE cancel, DWORD deadlineMilliseconds)
 {
@@ -110,9 +96,9 @@ bool ConfigurationFileReader::readBytes(const JudgedPath& path, std::string& byt
 	return readBytesHandle(path.leaf(), bytes);
 }
 
-std::stringstream ConfigurationFileReader::read(const JudgedPath& path)
+ConfigurationFileReader::ReadResult ConfigurationFileReader::read(const JudgedPath& path)
 {
-	return readOpened(path.leaf(), path.path(), windowsAccess).stream;
+	return readOpened(path.leaf(), path.path(), windowsAccess);
 }
 
 ConfigFileReference::Target ConfigurationFileReader::judgeWithRetry(const std::wstring& configPath,

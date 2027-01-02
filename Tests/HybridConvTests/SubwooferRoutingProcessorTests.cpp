@@ -381,10 +381,8 @@ TEST_CASE(SubwooferRoutingProcessorTests, testBlockSplitContinuity)
 			channel < spec.channelLayout.size();
 			++channel)
 		{
-			splitInputPlanes.push_back(
-				input[channel].data() + offset);
-			splitOutputPlanes.push_back(
-				splitOutput[channel].data() + offset);
+			splitInputPlanes.push_back(&input[channel][offset]);
+			splitOutputPlanes.push_back(&splitOutput[channel][offset]);
 		}
 
 		const subroute::AudioBlock splitBlock(

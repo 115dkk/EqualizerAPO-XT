@@ -10,6 +10,7 @@
 #include <cmath>
 
 #include "Editor/skins/shared/SkinPaint.h"
+#include "services/app/SkinIds.h"
 
 const BenchSkinPainter* studioBenchSkinPainter();
 const BenchSkinPainter* minimalBenchSkinPainter();
@@ -19,16 +20,11 @@ const BenchSkinPainter* matrixBenchSkinPainter();
 
 const BenchSkinPainter* BenchSkinPainter::forSkin(const QString& skinId)
 {
-	const QString id = SkinThemeData::resolveId(skinId);
-	if (id == QStringLiteral("minimal"))
-		return minimalBenchSkinPainter();
-	if (id == QStringLiteral("flat"))
-		return flatBenchSkinPainter();
-	if (id == QStringLiteral("rack"))
-		return rackBenchSkinPainter();
-	if (id == QStringLiteral("matrix"))
-		return matrixBenchSkinPainter();
-	return studioBenchSkinPainter();
+	static constexpr const BenchSkinPainter* (*painters[])() = {
+		studioBenchSkinPainter, minimalBenchSkinPainter, flatBenchSkinPainter, rackBenchSkinPainter, matrixBenchSkinPainter
+	};
+	static_assert(SkinIds::complete(painters));
+	return painters[SkinThemeData::indexOf(skinId)]();
 }
 
 namespace

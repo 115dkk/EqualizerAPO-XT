@@ -20,23 +20,22 @@
 
 #include "Editor/FilterTable.h"
 #include "Editor/SkinManager.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "Editor/dialogs/FileDialogs.h"
+#include "platform/qt/TintedIcon.h"
 #include "Editor/widgets/ButtonName.h"
 #include "Editor/widgets/FrequencyPlotScene.h"
 #include "Editor/widgets/GraphicEQPlotWidget.h"
 #include "Editor/widgets/ValueScrubBox.h"
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 #include "GraphicEQCsv.h"
 #include "filters/GraphicEQCommand.h"
 #include "Editor/widgets/FilterCardModel.h"
 
 using std::vector;
 
-namespace
+IFilterGUI* CardEditors::createGraphicEQ(FilterTable* filterTable, const QString& command, const QString& parameters)
 {
-IFilterGUI* createGraphicEQCardEditor(FilterTable* filterTable, const QString& command, const QString& parameters)
-{
-	// Exact-key contract, matching the legacy GUI factory and the engine parser.
+	// Exact-key contract, matching the legacy reader and the engine parser.
 	// FilterCardModel::canonicalCommand already rejects both the wrong casing
 	// and the trailing-token spelling ("GraphicEQ 2:" runs nowhere), so this is
 	// the second lock on a door that is already shut - kept because the card is
@@ -48,9 +47,6 @@ IFilterGUI* createGraphicEQCardEditor(FilterTable* filterTable, const QString& c
 	cmd.parse(parameters.toStdWString());
 	return new GraphicEQCardEditor(cmd.nodes, filterTable != nullptr ? filterTable->getConfigPath() : QString(), filterTable);
 }
-}
-
-REGISTER_FILTER_CARD_EDITOR(GraphicEQ, createGraphicEQCardEditor)
 
 GraphicEQCardEditor::GraphicEQCardEditor(const vector<FilterNode>& nodes, const QString& configPath, FilterTable* filterTable, QWidget* parent)
 	: IFilterGUI(parent), configPath(configPath)
@@ -74,7 +70,7 @@ GraphicEQCardEditor::GraphicEQCardEditor(const vector<FilterNode>& nodes, const 
 	modeCombo->addItem(tr("31-band"));
 	modeCombo->addItem(tr("variable"));
 	modeCombo->setToolTip(tr("Band layout"));
-	connect(modeCombo, SIGNAL(currentIndexChanged(int)), this, SLOT(modeSelected(int)));
+	connect(modeCombo, &QComboBox::currentIndexChanged, this, &GraphicEQCardEditor::modeSelected);
 	controlsLayout->addWidget(modeCombo);
 
 	const struct
@@ -82,13 +78,13 @@ GraphicEQCardEditor::GraphicEQCardEditor(const vector<FilterNode>& nodes, const 
 		QToolButton** member = nullptr;
 		const char* icon = nullptr;
 		QString toolTip;
-		const char* slot = nullptr;
+		void (GraphicEQCardEditor::*slot)() = nullptr;
 	} actions[] = {
-		{ &importButton, ":/icons/modern/folder-open.svg", tr("Import"), SLOT(importTriggered()) },
-		{ &exportButton, ":/icons/modern/save.svg", tr("Export"), SLOT(exportTriggered()) },
-		{ &invertButton, ":/icons/invert_response.svg", tr("Invert response"), SLOT(invertTriggered()) },
-		{ &normalizeButton, ":/icons/normalize_response.svg", tr("Normalize response"), SLOT(normalizeTriggered()) },
-		{ &resetButton, ":/icons/reset_response.svg", tr("Reset response"), SLOT(resetTriggered()) }
+		{ &importButton, ":/icons/modern/folder-open.svg", tr("Import"), &GraphicEQCardEditor::importTriggered },
+		{ &exportButton, ":/icons/modern/save.svg", tr("Export"), &GraphicEQCardEditor::exportTriggered },
+		{ &invertButton, ":/icons/invert_response.svg", tr("Invert response"), &GraphicEQCardEditor::invertTriggered },
+		{ &normalizeButton, ":/icons/normalize_response.svg", tr("Normalize response"), &GraphicEQCardEditor::normalizeTriggered },
+		{ &resetButton, ":/icons/reset_response.svg", tr("Reset response"), &GraphicEQCardEditor::resetTriggered }
 	};
 	for (const auto& action : actions)
 	{
@@ -100,7 +96,7 @@ GraphicEQCardEditor::GraphicEQCardEditor(const vector<FilterNode>& nodes, const 
 		nameButtonByToolTip(button);
 		button->setIconSize(QSize(16, 16));
 		button->setProperty("modernIcon", QString::fromLatin1(action.icon));
-		connect(button, SIGNAL(clicked()), this, action.slot);
+		connect(button, &QToolButton::clicked, this, action.slot);
 		controlsLayout->addWidget(button);
 		*action.member = button;
 	}
@@ -301,7 +297,7 @@ void GraphicEQCardEditor::retintActions()
 	{
 		if (button == nullptr)
 			continue;
-		button->setIcon(GUIHelper::tintedIcon(button->property("modernIcon").toString(), ink, 16));
+		button->setIcon(TintedIcon::make(button->property("modernIcon").toString(), ink, 16));
 	}
 }
 
@@ -327,7 +323,7 @@ void GraphicEQCardEditor::importTriggered()
 	nameFilters.append(tr("Frequency response (*.csv)"));
 	nameFilters.append(tr("All files (*.*)"));
 	dialog.setNameFilters(nameFilters);
-	GUIHelper::prepareFileDialog(dialog);
+	FileDialogs::prepareFileDialog(dialog);
 	if (dialog.exec() != QDialog::Accepted)
 		return;
 
@@ -353,7 +349,7 @@ void GraphicEQCardEditor::exportTriggered()
 	nameFilters.append(tr("All files (*.*)"));
 	dialog.setNameFilters(nameFilters);
 	dialog.setDefaultSuffix(".csv");
-	GUIHelper::prepareFileDialog(dialog);
+	FileDialogs::prepareFileDialog(dialog);
 	if (dialog.exec() != QDialog::Accepted)
 		return;
 

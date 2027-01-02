@@ -3,8 +3,8 @@
 	Copyright (C) 2026 115dkk
 	SPDX-License-Identifier: GPL-2.0-or-later
 
-	One battery of IRegistry rules, run over FakeRegistry and over the real
-	registry (audit #348 F25/TD-38).
+	One battery of IRegistry rules for FakeRegistry, the real Windows registry
+	and the Android in-memory registry (audit #348 F25/TD-38, #711 TD-206).
 
 	The device tests trust FakeRegistry to fail where the real registry fails:
 	install() takes ownership because createKey threw, uninstall() keeps a key
@@ -31,22 +31,24 @@
 #include <utility>
 #include <vector>
 
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <objbase.h>
 #include <sddl.h>
 
 #include "services/registry/WindowsRegistry.h"
-#include "../TestHarness.h"
-
 #include "Tests/FakeRegistry.h"
+#else
+#include "services/registry/InMemoryRegistry.h"
+#endif
 
+#include "services/registry/RegistryError.h"
+#include "../TestHarness.h"
 #include "EngineOrchestrationTestSupport.h"
 
 namespace
 {
-using test::FakeRegistry;
-
 // The registry under test and the few things the port cannot do for itself.
 struct RegistryUnderTest
 {
@@ -198,7 +200,8 @@ void checkValues(test::Harness& harness, const RegistryUnderTest& under)
 	registry.writeMultiValue(key, L"List", std::vector<std::wstring>{L"a", L"", L"b"});
 	registry.writeMultiValue(key, L"Trailing", std::vector<std::wstring>{L"a", L""});
 	registry.writeMultiValue(key, L"None", std::vector<std::wstring>{});
-	under.seedBinary(key, L"Bytes", {0x00, 0x01, 0x7F, 0xFF});
+	if (under.seedBinary)
+		under.seedBinary(key, L"Bytes", {0x00, 0x01, 0x7F, 0xFF});
 	registry.writeValue(key, L"", L"default");
 
 	harness.expectFalse(registry.keyEmpty(key), at + "a key with a value is not empty");
@@ -212,19 +215,24 @@ void checkValues(test::Harness& harness, const RegistryUnderTest& under)
 	harness.expect(registry.readMultiValue(key, L"Trailing") == std::vector<std::wstring>({L"a"}),
 		at + "a trailing empty string does not survive, it is the list terminator");
 	harness.expect(registry.readMultiValue(key, L"None").empty(), at + "an empty REG_MULTI_SZ reads back empty");
-	harness.expect(registry.readBinaryValue(key, L"Bytes") == std::vector<unsigned char>({0x00, 0x01, 0x7F, 0xFF}),
-		at + "a REG_BINARY reads back byte for byte");
+	if (under.seedBinary)
+	{
+		harness.expect(registry.readBinaryValue(key, L"Bytes") == std::vector<unsigned char>({0x00, 0x01, 0x7F, 0xFF}),
+			at + "a REG_BINARY reads back byte for byte");
+		harness.expect(throwsRegistryError([&] { registry.readValue(key, L"Bytes"); }), at + "readValue refuses a REG_BINARY");
+	}
 	harness.expect(registry.readValue(key, L"") == L"default", at + "the default value is the empty name");
 
 	harness.expect(throwsRegistryError([&] { registry.readValue(key, L"Number"); }), at + "readValue refuses a REG_DWORD");
 	harness.expect(throwsRegistryError([&] { registry.readValue(key, L"List"); }), at + "readValue refuses a REG_MULTI_SZ");
-	harness.expect(throwsRegistryError([&] { registry.readValue(key, L"Bytes"); }), at + "readValue refuses a REG_BINARY");
 	harness.expect(throwsRegistryError([&] { registry.readDWORDValue(key, L"Text"); }), at + "readDWORDValue refuses a REG_SZ");
 	harness.expect(throwsRegistryError([&] { registry.readMultiValue(key, L"Text"); }), at + "readMultiValue refuses a REG_SZ");
 	harness.expect(throwsRegistryError([&] { registry.readBinaryValue(key, L"Text"); }), at + "readBinaryValue refuses a REG_SZ");
 
-	harness.expect(normalizedNames(registry.enumValues(key)) == normalizedNames({L"", L"Blank", L"Bytes", L"List", L"None",
-		L"Number", L"Text", L"Trailing"}),
+	std::vector<std::wstring> names{L"", L"Blank", L"List", L"None", L"Number", L"Text", L"Trailing"};
+	if (under.seedBinary)
+		names.push_back(L"Bytes");
+	harness.expect(normalizedNames(registry.enumValues(key)) == normalizedNames(std::move(names)),
 		at + "enumValues lists every value by name, the default value as the empty name");
 
 	registry.deleteValue(key, L"Text");
@@ -291,9 +299,11 @@ void runBattery(test::Harness& harness, const RegistryUnderTest& under)
 	checkCreateKey(harness, under);
 	checkValues(harness, under);
 	checkSubKeys(harness, under);
-	checkLockedKey(harness, under);
+	if (under.lock)
+		checkLockedKey(harness, under);
 }
 
+#ifdef _WIN32
 std::wstring newGuidText()
 {
 	GUID guid = {};
@@ -413,7 +423,7 @@ private:
 
 TEST_CASE(EngineOrchestrationTests, testFakeRegistryConforms)
 {
-	FakeRegistry registry;
+	test::FakeRegistry registry;
 	const std::wstring root = hkcuPrefix + sandboxParent + L"\\Fake";
 	registry.seedKey(root);
 
@@ -452,4 +462,14 @@ TEST_CASE(EngineOrchestrationTests, testWindowsRegistryConforms)
 		exportPath);
 	runBattery(harness, under);
 }
+#else
+TEST_CASE(EngineOrchestrationTests, testInMemoryRegistryConforms)
+{
+	InMemoryRegistry registry;
+	const std::wstring root = L"HKEY_CURRENT_USER\\Software\\EqualizerAPO-XT-Tests";
+	registry.createKey(root);
+	// The Android adapter has neither ACLs nor a binary writer.
+	runBattery(harness, {"InMemoryRegistry", registry, root, {}, {}, testFilePath(L"registry-export.reg")});
+}
+#endif
 } // namespace

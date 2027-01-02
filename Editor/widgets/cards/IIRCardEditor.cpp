@@ -14,7 +14,6 @@
 #include "Editor/widgets/FlowLayout.h"
 #include "Editor/widgets/ValueScrubBox.h"
 #include "filters/IIRCommand.h"
-#include "filters/IIRFilterFactory.h"
 
 namespace
 {
@@ -32,8 +31,8 @@ constexpr double CoefficientLimit = 1000000.0;
 constexpr int CoefficientDecimals = 6;
 }
 
-IIRCardEditor::IIRCardEditor(unsigned order, const std::vector<double>& coefficients, QWidget* parent)
-	: IFilterGUI(parent), order(order)
+IIRCardEditor::IIRCardEditor(unsigned order, const std::vector<double>& coefficients, const QString& command, QWidget* parent)
+	: IFilterGUI(parent), order(order), commandName(command)
 {
 	setObjectName(QStringLiteral("IIRCardEditor"));
 	setAttribute(Qt::WA_StyledBackground, true);
@@ -109,7 +108,7 @@ void IIRCardEditor::store(QString& command, QString& parameters)
 	cmd.coefficients = feedforward;
 	cmd.coefficients.insert(cmd.coefficients.end(), feedback.begin(), feedback.end());
 
-	command = QStringLiteral("Filter");
+	command = commandName;
 	parameters = QString::fromStdWString(cmd.serialize());
 }
 
@@ -194,8 +193,3 @@ void IIRCardEditor::rebuildRow(FlowLayout* flow, QVector<ValueScrubBox*>& boxes,
 		boxes.append(box);
 	}
 }
-
-// The "Filter" registration lives in FilterCardEditorRouter.cpp: IIR is not
-// the only card behind that keyword, and the registry holds one creator per
-// key, so the choice between IIR, all-pass and the legacy GUI has to be made
-// in one place rather than raced between translation units.

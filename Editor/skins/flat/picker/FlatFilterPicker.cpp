@@ -19,7 +19,7 @@
 #include <QStyledItemDelegate>
 #include <QVBoxLayout>
 
-#include "Editor/helpers/GUIHelper.h"
+#include "platform/qt/TintedIcon.h"
 #include "Editor/widgets/FilterCardModel.h"
 
 namespace
@@ -239,7 +239,7 @@ private:
 		const QString iconResource = index.data(IconRole).toString();
 		if (!iconResource.isEmpty())
 		{
-			GUIHelper::tintedIcon(iconResource, QColor(t.text), int(glyphSide))
+			TintedIcon::make(iconResource, QColor(t.text), int(glyphSide))
 				.paint(painter, glyphBox.toRect());
 		}
 		else

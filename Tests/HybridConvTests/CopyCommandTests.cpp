@@ -9,7 +9,7 @@
 	crossfeed with factors, summands, dB factors, constant values and virtual
 	channels - parse to the expected std::vector<Assignment> (the type a
 	CopyFilter is built from), that malformed chunks are dropped
-	exactly as the engine factory drops them, and that serializing a parsed set
+	exactly as the engine reader drops them, and that serializing a parsed set
 	of assignments reproduces the canonical parameter string so that
 	serialize(parse(line)) round-trips.
 
@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "filters/CopyCommand.h"
+#include "engine/ChannelRoutingPlan.h"
 #include "filters/CopyFilter.h"
 #include "platform/windows/TextEncoding.h"
 #include "../TestHarness.h"
@@ -110,7 +111,7 @@ TEST_CASE(CopyCommandTests, testConstantValue)
 TEST_CASE(CopyCommandTests, testMalformedChunkDropped)
 {
 	// A token with no '=' is not an assignment and is dropped, matching the
-	// engine factory; the well-formed assignments around it survive.
+	// engine reader; the well-formed assignments around it survive.
 	vector<Assignment> assignments = parseCopyAssignments(L"L=R garbage C=C");
 	harness.requireEqual(assignments.size(), (size_t)2, "malformed chunk is dropped");
 	harness.expectTrue(assignments[0].targetChannel == L"L", "surviving target L");
@@ -202,7 +203,9 @@ TEST_CASE(CopyCommandTests, testEmptySumAssignmentsSerializeToNothing)
 }
 TEST_CASE(CopyCommandTests, testPropagateChannels)
 {
-	vector<wstring> channels = {L"L", L"R", L"LFE"};
+	ChannelRoutingPlan routing;
+	routing.begin({L"L", L"R", L"LFE"}, false);
+	const auto& channels = routing.allChannelNames();
 	vector<Assignment> assignments = parseCopyAssignments(L"V1=L V2=0 SUB=R");
 
 	Assignment unfinished;
@@ -216,18 +219,21 @@ TEST_CASE(CopyCommandTests, testPropagateChannels)
 	empty.targetChannel = L"EMPTY";
 	assignments.push_back(empty);
 
-	propagateCopyChannels(assignments, channels);
+	CopyFilter copy(parseCopyAssignments(serializeCopyAssignments(assignments)));
+	routing.inspect(copy);
 	harness.expectTrue(channels == vector<wstring>({L"L", L"R", L"LFE", L"V1", L"V2"}),
 		"Copy channel propagation appends valid targets in order, keeps LFE/SUB aliases unique, and skips unfinished rows");
 
-	propagateCopyChannels(assignments, channels);
+	routing.inspect(copy);
 	harness.expectTrue(channels == vector<wstring>({L"L", L"R", L"LFE", L"V1", L"V2"}),
 		"Copy channel propagation is idempotent");
 
-	vector<wstring> chained = {L"L", L"R"};
-	propagateCopyChannels(parseCopyAssignments(L"V1=L"), chained);
-	propagateCopyChannels(parseCopyAssignments(L"V2=V1"), chained);
-	harness.expectTrue(chained == vector<wstring>({L"L", L"R", L"V1", L"V2"}),
+	routing.begin({L"L", L"R"}, false);
+	CopyFilter first(parseCopyAssignments(L"V1=L"));
+	CopyFilter second(parseCopyAssignments(L"V2=V1"));
+	routing.inspect(first);
+	routing.inspect(second);
+	harness.expectTrue(channels == vector<wstring>({L"L", L"R", L"V1", L"V2"}),
 		"successive Copy commands expose virtual targets to the commands below them");
 }
 

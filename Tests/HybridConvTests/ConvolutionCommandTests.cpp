@@ -4,7 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 
 	Round-trip tests for the shared "Convolution:" config-line codec
-	(filters/ConvolutionCommand.{h,cpp}), which the engine factory and the
+	(filters/ConvolutionCommand.{h,cpp}), which the engine reader and the
 	Editor GUI both consume.
 */
 

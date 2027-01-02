@@ -19,6 +19,7 @@
 
 #include "stdafx.h"
 #include "services/registry/RegistryPaths.h"
+#include <atomic>
 #include <cerrno>
 #include <cstdarg>
 #include <mutex>
@@ -29,19 +30,18 @@
 #include "services/logging/Logging.h"
 #include "platform/windows/WindowsPath.h"
 
-using std::log;
 using std::wstring;
-
-std::atomic<bool> Logging::initialized{false};
-wstring Logging::logPath;
-wstring Logging::fallbackPath;
-std::atomic<bool> Logging::enableTrace{false};
-FILE* Logging::presetFP = nullptr;
-bool Logging::compact = false;
-bool Logging::useConsoleColors = false;
 
 namespace
 {
+std::atomic<bool> initialized{false};
+wstring logPath;
+wstring fallbackPath;
+std::atomic<bool> enableTrace{false};
+FILE* presetFP = nullptr;
+bool compact = false;
+bool useConsoleColors = false;
+
 std::mutex& logStateMutex()
 {
 	static std::mutex mutex;
@@ -229,9 +229,9 @@ void Logging::refreshTrace()
 	enableTrace.store(trace);
 }
 
-void Logging::set(FILE* fp, bool enableTrace, bool compact, bool useConsoleColors)
+void Logging::set(FILE* fp, bool traceEnabled, bool compactOutput, bool consoleColors)
 {
-	useStream(fp, enableTrace, compact, useConsoleColors);
+	useStream(fp, traceEnabled, compactOutput, consoleColors);
 }
 
 std::wstring Logging::currentPath()
@@ -272,14 +272,14 @@ std::wstring Logging::userLogDirectory()
 	return local.empty() ? std::wstring() : pathutil::joinPath(local, L"EqualizerAPO\\logs");
 }
 
-bool Logging::useUserFile(const std::wstring& fileName, bool traceEnabled, bool compactOutput, bool consoleColors)
+bool Logging::useUserFile(const std::wstring& fileName, Rotation rotation, bool traceEnabled, bool compactOutput, bool consoleColors)
 {
 	const auto directory = userLogDirectory();
 	if (directory.empty() || fileName.empty() || !pathutil::createDirectoryRecursive(directory))
 		return false;
 	const auto path = pathutil::joinPath(directory, fileName);
 	// Do not rotate APO/ASIO logs from an audio process or from log().
-	const DWORD rotationError = fileName == L"Editor.log" || fileName == L"DeviceSelector.log"
+	const DWORD rotationError = rotation == Rotation::AtStartup
 		? rotateLargeGuiLog(path) : ERROR_SUCCESS;
 	wchar_t temp[MAX_PATH + 1] = {};
 	const DWORD tempLength = GetTempPathW(MAX_PATH + 1, temp);

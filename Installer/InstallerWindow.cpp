@@ -3,19 +3,14 @@
 	Copyright (C) 2026 115dkk
 	SPDX-License-Identifier: GPL-2.0-or-later
 
-	Direct2D implementation of the installer window declared in
-	InstallerWindow.h. One render function draws the InstallerUi::Model for
-	both the live HWND target and the --ui-shot WIC target, so the preview
-	PNGs are pixel-exact evidence of what users see.
+	Direct2D implementation of the installer window declared in InstallerWindow.h.
 */
 
 #include "InstallerWindow.h"
-#include "AutoInstallerLogic.h"
 #include <numbers>
 
 #include <d2d1.h>
 #include <dwrite.h>
-#include <wincodec.h>
 #include <dwmapi.h>
 #include <shellapi.h>
 #include <windowsx.h>
@@ -23,13 +18,11 @@
 #include <cmath>
 #include <cstdio>
 #include <string>
-#include <vector>
 
 #include "../version.h"
 
 #pragma comment(lib, "d2d1.lib")
 #pragma comment(lib, "dwrite.lib")
-#pragma comment(lib, "windowscodecs.lib")
 #pragma comment(lib, "dwmapi.lib")
 
 // Older SDKs miss the Win11 attributes; the numeric values are stable.
@@ -288,7 +281,7 @@ void drawButton(const RenderContext& ctx, D2D1_RECT_F rect, const std::wstring& 
 	drawString(ctx, label, ctx.formats->button.get(), textRect, brush);
 }
 
-void renderInstaller(const RenderContext& ctx, const Model& model, InteractiveLayout* layoutOut)
+void renderInstaller(const RenderContext& ctx, const Model& model, InteractiveLayout& layout)
 {
 	ID2D1RenderTarget* rt = ctx.target;
 	rt->Clear(kColorBackground);
@@ -365,7 +358,6 @@ void renderInstaller(const RenderContext& ctx, const Model& model, InteractiveLa
 	brush->SetColor(kColorHairline);
 	rt->FillRectangle(D2D1::RectF(kMargin, 344.0f, right, 345.0f), brush);
 
-	InteractiveLayout layout;
 	layout.errorPanel = !model.errorText.empty();
 	if (layout.errorPanel)
 	{
@@ -398,8 +390,6 @@ void renderInstaller(const RenderContext& ctx, const Model& model, InteractiveLa
 		}
 	}
 
-	if (layoutOut != nullptr)
-		*layoutOut = layout;
 }
 } // namespace
 
@@ -681,7 +671,7 @@ void InstallerWindow::paint()
 
 	InteractiveLayout layout;
 	renderTarget->BeginDraw();
-	renderInstaller(ctx, snapshot, &layout);
+	renderInstaller(ctx, snapshot, layout);
 	const HRESULT hr = renderTarget->EndDraw();
 	if (hr == D2DERR_RECREATE_TARGET)
 	{
@@ -744,153 +734,4 @@ void InstallerWindow::updateAnimationTimer(bool anyStepActive)
 	}
 }
 
-namespace
-{
-bool savePng(IWICImagingFactory* wic, IWICBitmap* bitmap, const std::wstring& path)
-{
-	winutil::ComPtr<IWICStream> stream;
-	if (FAILED(wic->CreateStream(stream.put())))
-		return false;
-	if (FAILED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE)))
-		return false;
-	winutil::ComPtr<IWICBitmapEncoder> encoder;
-	if (FAILED(wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, encoder.put())))
-		return false;
-	if (FAILED(encoder->Initialize(stream.get(), WICBitmapEncoderNoCache)))
-		return false;
-	winutil::ComPtr<IWICBitmapFrameEncode> frame;
-	if (FAILED(encoder->CreateNewFrame(frame.put(), nullptr)))
-		return false;
-	if (FAILED(frame->Initialize(nullptr)))
-		return false;
-	if (FAILED(frame->WriteSource(bitmap, nullptr)))
-		return false;
-	return SUCCEEDED(frame->Commit()) && SUCCEEDED(encoder->Commit());
-}
-
-struct ShotFixture
-{
-	const wchar_t* name = L"";
-	Model model;
-};
-
-std::vector<ShotFixture> shotFixtures()
-{
-	std::vector<ShotFixture> fixtures;
-
-	Model detecting;
-	startStep(detecting, kStepDetect, L"Reading CPUID and the OS-enabled register state");
-	fixtures.push_back({ L"01-detecting", detecting });
-
-	Model downloading = detecting;
-	finishStep(downloading, kStepDetect,
-		AutoInstallerLogic::describeChannel(L"x64-avx2") + L" \u2014 x64-avx2 build");
-	downloading.downloadedBytes = 116686848ULL;
-	downloading.totalBytes = 276824064ULL;
-	startStep(downloading, kStepDownload,
-		formatDownloadDetail(downloading.downloadedBytes, downloading.totalBytes));
-	fixtures.push_back({ L"02-downloading", downloading });
-
-	Model verifying = downloading;
-	finishStep(verifying, kStepDownload,
-		formatByteSize(verifying.totalBytes) + L" downloaded");
-	startStep(verifying, kStepVerify,
-		L"Computing SHA-256 and matching the release checksums");
-	fixtures.push_back({ L"03-verifying", verifying });
-
-	Model handoff = verifying;
-	finishStep(handoff, kStepVerify,
-		L"SHA-256 matches the published checksum (" + shortHash(
-			L"91fb5d115b20f8d78fb8e3ff4f0e81334122b9819fda29923d0e4c9be27e9757") + L")");
-	finishStep(handoff, kStepLaunch,
-		L"Velopack installer started \u2014 this window closes itself");
-	handoff.completed = true;
-	fixtures.push_back({ L"04-handoff", handoff });
-
-	Model downloadError = detecting;
-	finishStep(downloadError, kStepDetect,
-		AutoInstallerLogic::describeChannel(L"x64-avx2") + L" \u2014 x64-avx2 build");
-	startStep(downloadError, kStepDownload, L"");
-	failStep(downloadError, kStepDownload,
-		L"The matching installer was not found on the release page (HTTP 404)."
-		L" You can download a build manually from the releases page.");
-	fixtures.push_back({ L"05-error-download", downloadError });
-
-	Model verifyError = verifying;
-	failStep(verifyError, kStepVerify,
-		L"The downloaded installer failed its integrity check and was deleted."
-		L" Please try again or download a build manually from the releases page.");
-	fixtures.push_back({ L"06-error-verify", verifyError });
-
-	return fixtures;
-}
-} // namespace
-
-bool InstallerWindow::renderShots(const std::wstring& outDir)
-{
-	CreateDirectoryW(outDir.c_str(), nullptr);
-
-	winutil::ComPtr<ID2D1Factory> factory;
-	if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory),
-			nullptr, reinterpret_cast<void**>(factory.put()))))
-	{
-		return false;
-	}
-	winutil::ComPtr<IDWriteFactory> dwrite;
-	if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
-			reinterpret_cast<IUnknown**>(dwrite.put()))))
-	{
-		return false;
-	}
-	winutil::ComPtr<IWICImagingFactory> wic;
-	if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-			IID_PPV_ARGS(wic.put()))))
-	{
-		return false;
-	}
-	TextFormats shotFormats;
-	if (!createTextFormats(dwrite.get(), shotFormats))
-		return false;
-
-	for (const ShotFixture& fixture : shotFixtures())
-	{
-		for (int scale = 1; scale <= 2; scale++)
-		{
-			winutil::ComPtr<IWICBitmap> bitmap;
-			if (FAILED(wic->CreateBitmap(
-					static_cast<UINT>(kClientWidth) * scale,
-					static_cast<UINT>(kClientHeight) * scale,
-					GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnDemand, bitmap.put())))
-			{
-				return false;
-			}
-			const D2D1_RENDER_TARGET_PROPERTIES props = D2D1::RenderTargetProperties(
-				D2D1_RENDER_TARGET_TYPE_DEFAULT,
-				D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
-				96.0f * scale, 96.0f * scale);
-			winutil::ComPtr<ID2D1RenderTarget> target;
-			if (FAILED(factory->CreateWicBitmapRenderTarget(bitmap.get(), props, target.put())))
-				return false;
-
-			RenderContext ctx;
-			ctx.target = target.get();
-			ctx.factory = factory.get();
-			ctx.dwrite = dwrite.get();
-			ctx.formats = &shotFormats;
-			ctx.animPhase = 0.35f;
-			ctx.hoverTarget = 0;
-
-			target->BeginDraw();
-			renderInstaller(ctx, fixture.model, nullptr);
-			if (FAILED(target->EndDraw()))
-				return false;
-
-			std::wstring path = outDir + L"\\" + fixture.name
-				+ (scale == 2 ? L"@2x.png" : L".png");
-			if (!savePng(wic.get(), bitmap.get(), path))
-				return false;
-		}
-	}
-	return true;
-}
 }

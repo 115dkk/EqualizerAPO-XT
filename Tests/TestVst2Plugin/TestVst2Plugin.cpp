@@ -155,6 +155,8 @@ struct PluginState
 	bool faultProcess = false;
 	bool faultPrepare = false;
 	bool faultName = false;
+	bool faultSuspend = false;
+	bool faultClose = false;
 	bool nanOutput = false;
 	bool stateLatency = false;
 	bool zeroStateResult = false;
@@ -401,7 +403,9 @@ intptr_t VST_FUNCTION_INTERFACE dispatcher(vst_effect_t* effect, int32_t opcode,
 			|| (state->faultInitialize && opcode == VST_EFFECT_OPCODE_INITIALIZE)
 			|| (state->faultEditor && opcode == VST_EFFECT_OPCODE_EDITOR_OPEN)
 			|| (state->faultPrepare && opcode == VST_EFFECT_OPCODE_SET_SAMPLE_RATE)
-			|| (state->faultName && opcode == VST_EFFECT_OPCODE_EFFECT_NAME)))
+			|| (state->faultName && opcode == VST_EFFECT_OPCODE_EFFECT_NAME)
+			|| (state->faultSuspend && opcode == VST_EFFECT_OPCODE_SUSPEND && value == 0)
+			|| (state->faultClose && opcode == VST_EFFECT_OPCODE_DESTROY)))
 		RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
 	if (state != nullptr && state->dispatcherActive)
 	{
@@ -435,7 +439,7 @@ intptr_t VST_FUNCTION_INTERFACE dispatcher(vst_effect_t* effect, int32_t opcode,
 		return 0;
 
 	case VST_EFFECT_OPCODE_DESTROY: // effClose
-		if (state && state->faultInitialize)
+		if (state && (state->faultInitialize || state->faultSuspend))
 			++faultedCloseCount;
 		unregisterLiveEffect(effect);
 		// The host must detach caller closures before entering plug-in teardown.
@@ -716,6 +720,8 @@ vst_effect_t* createEffect(vst_host_callback_t callback)
 		state->faultProcess = wcscmp(faultMode, L"process") == 0;
 		state->faultPrepare = wcscmp(faultMode, L"prepare") == 0;
 		state->faultName = wcscmp(faultMode, L"name-query") == 0;
+		state->faultSuspend = wcscmp(faultMode, L"suspend") == 0;
+		state->faultClose = wcscmp(faultMode, L"close") == 0;
 		state->nanOutput = wcscmp(faultMode, L"NanOutput") == 0;
 		state->stateLatency = wcscmp(faultMode, L"StateLatency") == 0;
 		state->zeroStateResult = wcscmp(faultMode, L"state-zero-success") == 0;

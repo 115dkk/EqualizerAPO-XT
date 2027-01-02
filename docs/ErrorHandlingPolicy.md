@@ -14,7 +14,7 @@ another by accident.
 | Install / uninstall orchestration | Return a `Result` enum | `services/install/ApoRegistration.h`, `services/install/ApoRegistration.cpp` |
 | VST plugin loading | Return `bool` | `vst/VSTPluginInstance.cpp`, `vst/VST2Instance.cpp`, `vst/VST3Instance.cpp` |
 | Aligned allocation (audio / real-time path) | Return `nullptr` and log | `runtime/memory/AlignedMemory.cpp` |
-| Configuration parsing | Report the line and keep loading | `filters/*Factory.cpp`, `ConfigLoadTrace.h` |
+| Configuration parsing | Report the line and keep loading | `filters/Read*.cpp`, `ConfigLoadTrace.h` |
 
 ## Why each layer differs
 
@@ -35,7 +35,7 @@ running.
 
 The thrown types share one base, `WideError` (`runtime/errors/WideError.h`):
 `RegistryError`, `DeviceException`, `WindowsServiceError`,
-`AccessQueryException`, DeviceSelector's `ReceiveException` and
+`AccessQueryException`, `ComError`, `DeviceTestReceiver`'s `ReceiveException` and
 VoicemeeterClient's `InitError`. It derives from `std::exception`, keeps the
 wide message for `getMessage()` and gives `what()` the same text in UTF-8. The
 device adapters' `install`, `uninstall` and `reinstall` (`AbstractAPOInfo`)
@@ -84,18 +84,18 @@ that to choose the log line, and both kinds end in the same pass-through.
 Configuration files can be edited by hand. A malformed filter line is reported
 without discarding the valid lines that follow it.
 
-A factory that recognises its command but cannot use the parameters returns
-`LineOutcome::malformed(reason)` (`engine/IFilterFactory.h`). The dispatch loop in
+A reader that recognises its command but cannot use the parameters returns
+`LineOutcome::malformed(reason)` (`engine/ConfigCommand.h`). The dispatch loop in
 `engine/FilterEngine.Configuration.cpp` calls `FilterEngine::reportParseError`,
 which logs the file and line and sends the reason to `ConfigLoadTrace` so the
 Editor can mark the row. The load continues with the next line. The loop also
-catches and logs `std::exception` from `createFilter`; this is separate from the
+catches and logs `std::exception` from the reader; this is separate from the
 malformed-line result.
 
-Two rules make this honest. **The factory classifies the line.** `Consumed`
+Two rules make this honest. **The reader classifies the line.** `Consumed`
 means the command needs no filter, `Produced` carries filters, `Malformed`
-carries a reason, and `NotMine` offers the line to the next factory. The engine
-does not infer a parse error from an empty filter list. **A line no factory
+carries a reason, and `NotMine` offers the line to the next reader. The engine
+does not infer a parse error from an empty filter list. **A line no reader
 claimed is not an error.** Prose, comments and unknown keys are how 1.4.2
 configurations carry notes, and reporting them would bury the real diagnostics.
 

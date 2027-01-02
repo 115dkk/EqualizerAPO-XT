@@ -62,8 +62,7 @@ vector<wstring> CopyFilter::initialize(float sampleRate, unsigned maxFrameCount,
 	for (const Assignment& a : assignments)
 	{
 		const wstring channelName = ChannelLayout::resolveTarget(a.targetChannel, channelNames).name;
-		const int targetChannel = static_cast<int>(
-			find(outChannelNames.begin(), outChannelNames.end(), channelName) - outChannelNames.begin());
+		const int targetChannel = static_cast<int>(ChannelLayout::findName(channelName, outChannelNames));
 
 		vector<InternalSummand> sourceSum;
 		sourceSum.reserve(a.sourceSum.size());
@@ -85,7 +84,7 @@ vector<wstring> CopyFilter::initialize(float sampleRate, unsigned maxFrameCount,
 			}
 
 			const int sourceChannel = ChannelLayout::getChannelIndex(s.channel, channelNames, true);
-			// The factory reports and removes this case. Keeping the same defence here
+			// The reader reports and removes this case. Keeping the same defence here
 			// makes an unresolved name silence rather than a constant if a caller builds
 			// CopyFilter directly (audit #467 TD-03).
 			if (sourceChannel == -1)

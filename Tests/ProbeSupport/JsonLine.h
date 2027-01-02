@@ -73,7 +73,7 @@ namespace probesupport
 			{
 				const size_t offset = text_.size();
 				text_.resize(offset + static_cast<size_t>(characters) + 1);
-				std::vsnprintf(text_.data() + offset, static_cast<size_t>(characters) + 1, format, arguments);
+				std::vsnprintf(&text_[offset], static_cast<size_t>(characters) + 1, format, arguments);
 				text_.resize(offset + static_cast<size_t>(characters));
 			}
 			va_end(arguments);

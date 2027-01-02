@@ -14,7 +14,7 @@
 #include <QWidget>
 
 #include "services/logging/Logging.h"
-#include "Editor/helpers/CrashHandler.h"
+#include "services/diagnostics/CrashHandler.h"
 #include "skins/ISkin.h"
 #include "skins/Skins.h"
 #include "Editor/skins/HeritageSkin.h"
@@ -269,7 +269,7 @@ SkinControlContract SkinManager::controlContract() const
 
 PhoneControlMetrics SkinManager::phoneControlMetrics(const PhoneControlProbe& probe) const
 {
-	return activeSkin->phoneControlMetrics(probe, currentTokens);
+	return activeSkin->phoneControlMetrics(probe);
 }
 
 void SkinManager::paintAddRow(QPainter& painter, const QRect& rect, const ListChromeState& state) const

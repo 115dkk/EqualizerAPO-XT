@@ -10,24 +10,19 @@
 #   consumers import it with Import-PowerShellDataFile (the restricted-language data
 #   loader, so it is safe to import in CI).
 #
-# CONSUMERS
-#   - .github/scripts/Provisioning.psm1     (shared download+verify / vcpkg /
-#                                            Qt provisioning; expands Variants +
-#                                            DependencyReleases into download specs)
-#   - setup-build.ps1                       (dependency download + pinned tags/hashes,
-#                                            via Initialize-Workspace.ps1)
-#   - .github/workflows/build.yml           (the steps named
-#                                            "Prepare the workspace (dependencies, Qt, environment)",
-#                                            via Initialize-Workspace.ps1)
-#   - .github/scripts/New-BuildMatrix.ps1   (expands Variants into the build.yml
-#                                            job matrix — the matrix is no longer
-#                                            hand-written in YAML)
-#   - .github/scripts/Test-VariantSync.ps1  (fails CI when the channel strings
-#                                            compiled into Installer/AutoInstallerLogic.cpp
-#                                            drift from Variants[].Channel)
-#   - .github/scripts/New-ReleaseNotes.ps1  (release-channel guidance/sort table)
-#   - .github/scripts/New-VelopackRelease.ps1 (packs each channel under its
-#                                            Channel/Title identity)
+# OTHER PINS
+#   .github/scripts/Build-DpfTestPlugins.ps1 (DPF sources and Mesa)
+#   .github/workflows/vst3-preview-probe.yml (XTC and RACE fixtures)
+#   .github/workflows/build.yml (Python, cppcheck, Pester and NumPy)
+#   .github/astra-review/reference-sources.json (qtbase, shared with android/qt.lock)
+#
+# MAIN CONSUMERS IN .github/scripts
+#   Initialize-Workspace.ps1 and Provisioning.psm1 prepare dependencies and
+#   Qt for both setup-build.ps1 and build.yml. New-BuildMatrix.ps1 selects
+#   variants; Build-Solution.ps1 and Build-QtApps.ps1 apply their flags.
+#   Test-VariantSync.ps1 checks installer channels and Android pins.
+#   New-VelopackRelease.ps1 packs each Channel/Title, Publish-Release.ps1
+#   checks its assets and New-ReleaseNotes.ps1 checks the channel guidance.
 #
 #   NOT consumed: the .vcxproj files. A project that follows the variant opts in
 #   with <EapoVariantArch>true</EapoVariantArch>; the local AVX2 default for those
@@ -71,17 +66,8 @@
 #                 regenerate_references=true. A missing reference set fails the
 #                 run instead of seeding a new one (audit #275 TD-08).
 #
-#   Shared = pinned tags/versions that are NOT per-variant:
-#     VelopackLibcVersion  velopack/velopack release tag for velopack_libc_<v>.zip.
-#     VelopackLibcSha256   SHA-256 of that zip; bumped together with the version.
-#     Vst3Tag              steinbergmedia/vst3_pluginterfaces git tag/ref.
-#     HighwayTag           google/highway git tag/ref.
-#     TclapTag             115dkk/tclap git tag/ref.
-#     VcpkgCommit          microsoft/vcpkg commit for the sse2/avx vcpkg builds.
-#     AsioSdkAsset         file name of the Steinberg ASIO SDK zip (GPLv3 dual-licensed
-#                          since 2.3.4; fetched at build time, never vendored).
-#     AsioSdkUrl           where that zip is downloaded from (no authentication).
-#     AsioSdkSha256        SHA-256 of the zip; bumped together with the asset.
+#   Shared = cross-variant settings and pins, documented with their values.
+#   Update a source tag with its commit and an archive version with its digest.
 #
 #   DependencyReleases = supply-chain pins for the prebuilt binary dependencies.
 #     Keyed by GitHub repository. CI and setup-build.ps1 download from

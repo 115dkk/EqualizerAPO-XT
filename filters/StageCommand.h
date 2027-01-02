@@ -23,12 +23,12 @@
 #include <vector>
 
 // Single owner of the "Stage:" config-line grammar, shared by the engine
-// factory and the Editor GUI. Stage selectors are case-insensitive names
+// reader and the Editor GUI. Stage selectors are case-insensitive names
 // separated by spaces.
 struct StageCommand
 {
 	// The stage vocabulary. These are the only selectors the engine matches;
-	// the factory reports anything else on a Stage line as unknown.
+	// the reader reports anything else on a Stage line as unknown.
 	static constexpr const wchar_t* preMix = L"pre-mix";
 	static constexpr const wchar_t* postMix = L"post-mix";
 	static constexpr const wchar_t* capture = L"capture";
@@ -41,7 +41,7 @@ struct StageCommand
 
 	// The engine's Stage: rule, as pure functions of the APO instance's stage
 	// facts (FilterEngine::isPreMix/isCapture/isPostMixInstalled). The engine
-	// factory and the Editor's channel flow both decide through these.
+	// reader and the Editor's channel flow both decide through these.
 	//
 	// Whether lines before any Stage: line run: always on the capture and
 	// post-mix instances, and on the pre-mix instance only while no post-mix

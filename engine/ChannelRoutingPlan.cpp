@@ -11,6 +11,7 @@
 
 #include "audio/ChannelLayout.h"
 #include "ChannelRoutingPlan.h"
+#include "IFilter.h"
 
 using std::find;
 using std::move;
@@ -26,6 +27,13 @@ void ChannelRoutingPlan::begin(vector<wstring> deviceChannels, bool previousLoad
 	lastNewNames.clear();
 	savedNames.clear();
 	lastInPlaceFlag = previousLoadEndedInPlace;
+}
+
+void ChannelRoutingPlan::inspect(IFilter& filter)
+{
+	const bool all = filter.getAllChannels();
+	const Entry entry = enter(all, all ? vector<wstring>() : filter.getNamedChannels(currentNames));
+	leave(filter.resultingChannels(entry.initializeWith), filter.getInPlace(), filter.getSelectChannels());
 }
 
 ChannelRoutingPlan::Entry ChannelRoutingPlan::enter(bool allChannels, const vector<wstring>& namedChannels)
@@ -125,9 +133,9 @@ bool ChannelRoutingPlan::lastInPlace() const
 
 size_t ChannelRoutingPlan::placeByName(const wstring& name)
 {
-	vector<wstring>::const_iterator pos = find(allNames.cbegin(), allNames.cend(), name);
-	if (pos != allNames.cend())
-		return pos - allNames.cbegin();
+	const size_t pos = ChannelLayout::findName(name, allNames);
+	if (pos != allNames.size())
+		return pos;
 
 	allNames.push_back(name);
 	return allNames.size() - 1;

@@ -13,7 +13,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
-#include "Editor/helpers/GUIHelper.h"
+#include "platform/qt/TintedIcon.h"
 #include "Editor/widgets/ElidedLabel.h"
 #include "Editor/widgets/StyleRefresh.h"
 
@@ -166,7 +166,7 @@ void DefaultReferenceCardView::addLeadingWidget(QWidget* widget)
 void DefaultReferenceCardView::applyState(const ReferenceCardState& state)
 {
 	const SkinTokens& tk = skinTokens;
-	iconLabel->setPixmap(GUIHelper::tintedIcon(iconResourceFor(state),
+	iconLabel->setPixmap(TintedIcon::make(iconResourceFor(state),
 		QColor(state.missing ? tk.warning : tk.mutedText), 20).pixmap(QSize(20, 20)));
 
 	nameLabel->setText(state.name);

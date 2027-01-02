@@ -17,10 +17,15 @@ using namespace Steinberg::Vst;
 
 namespace
 {
-	// audit #669 TD-90: preparation and state restore can fault under
-	// this lock. With /EHsc, detach cannot rely on lock_guard unwinding.
+	// The plug-in is only called under the lock through here. With /EHsc a
+	// structured exception unwinds past a lock_guard without unlocking it, and
+	// the detach that follows takes the lock again. FaultActive.vst3 dies so in
+	// testEngineFaultContainment (audit #467 TD-28), FaultPrepare.vst3 in
+	// aPrepareFaultNeverCallsVst3TerminateOrRelease (audit #669 TD-90) and
+	// FaultDeactivate.vst3 in aTeardownFaultLeavesTheEngineAndTheConfigurationUsable
+	// (audit #711 TD-181).
 	template<class Call>
-	bool underSetupLock(std::mutex& mutex, const Call& call)
+	auto underSetupLock(std::mutex& mutex, const Call& call)
 	{
 		mutex.lock();
 		__try
@@ -107,10 +112,11 @@ bool VST3Lifecycle::prepareOnce(int32 symbolicSampleSize)
 	if (!transition)
 		return false;
 
-	lock_guard<std::mutex> lock(mutex);
-	if (active || editorSession || processing.load(memory_order_acquire))
-		return false;
-	return prepareOnceLocked(symbolicSampleSize);
+	return underSetupLock(mutex, [&] {
+		if (active || editorSession || processing.load(memory_order_acquire))
+			return false;
+		return prepareOnceLocked(symbolicSampleSize);
+	});
 }
 
 bool VST3Lifecycle::prepareOnceLocked(int32 symbolicSampleSize)
@@ -137,10 +143,11 @@ bool VST3Lifecycle::activate()
 	if (!transition)
 		return false;
 
-	lock_guard<std::mutex> lock(mutex);
-	if (editorSession || processing.load(memory_order_acquire))
-		return false;
-	return activateLocked();
+	return underSetupLock(mutex, [&] {
+		if (editorSession || processing.load(memory_order_acquire))
+			return false;
+		return activateLocked();
+	});
 }
 
 bool VST3Lifecycle::activateLocked()
@@ -159,10 +166,10 @@ void VST3Lifecycle::deactivate()
 	if (!transition)
 		return;
 
-	lock_guard<std::mutex> lock(mutex);
-	if (editorSession || processing.load(memory_order_acquire))
-		return;
-	deactivateLocked();
+	underSetupLock(mutex, [&] {
+		if (!editorSession && !processing.load(memory_order_acquire))
+			deactivateLocked();
+	});
 }
 
 void VST3Lifecycle::deactivateLocked()
@@ -174,12 +181,7 @@ void VST3Lifecycle::deactivateLocked()
 
 bool VST3Lifecycle::startProcessing()
 {
-	// FaultActive.vst3 raises an AV in setActive: testEngineFaultContainment
-	// showed that /EHsc leaves a lock_guard locked on that unwind. Release the
-	// lock with SEH cleanup, but leave crash handling at the caller (audit #467 TD-28).
-	mutex.lock();
-	__try
-	{
+	return underSetupLock(mutex, [&] {
 		if (component == nullptr || processor == nullptr || processing.load(memory_order_acquire))
 			return false;
 
@@ -193,23 +195,20 @@ bool VST3Lifecycle::startProcessing()
 			return false;
 		}
 		return true;
-	}
-	__finally
-	{
-		mutex.unlock();
-	}
+	});
 }
 
 void VST3Lifecycle::stopProcessing()
 {
-	lock_guard<std::mutex> lock(mutex);
-	const bool wasProcessing = processing.load(memory_order_acquire);
-	// Keep callbacks in queue-only mode through both plug-in calls.
-	processing.store(true, memory_order_release);
-	if (processor != nullptr && wasProcessing)
-		processor->setProcessing(false);
-	deactivateLocked();
-	processing.store(false, memory_order_release);
+	underSetupLock(mutex, [&] {
+		const bool wasProcessing = processing.load(memory_order_acquire);
+		// Keep callbacks in queue-only mode through both plug-in calls.
+		processing.store(true, memory_order_release);
+		if (processor != nullptr && wasProcessing)
+			processor->setProcessing(false);
+		deactivateLocked();
+		processing.store(false, memory_order_release);
+	});
 }
 
 bool VST3Lifecycle::beginEditorSession(int32 symbolicSampleSize)
@@ -218,21 +217,22 @@ bool VST3Lifecycle::beginEditorSession(int32 symbolicSampleSize)
 	if (!transition)
 		return false;
 
-	lock_guard<std::mutex> lock(mutex);
-	if (component == nullptr || processor == nullptr || editorSession || active
-		|| processing.load(memory_order_acquire))
-	{
-		return false;
-	}
-	if (!prepareOnceLocked(symbolicSampleSize) || !activateLocked())
-		return false;
-	if (!processingStarted(processor->setProcessing(true)))
-	{
-		deactivateLocked();
-		return false;
-	}
-	editorSession = true;
-	return true;
+	return underSetupLock(mutex, [&] {
+		if (component == nullptr || processor == nullptr || editorSession || active
+			|| processing.load(memory_order_acquire))
+		{
+			return false;
+		}
+		if (!prepareOnceLocked(symbolicSampleSize) || !activateLocked())
+			return false;
+		if (!processingStarted(processor->setProcessing(true)))
+		{
+			deactivateLocked();
+			return false;
+		}
+		editorSession = true;
+		return true;
+	});
 }
 
 void VST3Lifecycle::endEditorSession()
@@ -241,13 +241,14 @@ void VST3Lifecycle::endEditorSession()
 	if (!transition)
 		return;
 
-	lock_guard<std::mutex> lock(mutex);
-	if (!editorSession)
-		return;
-	editorSession = false;
-	if (processor != nullptr)
-		processor->setProcessing(false);
-	deactivateLocked();
+	underSetupLock(mutex, [&] {
+		if (!editorSession)
+			return;
+		editorSession = false;
+		if (processor != nullptr)
+			processor->setProcessing(false);
+		deactivateLocked();
+	});
 }
 
 bool VST3Lifecycle::flushParameters(ProcessData& data,

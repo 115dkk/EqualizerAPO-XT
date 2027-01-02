@@ -15,7 +15,7 @@
 #ifdef _WIN32
 #include <atomic>
 #include <cstring>
-#include <sddl.h>
+#include "runtime/ipc/NamedSection.h"
 #include <type_traits>
 #include "spatial/ObjectFeed.h"
 #endif
@@ -66,7 +66,6 @@ namespace eapo::ipc::spatial
 			std::array<WriterSlot, 8> writers;
 		};
 		constexpr uint64_t kSignature = (uint64_t{1} << 32) | 0x53504145; // EAPS, layout 1
-		constexpr wchar_t kSecurity[] = L"D:P(A;;GA;;;SY)(A;;GA;;;LS)(A;;GA;;;BA)(A;;GA;;;OW)(A;;0x5;;;AU)";
 		static_assert(std::is_trivially_copyable_v<Snapshot> && sizeof(ObjectView) == 36);
 		static_assert(sizeof(Snapshot) == 2368 && offsetof(Snapshot, objects) == 64);
 		static_assert(sizeof(WriterSlot) == 2376 && sizeof(Region) == 19016);
@@ -83,11 +82,10 @@ namespace eapo::ipc::spatial
 				if ((before & 3) != 2)
 					continue;
 				auto* bytes = reinterpret_cast<unsigned char*>(&result);
-				for (const auto& word : slot.words)
+				for (size_t i = 0; i < slot.words.size(); ++i)
 				{
-					const uint64_t value = std::atomic_ref<const uint64_t>(word).load(std::memory_order_relaxed);
-					std::memcpy(bytes, &value, sizeof(value));
-					bytes += sizeof(value);
+					const uint64_t value = std::atomic_ref<const uint64_t>(slot.words[i]).load(std::memory_order_relaxed);
+					std::memcpy(&bytes[i * sizeof(value)], &value, sizeof(value));
 				}
 				// Seeing even one word from the next write also orders its odd
 				// sequence before this check, including on ARM64.
@@ -113,16 +111,9 @@ namespace eapo::ipc::spatial
 
 	DWORD Publication::create(const wchar_t* name) noexcept
 	{
-		winutil::UniqueLocalPtr<void> descriptor;
-		if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(kSecurity, SDDL_REVISION_1, descriptor.put(), nullptr))
-			return GetLastError();
-		SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES), descriptor.get(), FALSE};
-		mapping_.reset(CreateFileMappingW(INVALID_HANDLE_VALUE, &security, PAGE_READWRITE, 0, sizeof(Region), name));
-		if (!mapping_)
-			return GetLastError();
-		view_.reset(MapViewOfFile(mapping_.get(), FILE_MAP_WRITE, 0, 0, sizeof(Region)));
-		if (!view_)
-			return GetLastError();
+		const DWORD error = createSection(name, kSecurity, sizeof(Region), Writers::Shared, mapping_, view_);
+		if (error != ERROR_SUCCESS)
+			return error;
 		auto& region = *static_cast<Region*>(view_.get());
 		uint64_t signature = 0;
 		if (!std::atomic_ref<uint64_t>(region.signature).compare_exchange_strong(signature, kSignature)
@@ -167,12 +158,11 @@ namespace eapo::ipc::spatial
 		std::atomic_thread_fence(std::memory_order_release);
 		// No non-atomic accesses to shared payload, even on a rejected read.
 		const auto* bytes = reinterpret_cast<const unsigned char*>(&snapshot);
-		for (auto& word : slot_->words)
+		for (size_t i = 0; i < slot_->words.size(); ++i)
 		{
 			uint64_t value;
-			std::memcpy(&value, bytes, sizeof(value));
-			std::atomic_ref<uint64_t>(word).store(value, std::memory_order_relaxed);
-			bytes += sizeof(value);
+			std::memcpy(&value, &bytes[i * sizeof(value)], sizeof(value));
+			std::atomic_ref<uint64_t>(slot_->words[i]).store(value, std::memory_order_relaxed);
 		}
 		sequence.store(sequence_, std::memory_order_release);
 		sequence_ += 4;
@@ -197,18 +187,18 @@ namespace eapo::ipc::spatial
 			current_.formatMismatch += view.formatMismatch;
 			current_.lostCleared += block.sourceCleared && !view.rendered;
 			current_.totalObjects += block.objects;
-			const float* samples = block.samples;
+			size_t firstFrame = 0;
 			for (uint32_t k = 0; k < block.objects && current_.objectCount < maxObjects; ++k)
 			{
-				const auto* bytes = block.properties + k * objectRecordBytes;
-				const auto record = decodeObjectRecord(bytes);
+				const size_t offset = k * objectRecordBytes;
+				const auto record = decodeObjectRecord(&block.properties[offset]);
 				// Planes are packed, including unlike lengths in a rejected block.
 				uint32_t frames;
-				std::memcpy(&frames, bytes + block.frameCountOffset, sizeof(frames));
+				std::memcpy(&frames, &block.properties[offset + block.frameCountOffset], sizeof(frames));
 				float peak = 0;
 				for (uint32_t f = 0; f < frames; ++f)
-					peak = (std::max)(peak, std::abs(samples[f]));
-				samples += frames;
+					peak = (std::max)(peak, std::abs(block.samples[firstFrame + f]));
+				firstFrame += frames;
 				if (block.sourceCleared)
 					clearedPeak_ = (std::max)(clearedPeak_, peak);
 				auto shown = record;

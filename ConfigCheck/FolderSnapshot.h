@@ -20,10 +20,8 @@ namespace eapo::configcheck
 class FolderSnapshot
 {
 public:
-	// Reads every .txt file below folder. Links to other folders are not
-	// followed, and files over a megabyte are left out: no configuration is
-	// written by hand at that size. A folder with more than that holds, by far,
-	// something else as well, and is not read to the end.
+	// Links to other folders are not followed. An unreadable or oversized
+	// text file makes the snapshot incomplete, as does a failed directory walk.
 	static FolderSnapshot take(const std::wstring& folder);
 	bool complete() const {return allRead;}
 

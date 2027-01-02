@@ -204,8 +204,10 @@ TEST_CASE(EngineOrchestrationTests, testProcessSearchLeavesTheTokenAsItWas)
 
 	wchar_t self[MAX_PATH] = {};
 	GetModuleFileNameW(nullptr, self, MAX_PATH);
-	const wchar_t* selfName = wcsrchr(self, L'\\') != nullptr ? wcsrchr(self, L'\\') + 1 : self;
-	const std::vector<winutil::ProcessWithCommandLine> found = winutil::findProcessesByExeName(selfName);
+	const std::wstring path(self);
+	const auto separator = path.rfind(L'\\');
+	const auto selfName = separator == std::wstring::npos ? path : path.substr(separator + 1);
+	const std::vector<winutil::ProcessWithCommandLine> found = winutil::findProcessesByExeName(selfName.c_str());
 	bool foundSelf = false;
 	for (const winutil::ProcessWithCommandLine& process : found)
 		foundSelf = foundSelf || process.processId == GetCurrentProcessId();

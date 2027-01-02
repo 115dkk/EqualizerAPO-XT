@@ -19,7 +19,7 @@ function Get-SkinModuleMeasurements([string] $RepositoryRoot) {
             }
         }
     }
-    foreach ($relative in @('Editor/Editor.pro', 'Editor/Editor.qrc', 'DeviceSelector/DeviceSelectorSkins.qrc')) {
+    foreach ($relative in @('Editor/Editor.pro', 'Editor/Editor.qrc', 'DeviceSelector/DeviceSelectorSkins.qrc', 'services/app/SkinIds.h')) {
         $path = Join-Path $RepositoryRoot $relative
         $files[$path] = [pscustomobject]@{ FullName = $path; Name = [IO.Path]::GetFileName($path); Extension = [IO.Path]::GetExtension($path); Parent = [IO.Path]::GetDirectoryName($path); Text = [IO.File]::ReadAllText($path) }
     }
@@ -42,7 +42,7 @@ function Get-SkinModuleVerdict($Measurements) {
     }
 
     $skinRoot = Join-Path $repositoryRoot 'Editor\skins'
-    $themeDataPath = Join-Path $skinRoot 'SkinThemeData.cpp'
+    $rosterPath = Join-Path $repositoryRoot 'services/app/SkinIds.h'
     $editorProjectPath = Join-Path $repositoryRoot 'Editor\Editor.pro'
     $resourcePath = Join-Path $repositoryRoot 'Editor\Editor.qrc'
     $deviceResourcePath = Join-Path $repositoryRoot 'DeviceSelector\DeviceSelectorSkins.qrc'
@@ -56,23 +56,16 @@ function Get-SkinModuleVerdict($Measurements) {
         return $Path.Replace('\', '/').TrimStart([char[]]@('.', '/'))
     }
 
-    $themeData = Get-SnapshotText $themeDataPath
-    $rosterStart = $themeData.IndexOf('const QVector<SkinEntry>& roster()')
-    $rosterEnd = if ($rosterStart -ge 0) { $themeData.IndexOf('QStringList ids()', $rosterStart) } else { -1 }
-    if ($rosterStart -lt 0 -or $rosterEnd -lt 0) {
-        Add-Failure 'Could not locate SkinThemeData::roster().'
-        $skinIds = @()
+    $rosterText = Get-SnapshotText $rosterPath
+    $table = [regex]::Match($rosterText, '(?s)constexpr\s+Entry\s+table\[\]\s*=\s*\{(?<rows>.*?)\};')
+    if (-not $table.Success) {
+        Add-Failure 'Could not locate SkinIds::table.'
     }
-    else {
-        $rosterText = $themeData.Substring($rosterStart, $rosterEnd - $rosterStart)
-        $skinIds = @([regex]::Matches(
-            $rosterText,
-            '\{\s*QStringLiteral\("(?<id>[^"]+)"\),\s*QStringLiteral\("') |
-            ForEach-Object { $_.Groups['id'].Value })
-    }
+    $entries = [regex]::Matches($table.Groups['rows'].Value, '\{\s*"(?<id>\w+)"\s*,\s*"(?<sheet>\w+)"\s*\}')
+    $skinIds = @($entries | ForEach-Object { $_.Groups['id'].Value })
 
     if ($skinIds.Count -eq 0) {
-        Add-Failure 'SkinThemeData::roster() did not yield any skin ids.'
+        Add-Failure 'SkinIds::table did not yield any skin ids.'
     }
 
     $moduleDirectories = @(Get-SnapshotChildren $skinRoot -Directory | Where-Object {
@@ -219,15 +212,11 @@ function Get-SkinModuleVerdict($Measurements) {
 
     $resourceText = (Get-SnapshotText $resourcePath).Replace('\', '/')
     $deviceResourceText = (Get-SnapshotText $deviceResourcePath).Replace('\', '/')
-    $qssAliases = @{
-        studio = @('studio_dark.qss', 'studio_light.qss')
-        minimal = @('precision_dark.qss', 'precision_light.qss')
-        flat = @('flat_dark.qss', 'flat_light.qss')
-        rack = @('rack_dark.qss', 'rack_light.qss')
-        matrix = @('matrix_dark.qss', 'matrix_light.qss')
-    }
-    foreach ($id in $qssAliases.Keys) {
-        foreach ($qss in $qssAliases[$id]) {
+    foreach ($skin in $entries) {
+        $id = $skin.Groups['id'].Value
+        $prefix = $skin.Groups['sheet'].Value
+        foreach ($mode in @('dark', 'light')) {
+            $qss = "${prefix}_${mode}.qss"
             $entry = "<file alias=`"skins/$qss`">skins/$id/qss/$qss</file>"
             if ($resourceText -notmatch [regex]::Escape($entry)) {
                 Add-Failure "Editor.qrc must preserve :/skins/$qss through '$entry'."

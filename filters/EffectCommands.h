@@ -45,6 +45,8 @@ struct BassShapeCommand
 	// most; serialize() leaves out the 0 of a line without it.
 	double compressionPercent = 0.0;
 
+	double boostDb() const;
+	bool boostInRange() const;
 	bool changesNothing() const { return amountPercent == 0.0; }
 	std::wstring serialize() const;
 	static bool parse(const std::wstring& command, const std::wstring& text,

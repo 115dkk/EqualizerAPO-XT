@@ -67,11 +67,11 @@
     <!-- The Qt-free core of the Editor's panel preview feed, compiled in
          directly so the monitor probe exercises the exact engine the Editor
          runs, not a re-implementation. -->
-    <ClCompile Include="..\..\Editor\helpers\PanelFeedEngine.cpp" />
+    <ClCompile Include="..\..\Editor\vst\PanelFeedEngine.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\Editor\helpers\PanelFeedEngine.h" />
-    <ClInclude Include="..\..\Editor\helpers\PanelMonitorGate.h" />
+    <ClInclude Include="..\..\Editor\vst\PanelFeedEngine.h" />
+    <ClInclude Include="..\..\Editor\vst\PanelMonitorGate.h" />
     <ClInclude Include="..\..\vst\PluginUiThread.h" />
     <ClInclude Include="..\..\vst\VSTPluginInstance.h" />
     <ClInclude Include="..\..\vst\VSTPluginLibrary.h" />

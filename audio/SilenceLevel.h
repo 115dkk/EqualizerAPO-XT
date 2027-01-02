@@ -11,10 +11,6 @@
 
 namespace audio
 {
-// Keep this equal to eapo::ipc::tail::kAudibleLevel in
-// runtime/ipc/TailBeacon.h. That header includes Win32Resource.h and cannot be
-// included by the Android engine build.
-// audit #669 TD-147: the tail beacon imports this rule, including strict comparison.
 // Output below this peak counts as quiet: -120 dBFS, below what any
 // listening level makes audible, and reached by a convolution tail well
 // before its last sample.

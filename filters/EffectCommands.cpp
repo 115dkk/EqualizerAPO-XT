@@ -8,12 +8,12 @@
 
 #include "stdafx.h"
 #include "filters/EffectCommands.h"
+#include "filters/PreampCommand.h"
 
 #include <algorithm>
 #include <cmath>
 #include <functional>
 #include <initializer_list>
-#include <iomanip>
 #include <locale>
 #include <set>
 #include <sstream>
@@ -25,14 +25,7 @@
 namespace
 {
 using std::wstring;
-
-wstring number(double value)
-{
-	std::wostringstream stream;
-	stream.imbue(std::locale::classic());
-	stream << std::setprecision(10) << value;
-	return stream.str();
-}
+using text::number;
 
 bool fail(wstring* error, const wstring& reason)
 {
@@ -150,6 +143,16 @@ std::wstring ContourCommand::serialize() const
 	return L"Amount=" + number(amountPercent) + L"% Frequency=" + number(frequencyHz) + L"Hz";
 }
 
+double BassShapeCommand::boostDb() const
+{
+	return (mode == Mode::Deep ? 21.4 : 14.6) * (amountPercent / 100.0);
+}
+
+bool BassShapeCommand::boostInRange() const
+{
+	return boostDb() <= PreampCommand::maximumDbGain;
+}
+
 bool BassShapeCommand::parse(const std::wstring& command, const std::wstring& text, BassShapeCommand& out, std::wstring* error)
 {
 	return parseCommand(command, L"BassShape", out, error, [&](BassShapeCommand& parsed) {
@@ -164,7 +167,11 @@ bool BassShapeCommand::parse(const std::wstring& command, const std::wstring& te
 		if (!readSettings(text, {{L"Amount", Unit::Percent, &parsed.amountPercent},
 			{L"Compression", Unit::Percent, &parsed.compressionPercent}}, error, readMode))
 			return false;
-		return knownMode || fail(error, L"Mode must be Deep or Punch");
+		if (!knownMode)
+			return fail(error, L"Mode must be Deep or Punch");
+		if (!parsed.boostInRange())
+			return fail(error, L"Bass boost must not exceed +" + number(PreampCommand::maximumDbGain) + L" dB");
+		return true;
 	});
 }
 

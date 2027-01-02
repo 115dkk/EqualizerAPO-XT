@@ -522,14 +522,14 @@ jobs:
             shell.
           - Build dependencies are pre-provisioned: deps/ holds FFTW,
             muparserx, libsndfile, TCLAP, the VST3 pluginterfaces, Highway,
-            and velopack_libc; Qt is at Qt/6.12.0/msvc2022_64. The
-            dependency paths and QT_ROOT are already exported and qmake,
-            lrelease and windeployqt are on PATH. CLAUDE.md documents the
-            build commands and the PATH setup the test executables need.
-          - The Qt applications (Editor, DeviceSelector) build with
-            pwsh -File .github/scripts/Build-QtApps.ps1 -WorkspaceRoot . -Platform x64
-            and the MSBuild projects with
+            the ASIO SDK and velopack_libc. QT_ROOT points to the Qt kit.
+            The dependency paths are exported and qmake, lrelease and
+            windeployqt are on PATH. The build copies runtime DLLs beside
+            the test executables; they need no additional PATH entries.
+          - Build the MSBuild projects first, then the Qt applications
+            (Editor, DeviceSelector and BenchmarkApp):
             pwsh -File .github/scripts/Build-Solution.ps1 -WorkspaceRoot . -Platform x64
+            pwsh -File .github/scripts/Build-QtApps.ps1 -WorkspaceRoot . -Platform x64
           - cppcheck on PATH is the version the CI gate runs; the gate's
             flags are in the cppcheck job of .github/workflows/build.yml.
           - You MAY compile projects and run the test suites

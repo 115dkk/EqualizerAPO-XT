@@ -11,15 +11,15 @@
       ConfigCheck\claude-plugin\programs\eqapo-xt.exe
       ConfigCheck\PluginLauncher\built-from.txt
 
-    The second file has the hash of the sources the program was built from. A
-    Pester test compares it with the sources, so a change cannot be left
-    unbuilt. The program links the C++ runtime statically: it has to start on a
+    The second file records the compiler version and SHA-256 of both the
+    sources and program. The program links the C++ runtime statically: it has to start on a
     computer that has neither the equalizer nor the redistributable.
 #>
 [CmdletBinding()]
 param(
     [string] $WorkspaceRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).ProviderPath,
-    # Only prints the hash of the sources as they are.
+    [string] $OutputRoot = $WorkspaceRoot,
+    [switch] $CompilerVersionOnly,
     [switch] $HashOnly
 )
 $ErrorActionPreference = "Stop"
@@ -40,9 +40,12 @@ if ($HashOnly) { return Get-SourceHash }
 
 . (Join-Path $PSScriptRoot "Import-VsDevEnvironment.ps1")
 Import-VsDevEnvironment "x64"
-$program = Join-Path $WorkspaceRoot "ConfigCheck\claude-plugin\programs\eqapo-xt.exe"
-$objects = Join-Path ([System.IO.Path]::GetTempPath()) "eqapo-xt-launcher-$PID"
-New-Item -ItemType Directory -Force -Path $objects, (Split-Path $program -Parent) | Out-Null
+$compiler = (Get-Command cl.exe).Version.ToString()
+if ($CompilerVersionOnly) { return $compiler }
+$program = Join-Path $OutputRoot "ConfigCheck\claude-plugin\programs\eqapo-xt.exe"
+$record = Join-Path $OutputRoot "ConfigCheck\PluginLauncher\built-from.txt"
+New-Item -ItemType Directory -Force -Path (Split-Path $record), (Split-Path $program) | Out-Null
+$objects = [IO.Directory]::CreateTempSubdirectory().FullName
 Push-Location $WorkspaceRoot
 try {
     rc.exe /nologo "/fo$objects\PluginLauncher.res" $sources[1]
@@ -56,5 +59,9 @@ finally {
     Pop-Location
     Remove-Item -LiteralPath $objects -Recurse -Force -ErrorAction SilentlyContinue
 }
-Set-Content -LiteralPath (Join-Path $WorkspaceRoot "ConfigCheck\PluginLauncher\built-from.txt") -Value (Get-SourceHash) -Encoding ascii
+Set-Content -LiteralPath $record -Encoding ascii -Value @(
+    "Source=$(Get-SourceHash)"
+    "Program=$((Get-FileHash $program -Algorithm SHA256).Hash)"
+    "Compiler=$compiler"
+)
 Write-Host "Built $program ($((Get-Item $program).Length) bytes)"

@@ -8,6 +8,7 @@
 #include "services/windows/EngineOptionChange.h"
 
 #include <algorithm>
+#include <iterator>
 
 #include "platform/windows/CommandLineQuoting.h"
 #include "services/registry/IRegistry.h"
@@ -31,14 +32,12 @@ namespace engineoptions
 	int applySetArguments(IRegistry& registry, const std::vector<std::wstring>& arguments,
 		const std::function<void(const std::wstring&)>& reportError) noexcept
 	{
-		// Without kSetArgument the index is the size, which fails the same test.
-		const size_t setIndex = static_cast<size_t>(
-			std::find(arguments.begin(), arguments.end(), kSetArgument) - arguments.begin());
-		if (setIndex + 3 != arguments.size())
+		const auto set = std::find(arguments.begin(), arguments.end(), kSetArgument);
+		if (std::distance(set, arguments.end()) != 3)
 			return 2;
 
-		const std::optional<Option> option = optionNamed(arguments[setIndex + 1]);
-		const std::wstring& state = arguments[setIndex + 2];
+		const std::optional<Option> option = optionNamed(set[1]);
+		const std::wstring& state = set[2];
 		if (!option || (state != L"true" && state != L"false"))
 			return 2;
 

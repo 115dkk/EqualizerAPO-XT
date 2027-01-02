@@ -11,6 +11,10 @@
 */
 
 #include "SkinThemeData.h"
+#include "services/app/SkinIds.h"
+
+#include <mutex>
+#include <set>
 
 #include <QApplication>
 #include <QColor>
@@ -387,17 +391,17 @@ void registerBundledFonts(bool includeSarasa)
 
 const QVector<SkinEntry>& roster()
 {
-	// Display order. Studio is first, and that is load-bearing twice over: it is
-	// the default skin and it is what an unknown id falls back to.
-	static const QVector<SkinEntry> entries = {
-		{ QStringLiteral("studio"), QStringLiteral("studio"), &studioTokens },
-		// The minimal skin's sheets are precision_light.qss / precision_dark.qss;
-		// the name predates the skin's rename and the files were left alone.
-		{ QStringLiteral("minimal"), QStringLiteral("precision"), &minimalTokens },
-		{ QStringLiteral("flat"), QStringLiteral("flat"), &flatTokens },
-		{ QStringLiteral("rack"), QStringLiteral("rack"), &rackTokens },
-		{ QStringLiteral("matrix"), QStringLiteral("matrix"), &matrixTokens },
-	};
+	static const QVector<SkinEntry> entries = [] {
+		constexpr SkinTokens (*tokens[])(bool) = {studioTokens, minimalTokens, flatTokens, rackTokens, matrixTokens};
+		static_assert(SkinIds::complete(tokens));
+		QVector<SkinEntry> result;
+		for (std::size_t i = 0; i < std::size(SkinIds::table); ++i)
+		{
+			const auto& skin = SkinIds::table[i];
+			result.append(SkinEntry{QString::fromLatin1(skin.id), QString::fromLatin1(skin.sheet), tokens[i]});
+		}
+		return result;
+	}();
 	return entries;
 }
 
@@ -412,36 +416,40 @@ QStringList ids()
 
 const SkinEntry& entry(const QString& id)
 {
-	const QString resolved = resolveId(id);
-	for (const SkinEntry& skin : roster())
-	{
-		if (skin.id == resolved)
-			return skin;
-	}
-	// resolveId only ever returns a roster id, so this is unreachable; returning
-	// the first entry rather than asserting keeps the fallback that has always
-	// been the behaviour for an id nobody knows.
-	return roster().first();
+	return roster().at(indexOf(id));
 }
 
 QString resolveId(const QString& id)
+{
+	return entry(id).id;
+}
+
+qsizetype indexOf(const QString& id)
 {
 	// The aliases are stored values from earlier releases, so they cannot be
 	// derived from anything - they are the only hard-coded ids here. "soft" is
 	// what the Stock Flat skin was stored as up to v2.71: a registry that still
 	// holds it opens that skin, and the next save writes "flat".
+	QString canonical = id;
 	if (id == QStringLiteral("glassy"))
-		return QStringLiteral("studio");
-	if (id == QStringLiteral("industrial"))
-		return QStringLiteral("rack");
-	if (id == QStringLiteral("soft"))
-		return QStringLiteral("flat");
-	for (const SkinEntry& skin : roster())
+		canonical = QStringLiteral("studio");
+	else if (id == QStringLiteral("industrial"))
+		canonical = QStringLiteral("rack");
+	else if (id == QStringLiteral("soft"))
+		canonical = QStringLiteral("flat");
+	const auto& entries = roster();
+	for (qsizetype i = 0; i < entries.size(); ++i)
+		if (entries.at(i).id == canonical)
+			return i;
 	{
-		if (skin.id == id)
-			return id;
+		static std::mutex mutex;
+		static std::set<QString> reported;
+		const std::lock_guard lock(mutex);
+		if (!reported.insert(id).second)
+			return 0;
 	}
-	return roster().first().id;
+	qWarning("Unknown skin \"%s\"; using Studio", qUtf8Printable(id));
+	return 0;
 }
 
 void applyToApplication(QApplication& app, const QString& skinId, bool dark,

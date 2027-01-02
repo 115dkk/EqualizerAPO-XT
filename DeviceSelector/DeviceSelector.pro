@@ -19,7 +19,7 @@ QMAKE_CXXFLAGS_RELEASE += /O2
 PRECOMPILED_HEADER = stdafx.h
 
 SOURCES += \
-	../Editor/helpers/CrashHandler.cpp \
+	../services/diagnostics/CrashHandler.cpp \
 	../services/app/QtAppBootstrap.cpp \
 	../platform/qt/HoverProgress.cpp \
 	../platform/qt/TintedIcon.cpp \
@@ -60,7 +60,7 @@ SOURCES += \
 	stdafx.cpp
 
 HEADERS += \
-	../Editor/helpers/CrashHandler.h \
+	../services/diagnostics/CrashHandler.h \
 	../services/app/QtAppBootstrap.h \
 	../platform/qt/HoverProgress.h \
 	../platform/qt/MotionPreference.h \
@@ -72,7 +72,7 @@ HEADERS += \
 	../Editor/skins/matrix/MatrixTitleBarChrome.h \
 	../Editor/skins/rack/RackTitleBarChrome.h \
 	../Editor/skins/studio/StudioTitleBarChrome.h \
-	../Editor/helpers/WindowFrameHitTest.h \
+	../Editor/widgets/WindowFrameHitTest.h \
 	../Editor/widgets/DialogChrome.h \
 	../Editor/phone/PhoneLayout.h \
 	../Editor/widgets/TitleBar.h \
