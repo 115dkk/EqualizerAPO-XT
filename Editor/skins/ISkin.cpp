@@ -610,9 +610,8 @@ void ISkin::styleFileDialog(QFileDialog* dialog, const SkinTokens& tokens) const
 	}
 }
 
-PhoneControlMetrics ISkin::phoneControlMetrics(const PhoneControlProbe& probe, const SkinTokens& tokens) const
+PhoneControlMetrics ISkin::phoneControlMetrics(const PhoneControlProbe& probe)
 {
-	Q_UNUSED(tokens);
 	PhoneControlMetrics metrics;
 	metrics.slim = true;
 	metrics.control = probe.textHeight + 4;

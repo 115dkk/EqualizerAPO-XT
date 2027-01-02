@@ -269,7 +269,7 @@ SkinControlContract SkinManager::controlContract() const
 
 PhoneControlMetrics SkinManager::phoneControlMetrics(const PhoneControlProbe& probe) const
 {
-	return activeSkin->phoneControlMetrics(probe, currentTokens);
+	return activeSkin->phoneControlMetrics(probe);
 }
 
 void SkinManager::paintAddRow(QPainter& painter, const QRect& rect, const ListChromeState& state) const

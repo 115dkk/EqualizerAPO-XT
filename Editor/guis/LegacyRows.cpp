@@ -56,25 +56,7 @@
 
 namespace
 {
-IFilterGUI* readExpression(FilterTable&, QString& command, QString& parameters)
-{
-	// A row is dynamic only when the engine's lexer finds an expression
-	// segment; escaped and unterminated backticks remain legacy-editable
-	// (audit #467 TD-49).
-	if (InlineExpression::containsExpression(parameters.toStdWString()))
-		command = "";
-
-	return nullptr;
-}
-
-IFilterGUI* readComment(FilterTable&, QString& command, QString&)
-{
-	if (command.startsWith(QLatin1Char('#')))
-		command = command.mid(1).trimmed();
-	return nullptr;
-}
-
-IFilterGUI* readInclude(FilterTable& table, QString& command, QString& parameters)
+IFilterGUI* readInclude(FilterTable& table, const QString& command, const QString& parameters)
 {
 	IncludeFilterGUI* result = nullptr;
 
@@ -89,7 +71,7 @@ IFilterGUI* readInclude(FilterTable& table, QString& command, QString& parameter
 	return result;
 }
 
-IFilterGUI* readDevice(FilterTable& table, QString& command, QString& parameters)
+IFilterGUI* readDevice(FilterTable& table, const QString& command, const QString& parameters)
 {
 	DeviceFilterGUI* result = nullptr;
 
@@ -102,7 +84,7 @@ IFilterGUI* readDevice(FilterTable& table, QString& command, QString& parameters
 	return result;
 }
 
-IFilterGUI* readChannel(FilterTable& table, QString& command, QString& parameters)
+IFilterGUI* readChannel(FilterTable& table, const QString& command, const QString& parameters)
 {
 	ChannelFilterGUI* result = nullptr;
 
@@ -114,7 +96,7 @@ IFilterGUI* readChannel(FilterTable& table, QString& command, QString& parameter
 	return result;
 }
 
-IFilterGUI* readStage(FilterTable&, QString& command, QString& parameters)
+IFilterGUI* readStage(FilterTable&, const QString& command, const QString& parameters)
 {
 	StageFilterGUI* result = nullptr;
 
@@ -126,7 +108,7 @@ IFilterGUI* readStage(FilterTable&, QString& command, QString& parameters)
 	return result;
 }
 
-IFilterGUI* readPreamp(FilterTable&, QString& command, QString& parameters)
+IFilterGUI* readPreamp(FilterTable&, const QString& command, const QString& parameters)
 {
 	PreampFilterGUI* result = nullptr;
 
@@ -150,7 +132,7 @@ IFilterGUI* readPreamp(FilterTable&, QString& command, QString& parameters)
 	return result;
 }
 
-IFilterGUI* readBiQuad(FilterTable&, QString& command, QString& parameters)
+IFilterGUI* readBiQuad(FilterTable&, const QString& command, const QString& parameters)
 {
 	BiQuadFilterGUI* result = nullptr;
 
@@ -169,7 +151,7 @@ IFilterGUI* readBiQuad(FilterTable&, QString& command, QString& parameters)
 	return result;
 }
 
-IFilterGUI* readDelay(FilterTable&, QString& command, QString& parameters)
+IFilterGUI* readDelay(FilterTable&, const QString& command, const QString& parameters)
 {
 	DelayFilterGUI* result = nullptr;
 
@@ -184,7 +166,7 @@ IFilterGUI* readDelay(FilterTable&, QString& command, QString& parameters)
 	return result;
 }
 
-IFilterGUI* readCopy(FilterTable& table, QString& command, QString& parameters)
+IFilterGUI* readCopy(FilterTable& table, const QString& command, const QString& parameters)
 {
 	CopyFilterGUI* result = nullptr;
 
@@ -197,7 +179,7 @@ IFilterGUI* readCopy(FilterTable& table, QString& command, QString& parameters)
 	return result;
 }
 
-IFilterGUI* readGraphicEQ(FilterTable& table, QString& command, QString& parameters)
+IFilterGUI* readGraphicEQ(FilterTable& table, const QString& command, const QString& parameters)
 {
 	GraphicEQFilterGUI* result = nullptr;
 
@@ -211,7 +193,7 @@ IFilterGUI* readGraphicEQ(FilterTable& table, QString& command, QString& paramet
 	return result;
 }
 
-IFilterGUI* readConvolution(FilterTable& table, QString& command, QString& parameters)
+IFilterGUI* readConvolution(FilterTable& table, const QString& command, const QString& parameters)
 {
 	ConvolutionFilterGUI* result = nullptr;
 
@@ -224,7 +206,7 @@ IFilterGUI* readConvolution(FilterTable& table, QString& command, QString& param
 	return result;
 }
 
-IFilterGUI* readMultiConvolution(FilterTable& table, QString& command, QString& parameters)
+IFilterGUI* readMultiConvolution(FilterTable& table, const QString& command, const QString& parameters)
 {
 	// The insert template has no channel or path yet, so even a line that
 	// fails to parse needs the editor.
@@ -237,7 +219,7 @@ IFilterGUI* readMultiConvolution(FilterTable& table, QString& command, QString& 
 		QString::fromStdWString(cmd.serializeMappingsOnly()), QString::fromStdWString(cmd.path));
 }
 
-IFilterGUI* readSpatial(FilterTable& table, QString& command, QString& parameters)
+IFilterGUI* readSpatial(FilterTable& table, const QString& command, const QString& parameters)
 {
 	// The frozen LegacyEditor path shows the Hilbert and Velvet card editors
 	// too; the cards' creators build them, so both modes read
@@ -250,7 +232,7 @@ IFilterGUI* readSpatial(FilterTable& table, QString& command, QString& parameter
 	return nullptr;
 }
 
-IFilterGUI* readVSTPlugin(FilterTable&, QString& command, QString& parameters)
+IFilterGUI* readVSTPlugin(FilterTable&, const QString& command, const QString& parameters)
 {
 	VSTPluginFilterGUI* result = nullptr;
 
@@ -272,7 +254,9 @@ IFilterGUI* readVSTPlugin(FilterTable&, QString& command, QString& parameters)
 	return result;
 }
 
-IFilterGUI* readLoudnessCorrection(FilterTable& table, QString& command, QString& parameters)
+// The Windows branch starts the volume watcher, so table cannot be const.
+// cppcheck-suppress constParameterCallback
+IFilterGUI* readLoudnessCorrection(FilterTable& table, const QString& command, const QString& parameters)
 {
 	LoudnessCorrectionFilterGUI* result = nullptr;
 
@@ -290,7 +274,7 @@ IFilterGUI* readLoudnessCorrection(FilterTable& table, QString& command, QString
 	return result;
 }
 
-IFilterGUI* readSubwooferRouting(FilterTable& table, QString& command, QString& parameters)
+IFilterGUI* readSubwooferRouting(FilterTable& table, const QString& command, const QString& parameters)
 {
 	if (command != QStringLiteral("SubwooferRouting"))
 		return nullptr;
@@ -319,7 +303,7 @@ IFilterGUI* readSubwooferRouting(FilterTable& table, QString& command, QString& 
 		rate == 0 ? 48000 : rate, parameters, parseError);
 }
 
-IFilterGUI* readDither(FilterTable&, QString& command, QString& parameters)
+IFilterGUI* readDither(FilterTable&, const QString& command, const QString& parameters)
 {
 	// Every Dither line gets the row, a refused one included, as every one
 	// gets the card: the row shows the engine's message instead of leaving
@@ -329,12 +313,9 @@ IFilterGUI* readDither(FilterTable&, QString& command, QString& parameters)
 	return nullptr;
 }
 
-using Reader = IFilterGUI* (*)(FilterTable&, QString&, QString&);
+using Reader = IFilterGUI* (*)(FilterTable&, const QString&, const QString&);
 
-// Expressions and comments rewrite the command before the other readers see it.
 constexpr Reader readers[] = {
-	readExpression,
-	readComment,
 	readInclude,
 	readDevice,
 	readChannel,
@@ -358,14 +339,19 @@ IFilterGUI* LegacyRows::create(FilterTable& table, const QString& line, bool dec
 {
 	const auto pos = line.indexOf(':');
 	QString command = pos == -1 ? QString() : line.left(pos).trimmed();
-	QString parameters = pos == -1 ? QString() : line.mid(pos + 1);
+	const QString parameters = pos == -1 ? QString() : line.mid(pos + 1);
 	const bool commented = command.startsWith(QLatin1Char('#'));
+	if (commented)
+		command = command.mid(1).trimmed();
+	// A row is dynamic only when the engine's lexer finds an expression
+	// segment; escaped and unterminated backticks remain legacy-editable
+	// (audit #467 TD-49).
+	if (command.isEmpty() || InlineExpression::containsExpression(parameters.toStdWString()))
+		return nullptr;
 	for (Reader read : readers)
 	{
 		if (IFilterGUI* gui = read(table, command, parameters))
 			return decorate ? new CommentFilterGUI(gui, commented) : gui;
-		if (command.isEmpty())
-			break;
 	}
 	return nullptr;
 }

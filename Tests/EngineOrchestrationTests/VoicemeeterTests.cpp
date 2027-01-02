@@ -4,6 +4,10 @@
 */
 
 #include "EngineOrchestrationTestSupport.h"
+
+#include <array>
+#include <vector>
+
 #include "VoicemeeterClient/OutputBuffer.h"
 
 TEST_CASE(EngineOrchestrationTests, testVoicemeeterStripsIdleWakeAndFailureBypass)
@@ -19,22 +23,21 @@ TEST_CASE(EngineOrchestrationTests, testVoicemeeterStripsIdleWakeAndFailureBypas
 	buffer.audiobuffer_nbi = 18;
 	buffer.audiobuffer_nbo = 17;
 	buffer.audiobuffer_nbs = 2;
-	float input[18][2]{};
-	float output[18][2]{};
-	for (int i = 0; i < 18; ++i)
+	std::vector<std::array<float, 2>> input(18), output(18);
+	for (size_t i = 0; i < input.size(); ++i)
 	{
-		buffer.audiobuffer_r[i] = input[i];
-		buffer.audiobuffer_w[i] = output[i];
+		buffer.audiobuffer_r[i] = input[i].data();
+		buffer.audiobuffer_w[i] = output[i].data();
 	}
-	input[7][0] = 0.25f;
-	input[16][0] = input[17][0] = 0.75f;
+	buffer.audiobuffer_r[7][0] = 0.25f;
+	buffer.audiobuffer_r[16][0] = buffer.audiobuffer_r[17][0] = 0.75f;
 	voicemeeter::processOutput(buffer, state);
 	harness.expectEqual(state.idleSampleCounts[1], 480002, "process through exactly ten seconds of silence");
-	output[8][0] = 1;
+	buffer.audiobuffer_w[8][0] = 1;
 	voicemeeter::processOutput(buffer, state);
 	harness.expectEqual(state.idleSampleCounts[1], 480002, "silent strip stops processing after ten seconds");
 	harness.expectTrue(output[8][0] == 0, "idle strip copies silence");
-	input[15][1] = 1;
+	buffer.audiobuffer_r[15][1] = 1;
 	voicemeeter::processOutput(buffer, state);
 	harness.expectTrue(output[7][0] == 0.25f && output[15][1] > 0.499f && output[15][1] < 0.501f,
 		"only the second strip wakes and applies gain, including its last sample");

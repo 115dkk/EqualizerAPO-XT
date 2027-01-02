@@ -17,8 +17,8 @@ namespace CardEditors
 using Creator = IFilterGUI* (*)(FilterTable*, const QString&, const QString&);
 struct Entry
 {
-	const char* command;
-	Creator create;
+	const char* command = nullptr;
+	Creator create = nullptr;
 	bool dynamic = false;
 	bool (*accepts)(const QString&, const QString&) = nullptr;
 };

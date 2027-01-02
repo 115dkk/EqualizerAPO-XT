@@ -749,7 +749,7 @@ public:
 	// controls at a line of text plus 1 px of padding and 1 px of border
 	// above and below, and keeps the power switch's desktop proportion
 	// (docs/PhoneLayout.md).
-	PhoneControlMetrics phoneControlMetrics(const PhoneControlProbe& probe, const SkinTokens& tokens) const;
+	static PhoneControlMetrics phoneControlMetrics(const PhoneControlProbe& probe);
 
 	// The persistent "add card" row at the end of the filter list (shared
 	// insertion contract, docs/skins/README.md). The AddCardRow widget owns
