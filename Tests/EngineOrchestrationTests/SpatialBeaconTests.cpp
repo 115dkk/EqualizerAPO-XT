@@ -314,28 +314,25 @@ TEST_CASE(EngineOrchestrationTests, testSpatialHeldPositionReachesEveryMixer)
 		processDcBlock(engine, 0, 0, frames);
 		publication.noteBlock(feed, ++ticks, true);
 		harness.require(reader.read(result) && result.objectCount == 1, "read this engine period");
+		return result.renderedBlocks;
 	};
 	const auto standsAt = [&](double degrees) {
 		const double radians = degrees * std::numbers::pi / 180.0;
 		return std::abs(result.objects[0].x - std::sin(radians)) < 1e-6
 			&& std::abs(result.objects[0].z + std::cos(radians)) < 1e-6;
 	};
-	process(1.0f, frames);
-	harness.require(result.renderedBlocks == 0, "Windows plays the block that carries the position");
-	process({}, frames);
-	harness.expect(result.renderedBlocks == 1 && standsAt(110), "the first rendered block knows the position all the same");
+	harness.require(process(1.0f, frames) == 0, "Windows plays the block that carries the position");
+	harness.expect(process({}, frames) == 1 && standsAt(110), "the first rendered block knows the position all the same");
 	harness.require(engine.loadConfig(writeConfig(harness, L"spatial-held-71.txt", "SpatialObjects: Layout 7.1\n")),
 		"queue a crossfade to another layout");
 	for (unsigned i = 0; i < 20; ++i)
 		process({}, frames);
 	harness.expect(standsAt(150), "the new layout places the held corner on its own rear speaker");
 
-	const auto rendered = result.renderedBlocks;
-	process(0.0f, frames / 2);
-	harness.require(result.renderedBlocks == rendered, "a block of another length is left to Windows");
-	for (unsigned i = 0; i < 3; ++i)
-		process({}, frames);
-	harness.expect(result.renderedBlocks > rendered && standsAt(-150), "a move in a block the mixer did not render is not lost");
+	const auto rendered = process({}, frames);
+	harness.require(process(0.0f, frames / 2) == rendered, "a block of another length is left to Windows");
+	process({}, frames);
+	harness.expect(process({}, frames) > rendered && standsAt(-150), "a move in a block the mixer did not render is not lost");
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialBeaconUnpublishedCounters)
