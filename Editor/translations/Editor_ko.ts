@@ -5353,7 +5353,7 @@ Change the file permissions or copy the files to the config directory.</source>
     <message>
         <location filename="../widgets/cards/VSTPluginSession.cpp" line="405"/>
         <source>The plug-in rejected its saved settings.</source>
-        <translation>플러그인이 저장된 설정을 거부했습니다.</translation>
+        <translation>저장된 설정을 플러그인이 받아들이지 않았습니다.</translation>
     </message>
     <message>
         <location filename="../widgets/cards/VSTPluginSession.cpp" line="823"/>
