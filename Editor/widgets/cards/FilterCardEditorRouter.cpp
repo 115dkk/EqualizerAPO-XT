@@ -9,37 +9,13 @@
 #include <string>
 
 #include "AllPassCardEditor.h"
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 #include "FilterLineCard.h"
 #include "IIRCardEditor.h"
 #include "filters/BiQuadCommand.h"
 #include "filters/IIRCommand.h"
 
-// "Filter" is the one command keyword with more than one card behind it: IIR
-// coefficients, an all-pass, and everything else that falls through to the
-// legacy knob GUI. The registry keys on the keyword and holds one creator per
-// key, so the choice between them has to be made inside a single registration.
-//
-// The alternative - registering "Filter" from each card's own translation unit
-// and letting QHash::insert pick a winner - would depend on static
-// initialization order across translation units, which is unspecified. It would
-// appear to work, and then a link-order change would silently send every
-// all-pass to the coefficient card.
-//
-// The choice is filterLineCard (FilterLineCard.h), registered as the entry's
-// predicate so FilterCardEditorFactory::available answers per line: an
-// ordinary "Filter: ON PK ..." is not a card line and takes the legacy knob
-// GUI from the start (audit #348 TD-57). The creator constructs what the
-// predicate chose; a nullptr from it still falls back to the legacy chain in
-// FilterTable::createRowGui.
-namespace
-{
-bool acceptsFilterLine(const QString& command, const QString& parameters)
-{
-	return filterLineCard(command, parameters) != FilterLineCard::None;
-}
-
-IFilterGUI* createFilterCard(FilterTable*, const QString& command, const QString& parameters)
+IFilterGUI* CardEditors::createFilter(FilterTable*, const QString& command, const QString& parameters)
 {
 	const std::wstring wideCommand = command.toStdWString();
 	// The codec's parse rewrites its parameters argument as it consumes tokens, so
@@ -68,6 +44,3 @@ IFilterGUI* createFilterCard(FilterTable*, const QString& command, const QString
 	}
 	return nullptr;
 }
-}
-
-REGISTER_FILTER_CARD_EDITOR(Filter, createFilterCard, false, acceptsFilterLine)

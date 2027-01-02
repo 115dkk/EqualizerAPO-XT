@@ -309,24 +309,13 @@ void EffectCardEditor::commit()
 	emit updateModel();
 }
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 
-namespace
-{
 // Every line of these commands opens the card, a refused one included: a
 // refused line would otherwise fall back to raw text.
-IFilterGUI* createEffectCard(FilterTable*, const QString& command, const QString& parameters)
+IFilterGUI* CardEditors::createEffect(FilterTable*, const QString& command, const QString& parameters)
 {
 	if (EffectCardModel(command, parameters).command() != command)
 		return nullptr;
 	return new EffectCardEditor(command, parameters);
 }
-}
-
-REGISTER_FILTER_CARD_EDITOR(Contour, createEffectCard)
-REGISTER_FILTER_CARD_EDITOR(BassShape, createEffectCard)
-REGISTER_FILTER_CARD_EDITOR(TrebleLift, createEffectCard)
-REGISTER_FILTER_CARD_EDITOR(Harmonics, createEffectCard)
-REGISTER_FILTER_CARD_EDITOR(StereoWidth, createEffectCard)
-REGISTER_FILTER_CARD_EDITOR(Compressor, createEffectCard)
-REGISTER_FILTER_CARD_EDITOR(Limiter, createEffectCard)

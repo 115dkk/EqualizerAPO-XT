@@ -155,8 +155,7 @@
     <ClCompile Include="HoverProgressTests.cpp" />
     <ClCompile Include="..\..\platform\qt\HoverProgress.cpp" />
     <ClCompile Include="..\..\Editor\widgets\cards\FilterLineCard.cpp" />
-    <ClCompile Include="..\..\Editor\widgets\cards\FilterCardEditorRegistry.cpp" />
-    <ClCompile Include="..\..\Editor\widgets\cards\FilterCardEditorFactory.cpp" />
+    <ClCompile Include="..\..\Editor\widgets\cards\CardSelection.cpp" />
     <ClCompile Include="..\..\Editor\widgets\subwooferrouting\SubwooferRoutingUiState.cpp" />
     <ClCompile Include="..\..\Editor\widgets\subwooferrouting\SubwooferRoutingStateReads.cpp" />
     <ClCompile Include="..\..\Editor\widgets\subwooferrouting\SubwooferRoutingDefaults.cpp" />

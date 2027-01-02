@@ -38,7 +38,7 @@
 #include "Editor/widgets/subwooferrouting/SubwooferRoutingEditorDialog.h"
 #include "Editor/widgets/subwooferrouting/SubwooferRoutingStateReads.h"
 #include "Editor/widgets/subwooferrouting/SubwooferRoutingUiState.h"
-#include "Editor/widgets/cards/FilterCardEditorRegistry.h"
+#include "Editor/widgets/cards/CardCreators.h"
 
 namespace
 {
@@ -669,33 +669,31 @@ void SubwooferRoutingCardEditor::showCard(
 	view->setState(state);
 }
 
-REGISTER_FILTER_CARD_EDITOR(SubwooferRouting,
-	[](FilterTable* table, const QString& command,
-		const QString& parameters) -> IFilterGUI*
+IFilterGUI* CardEditors::createSubwooferRouting(FilterTable* table, const QString& command, const QString& parameters)
+{
+	if (command != QStringLiteral("SubwooferRouting"))
+		return nullptr;
+
+	SubwooferRoutingCommand parsed;
+	QString parseError;
+	if (parameters.trimmed().isEmpty())
 	{
-		if (command != QStringLiteral("SubwooferRouting"))
-			return nullptr;
-
-		SubwooferRoutingCommand parsed;
-		QString parseError;
-		if (parameters.trimmed().isEmpty())
+		parsed.form = SubwooferRoutingCommand::Form::State;
+	}
+	else
+	{
+		std::wstring error;
+		if (!SubwooferRoutingCommand::parse(
+			command.toStdWString(),
+			parameters.toStdWString(), parsed, &error))
 		{
-			parsed.form = SubwooferRoutingCommand::Form::State;
+			parseError = QString::fromStdWString(error);
 		}
-		else
-		{
-			std::wstring error;
-			if (!SubwooferRoutingCommand::parse(
-				command.toStdWString(),
-				parameters.toStdWString(), parsed, &error))
-			{
-				parseError = QString::fromStdWString(error);
-			}
-		}
+	}
 
-		const QString configPath =
-			table == nullptr ? QString() : table->getConfigPath();
-		return new SubwooferRoutingCardEditor(table, parsed,
-			configPath, tableSampleRate(table), parameters,
-			parseError);
-	})
+	const QString configPath =
+		table == nullptr ? QString() : table->getConfigPath();
+	return new SubwooferRoutingCardEditor(table, parsed,
+		configPath, tableSampleRate(table), parameters,
+		parseError);
+}

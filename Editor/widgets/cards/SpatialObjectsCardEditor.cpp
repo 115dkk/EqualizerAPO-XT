@@ -330,9 +330,10 @@ void SpatialObjectsCardEditor::commit()
 	emit updateModel();
 }
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 
 // Every SpatialObjects line opens the card, a refused one included.
-REGISTER_FILTER_CARD_EDITOR(SpatialObjects, [](FilterTable* table, const QString&, const QString& parameters) -> IFilterGUI* {
+IFilterGUI* CardEditors::createSpatialObjects(FilterTable* table, const QString&, const QString& parameters)
+{
 	return new SpatialObjectsCardEditor(table, parameters);
-})
+}

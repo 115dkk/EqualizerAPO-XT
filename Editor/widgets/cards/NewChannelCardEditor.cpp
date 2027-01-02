@@ -183,8 +183,9 @@ void NewChannelCardEditor::commit()
 	emit updateModel();
 }
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 
-REGISTER_FILTER_CARD_EDITOR(NewChannel, [](FilterTable*, const QString&, const QString& parameters) -> IFilterGUI* {
+IFilterGUI* CardEditors::createNewChannel(FilterTable*, const QString&, const QString& parameters)
+{
 	return new NewChannelCardEditor(parameters);
-})
+}

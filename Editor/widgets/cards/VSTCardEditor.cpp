@@ -823,18 +823,12 @@ void VSTCardEditor::updatePermissionWarning()
 #include <unordered_map>
 #include <vector>
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 
 
-REGISTER_FILTER_CARD_EDITOR(VSTPlugin, [](FilterTable* filterTable, const QString&, const QString& parameters) -> IFilterGUI* {
-	// Parse straight into the shared command struct, like the legacy row's
-	// factory: the engine's exact grammar without building (and destroying)
-	// a VSTPluginFilter, and no plugin binary is loaded here - getInstance
-	// only returns the cached library object. A line the engine's factory
-	// would refuse (a malformed contract, no library, a library path the
-	// config path policy does not open) still opens an empty card, as it did
-	// when this path went through the factory. The store()/parse round-trip
-	// is verified lossless (--selftest-vst).
+IFilterGUI* CardEditors::createVSTPlugin(FilterTable* filterTable, const QString&, const QString& parameters)
+{
+	// A refused line still opens an empty card without loading the binary.
 	const VSTPluginCommand cmd = VSTPluginCommand::parse(parameters.toStdWString());
 	std::wstring refusal;
 	const bool usable = cmd.valid && !cmd.libraryPath.empty()
@@ -861,4 +855,4 @@ REGISTER_FILTER_CARD_EDITOR(VSTPlugin, [](FilterTable* filterTable, const QStrin
 			false, std::nullopt, std::move(deviceChannels), filterTable);
 	}
 	return editor;
-})
+}

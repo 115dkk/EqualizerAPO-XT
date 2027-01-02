@@ -45,7 +45,7 @@
 #include "ConvolutionFilterGUI.h"
 #include "filters/MultiConvolutionCommand.h"
 #include "MultiConvolutionFilterGUI.h"
-#include "Editor/widgets/cards/FilterCardEditorFactory.h"
+#include "Editor/widgets/cards/CardEditors.h"
 #include "filters/VSTPluginCommand.h"
 #include "VSTPluginFilterGUI.h"
 #include "filters/loudnessCorrection/LoudnessCorrectionCommand.h"
@@ -255,10 +255,13 @@ IFilterGUI* readMultiConvolution(FilterTable& table, QString& command, QString& 
 IFilterGUI* readSpatial(FilterTable& table, QString& command, QString& parameters)
 {
 	// The frozen LegacyEditor path shows the Hilbert and Velvet card editors
-	// too; the cards' own registered creators build them, so both modes read
+	// too; the cards' creators build them, so both modes read
 	// the device's sample rate and channels when the row is built.
 	if (command == QStringLiteral("Hilbert") || command == QStringLiteral("Velvet"))
-		return FilterCardEditorFactory::create(&table, command, parameters);
+	{
+		if (const auto create = CardEditors::find(command, parameters))
+			return create(&table, command, parameters);
+	}
 	return nullptr;
 }
 

@@ -643,9 +643,10 @@ void SendCardEditor::updateWarning()
 	warning->setVisible(!text.isEmpty());
 }
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 
-REGISTER_FILTER_CARD_EDITOR(Send, [](FilterTable* filterTable, const QString&, const QString& parameters) -> IFilterGUI* {
+IFilterGUI* CardEditors::createSend(FilterTable* filterTable, const QString&, const QString& parameters)
+{
 	// SendCommand owns the grammar. Text it rejects falls through to the raw
 	// line editor rather than opening a card the first click would rewrite;
 	// the picker's empty "Send:" opens an empty card, as MultiConvolution's
@@ -654,4 +655,4 @@ REGISTER_FILTER_CARD_EDITOR(Send, [](FilterTable* filterTable, const QString&, c
 	if (!probe.load(parameters))
 		return nullptr;
 	return new SendCardEditor(filterTable, parameters);
-})
+}

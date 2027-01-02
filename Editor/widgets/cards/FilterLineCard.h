@@ -7,7 +7,7 @@
 	with more than one card behind it, and most Filter lines (an ordinary
 	peaking or shelf biquad) open none: they keep the legacy knob GUI. The
 	answer comes from the engine's own parsers, so it is widget-free and both
-	the registry's predicate and the creator in FilterCardEditorRouter.cpp
+	the card predicate and the creator in FilterCardEditorRouter.cpp
 	read it (audit #348 TD-57).
 */
 

@@ -58,7 +58,7 @@
 #include "Editor/widgets/FilterRowGuiPolicy.h"
 #include "Editor/widgets/FilterCardRow.h"
 #include "Editor/widgets/cards/CommentCardEditor.h"
-#include "Editor/widgets/cards/FilterCardEditorFactory.h"
+#include "Editor/widgets/cards/CardEditors.h"
 
 using std::list;
 using std::max;
@@ -442,10 +442,11 @@ IFilterGUI* FilterTable::createRowGui(const QString& line, const FilterCardDescr
 	// command line by its uncommented form (rowGuiCardKey), so the decision
 	// is made once and no legacy GUI is built only to be replaced.
 	const RowGuiCardKey cardKey = rowGuiCardKey(usesCardRows(), line);
+	const auto createCard = cardKey.hasColon ? CardEditors::find(cardKey.command, cardKey.parameters) : nullptr;
 	const RowGuiDecision decision = decideRowGui(usesCardRows(), line,
 		preparedDescriptor,
 		SkinManager::instance()->routingRenderer() != nullptr,
-		cardKey.hasColon && FilterCardEditorFactory::available(cardKey.command, cardKey.parameters));
+		createCard != nullptr);
 
 	switch (decision)
 	{
@@ -459,14 +460,9 @@ IFilterGUI* FilterTable::createRowGui(const QString& line, const FilterCardDescr
 		return nullptr;
 	case RowGuiDecision::CardEditor:
 	{
-		IFilterGUI* cardGui = FilterCardEditorFactory::create(this, cardKey.command, cardKey.parameters);
+		IFilterGUI* cardGui = createCard(this, cardKey.command, cardKey.parameters);
 		if (cardGui != nullptr)
 			return cardGui;
-		// available() answers per line since audit #348 TD-57, so an
-		// ordinary "Filter: ON PK/LP/NO ..." no longer reaches this case. A
-		// creator that still returns nullptr falls through to the legacy
-		// chain rather than leaving the row a collapsed raw fragment with no
-		// editor (audit #275 B4).
 		break;
 	}
 	case RowGuiDecision::LegacyChain:

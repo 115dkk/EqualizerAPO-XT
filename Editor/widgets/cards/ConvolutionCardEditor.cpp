@@ -128,10 +128,11 @@ void ConvolutionCardEditor::updateFileInfo()
 		[this]() { updateFileInfo(); });
 }
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 #include "filters/ConvolutionCommand.h"
 
-REGISTER_FILTER_CARD_EDITOR(Convolution, [](FilterTable* filterTable, const QString& command, const QString& parameters) -> IFilterGUI* {
+IFilterGUI* CardEditors::createConvolution(FilterTable* filterTable, const QString& command, const QString& parameters)
+{
 	// ConvolutionCommand owns the line grammar; the path it yields preserves
 	// the author's quotes/variables so store() round-trips the config text. A
 	// key the parser rejects (only "Convolution" exactly runs, unlike the
@@ -141,4 +142,4 @@ REGISTER_FILTER_CARD_EDITOR(Convolution, [](FilterTable* filterTable, const QStr
 	if (!ConvolutionCommand::parse(command.trimmed().toStdWString(), parameters.toStdWString(), cmd))
 		return nullptr;
 	return new ConvolutionCardEditor(filterTable, QString::fromStdWString(cmd.path));
-})
+}

@@ -170,11 +170,12 @@ void DitherCardEditor::commit()
 	emit updateModel();
 }
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 
 // Every Dither line opens the card, a refused one included: a refused line
 // would otherwise get no editor, and its row would start folded with an
 // empty header.
-REGISTER_FILTER_CARD_EDITOR(Dither, [](FilterTable*, const QString&, const QString& parameters) -> IFilterGUI* {
+IFilterGUI* CardEditors::createDither(FilterTable*, const QString&, const QString& parameters)
+{
 	return new DitherCardEditor(parameters);
-})
+}

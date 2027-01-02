@@ -349,9 +349,10 @@ void MultiConvolutionCardEditor::updateFileInfo()
 		[this]() { rebuildRoutingView(); });
 }
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 
-REGISTER_FILTER_CARD_EDITOR(MultiConvolution, [](FilterTable* filterTable, const QString& command, const QString& parameters) -> IFilterGUI* {
+IFilterGUI* CardEditors::createMultiConvolution(FilterTable* filterTable, const QString& command, const QString& parameters)
+{
 	// MultiConvolutionCommand owns the line grammar (mapping and simple forms);
 	// the card hosts the mapping in the skin's routing view. Text the parser
 	// rejects falls through rather than opening a card with no path, which the
@@ -360,11 +361,11 @@ REGISTER_FILTER_CARD_EDITOR(MultiConvolution, [](FilterTable* filterTable, const
 	// The empty line is the exception: the Insert menu drops a bare
 	// "MultiConvolution:" template and the parser rejects it (it wants both a
 	// target and a path), but there is nothing to lose yet and an empty card is
-	// exactly what the user asked for. The legacy GUI factory claims that line
+	// exactly what the user asked for. The legacy reader claims that line
 	// for the same reason.
 	MultiConvolutionCommand cmd;
 	if (!MultiConvolutionCommand::parse(command.trimmed().toStdWString(), parameters.toStdWString(), cmd)
 		&& !parameters.trimmed().isEmpty())
 		return nullptr;
 	return new MultiConvolutionCardEditor(filterTable, cmd.mappings, QString::fromStdWString(cmd.path));
-})
+}

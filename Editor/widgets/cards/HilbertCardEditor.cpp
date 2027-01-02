@@ -24,7 +24,7 @@
 #include "Editor/widgets/FlowLayout.h"
 #include "Editor/widgets/SegmentedControl.h"
 #include "Editor/widgets/cards/ChannelSelectionModel.h"
-#include "Editor/widgets/cards/FilterCardEditorRegistry.h"
+#include "Editor/widgets/cards/CardCreators.h"
 #include "devices/AbstractAPOInfo.h"
 #include "audio/ChannelLayout.h"
 #include "filters/ChannelCommand.h"
@@ -359,15 +359,15 @@ void HilbertCardEditor::refreshReadouts()
 		.arg(milliseconds, 0, 'f', 2).arg(HilbertLatencySamples));
 }
 
-REGISTER_FILTER_CARD_EDITOR(Hilbert,
-	[](FilterTable* table, const QString& command, const QString& parameters) -> IFilterGUI* {
-		HilbertCommand parsed;
-		std::wstring error;
-		const bool valid = HilbertCommand::parse(command.toStdWString(),
-			parameters.toStdWString(), parsed, &error);
-		if (command != QStringLiteral("Hilbert"))
-			return nullptr;
-		return new HilbertCardEditor(parsed, tableSampleRate(table),
-			tableDeviceChannels(table),
-			valid ? QString() : QString::fromStdWString(error));
-	})
+IFilterGUI* CardEditors::createHilbert(FilterTable* table, const QString& command, const QString& parameters)
+{
+	HilbertCommand parsed;
+	std::wstring error;
+	const bool valid = HilbertCommand::parse(command.toStdWString(),
+		parameters.toStdWString(), parsed, &error);
+	if (command != QStringLiteral("Hilbert"))
+		return nullptr;
+	return new HilbertCardEditor(parsed, tableSampleRate(table),
+		tableDeviceChannels(table),
+		valid ? QString() : QString::fromStdWString(error));
+}

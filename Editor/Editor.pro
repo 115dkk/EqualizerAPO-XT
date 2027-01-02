@@ -412,9 +412,9 @@ SOURCES += main.cpp\
 	widgets/cards/SpatialObjectsCardEditor.cpp \
 	widgets/cards/SpatialObjectsCardModel.cpp \
 	widgets/cards/DeviceSelectionModel.cpp \
-	widgets/cards/FilterCardEditorFactory.cpp \
+	widgets/cards/CardEditors.cpp \
 	widgets/cards/DelayCardEditor.cpp \
-	widgets/cards/FilterCardEditorRegistry.cpp \
+	widgets/cards/CardSelection.cpp \
 	widgets/cards/FileReferenceController.Dialogs.cpp \
 	widgets/cards/FileReferenceController.Probe.cpp \
 	widgets/cards/FileReferenceController.cpp \
@@ -861,9 +861,9 @@ HEADERS  += \
 	widgets/cards/SpatialObjectsCardEditor.h \
 	widgets/cards/SpatialObjectsCardModel.h \
 	widgets/cards/DeviceSelectionModel.h \
-	widgets/cards/FilterCardEditorFactory.h \
+	widgets/cards/CardEditors.h \
 	widgets/cards/DelayCardEditor.h \
-	widgets/cards/FilterCardEditorRegistry.h \
+	widgets/cards/CardCreators.h \
 	widgets/cards/FilterLineCard.h \
 	widgets/cards/FileReferenceController.h \
 	widgets/cards/IrRateVerdict.h \

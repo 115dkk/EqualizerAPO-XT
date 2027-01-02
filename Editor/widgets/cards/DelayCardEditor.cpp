@@ -137,25 +137,23 @@ int DelayCardEditor::displayDecimals() const
 	return count;
 }
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 
 #include "filters/ExpressionCommand.h"
 
-REGISTER_DYNAMIC_FILTER_CARD_EDITOR(Delay, [](FilterTable*, const QString& command, const QString& parameters) -> IFilterGUI* {
+IFilterGUI* CardEditors::createDelay(FilterTable*, const QString& command, const QString& parameters)
+{
 	// An inline `expression` delay opens the dynamic card (token instead of
 	// a number, knob powered down) - the parser below would reject the
 	// unresolved text and drop the row to the raw body otherwise.
 	if (InlineExpression::containsExpression(parameters.toStdWString()))
 		return new DelayCardEditor(parameters);
 
-	// Parse through the shared codec, not the engine factory: the factory
-	// rejects a 0 delay so no run-time no-op filter is built, but the line
-	// still owes the user its knob card - "Delay: 0 ms" used to collapse to
-	// the collapsed raw body over exactly this.
+	// A zero delay is a no-op for the engine but still has an editable card.
 	if (command != QStringLiteral("Delay"))
 		return nullptr;
 	DelayCommand cmd;
 	if (!DelayCommand::parse(parameters.toStdWString(), cmd))
 		return nullptr;
 	return new DelayCardEditor(cmd.delay, cmd.isMs);
-})
+}

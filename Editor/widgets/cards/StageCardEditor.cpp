@@ -106,8 +106,9 @@ void StageCardEditor::chipToggled()
 	emit updateModel();
 }
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 
-REGISTER_FILTER_CARD_EDITOR(Stage, [](FilterTable*, const QString&, const QString& parameters) -> IFilterGUI* {
+IFilterGUI* CardEditors::createStage(FilterTable*, const QString&, const QString& parameters)
+{
 	return new StageCardEditor(parameters);
-})
+}

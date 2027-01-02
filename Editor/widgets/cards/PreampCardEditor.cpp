@@ -113,11 +113,12 @@ QString PreampCardEditor::gainText() const
 	return QLocale::c().toString(currentGain, 'f', 1);
 }
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 
 #include "filters/ExpressionCommand.h"
 
-REGISTER_DYNAMIC_FILTER_CARD_EDITOR(Preamp, [](FilterTable*, const QString& command, const QString& parameters) -> IFilterGUI* {
+IFilterGUI* CardEditors::createPreamp(FilterTable*, const QString& command, const QString& parameters)
+{
 	// An inline `expression` gain opens the dynamic card (token instead of a
 	// number, knob powered down) so no interaction can overwrite the
 	// expression with a parsed 0.0.
@@ -128,7 +129,7 @@ REGISTER_DYNAMIC_FILTER_CARD_EDITOR(Preamp, [](FilterTable*, const QString& comm
 	// regex took only the first "-?digits(.digits)?" run, so it read "-6,5 dB"
 	// as -6 and "1e1 dB" as 1 while the engine read -6.5 and 10; one knob touch
 	// then wrote the card's misreading back over the line. A malformed value
-	// yields no card, matching the legacy GUI factory: the line stays raw text
+	// yields no card, matching the legacy reader: the line stays raw text
 	// instead of silently becoming 0 dB.
 	std::wstring wideCommand = command.toStdWString();
 	std::wstring wideParameters = parameters.toStdWString();
@@ -136,4 +137,4 @@ REGISTER_DYNAMIC_FILTER_CARD_EDITOR(Preamp, [](FilterTable*, const QString& comm
 	if (!PreampCommand::parse(wideCommand, wideParameters, cmd) || !cmd.valid)
 		return nullptr;
 	return new PreampCardEditor(cmd.dbGain);
-})
+}

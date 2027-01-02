@@ -221,8 +221,9 @@ void IncludeCardEditor::importToConfig()
 	table->reportImportedFiles(placed);
 }
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 
-REGISTER_FILTER_CARD_EDITOR(Include, [](FilterTable* filterTable, const QString&, const QString& parameters) -> IFilterGUI* {
+IFilterGUI* CardEditors::createInclude(FilterTable* filterTable, const QString&, const QString& parameters)
+{
 	return new IncludeCardEditor(filterTable, parameters);
-})
+}

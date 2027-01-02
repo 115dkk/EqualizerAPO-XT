@@ -236,8 +236,9 @@ void DeviceCardEditor::reloadChips()
 	updating = false;
 }
 
-#include "FilterCardEditorRegistry.h"
+#include "CardCreators.h"
 
-REGISTER_FILTER_CARD_EDITOR(Device, [](FilterTable* filterTable, const QString&, const QString& parameters) -> IFilterGUI* {
+IFilterGUI* CardEditors::createDevice(FilterTable* filterTable, const QString&, const QString& parameters)
+{
 	return new DeviceCardEditor(filterTable, parameters);
-})
+}
