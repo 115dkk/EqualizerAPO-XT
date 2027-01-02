@@ -241,6 +241,7 @@ HilbertCardEditor::HilbertCardEditor(const HilbertCommand& command,
 	root->setSpacing(10);
 
 	validation = makeCardValidationMessage(this, validationError);
+	rowBody.validationMessage = validation;
 	root->addWidget(validation);
 
 	QHBoxLayout* modeRow = new QHBoxLayout();

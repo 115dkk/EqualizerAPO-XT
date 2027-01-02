@@ -70,6 +70,7 @@ NewChannelCardEditor::NewChannelCardEditor(const QString& parameters, QWidget* p
 
 	// The validation line Hilbert and Velvet use, which every skin dresses.
 	warning = makeCardValidationMessage(this);
+	rowBody.validationMessage = warning;
 	column->addWidget(warning);
 
 	model.load(parameters);

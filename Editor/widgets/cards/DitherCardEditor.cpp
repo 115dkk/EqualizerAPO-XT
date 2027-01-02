@@ -96,6 +96,7 @@ DitherCardEditor::DitherCardEditor(const QString& parameters, QWidget* parent)
 	// A line the engine refuses says why on the validation line Hilbert,
 	// Velvet, NewChannel and Send use, which every skin dresses.
 	validation = makeCardValidationMessage(this, model.error());
+	rowBody.validationMessage = validation;
 	grid->addWidget(validation, rows.nextRow(), 0, 1, phone ? 1 : 2);
 
 	// On a phone everything stands in the first column, which takes the

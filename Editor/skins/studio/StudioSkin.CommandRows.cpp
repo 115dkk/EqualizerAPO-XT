@@ -50,11 +50,8 @@ bool wearsRowLight(FilterCardKind kind, const QString& typeColor)
 // Centred as a whole, its shorter block put the caption 4 px under the row's
 // other captions. The nine pixels go under the caption and under the strip, so
 // the captions share one line and the strip stands level with the fields.
-void seatEffectModeSwitch(const QWidget* body)
+void seatEffectModeSwitch(QBoxLayout* block)
 {
-	const QWidget* strip = body->findChild<QWidget*>(QStringLiteral("EffectCardModeSegment"));
-	QBoxLayout* block = strip != nullptr && strip->parentWidget() != nullptr
-		? qobject_cast<QBoxLayout*>(strip->parentWidget()->layout()) : nullptr;
 	if (block == nullptr)
 		return;
 	block->setSpacing(11);
@@ -516,7 +513,7 @@ void StudioSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, QW
 		return;
 	}
 
-	seatEffectModeSwitch(body);
+	seatEffectModeSwitch(info.editor.modeBlock);
 
 	if (info.kind() != FilterCardKind::Biquad)
 		return;

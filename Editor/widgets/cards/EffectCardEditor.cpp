@@ -107,6 +107,7 @@ EffectCardEditor::EffectCardEditor(const QString& command, const QString& parame
 	mainLayout->setSpacing(10);
 
 	validation = makeCardValidationMessage(this, model.error());
+	rowBody.validationMessage = validation;
 	mainLayout->addWidget(validation);
 
 	const QList<EffectParameter> knobs = model.parameters();
@@ -146,6 +147,7 @@ QWidget* EffectCardEditor::modeBlock()
 	QWidget* block = makeBlock(this, "EffectCardParamBlock", "mode");
 	block->setToolTip(tr("Deep is a wide lift around 50 Hz; Punch is smaller and reaches into the low mids."));
 	QVBoxLayout* layout = new QVBoxLayout(block);
+	rowBody.modeBlock = layout;
 	layout->setContentsMargins(0, 0, 0, 0);
 	//: Caption over the Bass shape card's Deep/Punch switch.
 	QLabel* caption = makeCaption(block, { QStringLiteral("MODE"), tr("Mode") });

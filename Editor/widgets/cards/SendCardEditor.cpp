@@ -241,6 +241,7 @@ SendCardEditor::SendCardEditor(FilterTable* filterTable, const QString& paramete
 	// The validation line Hilbert, Velvet and NewChannel use, which every
 	// skin dresses.
 	warning = makeCardValidationMessage(this);
+	rowBody.validationMessage = warning;
 	layout->addWidget(warning);
 
 	// The routing is a section of its own under the fields. Folded, it is

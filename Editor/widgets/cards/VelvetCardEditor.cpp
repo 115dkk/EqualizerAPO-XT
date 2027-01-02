@@ -39,6 +39,7 @@ VelvetCardEditor::VelvetCardEditor(const VelvetCommand& command,
 	root->setSpacing(8);
 
 	validation = makeCardValidationMessage(this, validationError);
+	rowBody.validationMessage = validation;
 	root->addWidget(validation);
 
 	QWidget* primaryWidget = new QWidget(this);
