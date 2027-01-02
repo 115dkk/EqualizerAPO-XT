@@ -45,6 +45,9 @@ namespace
 	using eapo::vst::editwire::SetReply;
 
 	constexpr uint32_t maxEditSessions = 4;
+	// HostEditClient allows 60 s for Open and PanelOpen. Keep the same
+	// five seconds for the relay and reply as on a regular edit request.
+	constexpr uint32_t openTimeoutMs = 55000;
 	constexpr size_t maxReplyStringUnits = 1024;
 	constexpr int editBlockFrames = 8192;
 	constexpr DWORD panelCaptureIntervalMs = 10;
@@ -212,20 +215,31 @@ namespace
 					self->abandon(step, result.exceptionCode);
 			};
 			if (ui == nullptr)
+			{
 				PluginUiThread::run(work);
-			else if (!ui->call(work, deadline, [self = shared_from_this()] {
+				return std::move(*answer);
+			}
+			const auto status = ui->call(work, deadline, [self = shared_from_this()](bool started) {
+				if (!started && !self->panel)
+					return;
 				if (self->panel)
 				{
 					self->panel->abandon();
 					self->dropAbandonedPanel();
 				}
 				self->leaveInstance();
-			}))
+			});
+			if (status != HostUiThread::CallResult::Completed)
 			{
 				timedOut = true;
-				faultKey.record();
-				LogFStatic(L"VST edit host: %s did not finish on the UI thread before the request deadline",
-					fileName.c_str());
+				if (status == HostUiThread::CallResult::ExpiredWhileRunning)
+				{
+					faultKey.record();
+					LogFStatic(L"VST edit host: %s did not finish on the UI thread before the request deadline",
+						fileName.c_str());
+				}
+				else
+					LogFStatic(L"VST edit host: UI work for %s did not start", fileName.c_str());
 				return Result{};
 			}
 			return std::move(*answer);
@@ -411,6 +425,8 @@ namespace
 		{
 			try
 			{
+				if (kind == RequestKind::Open || kind == RequestKind::PanelOpen)
+					frameDeadline = frameDeadline - options_.frameTimeoutMs + openTimeoutMs;
 				if (plugin)
 					plugin->deadline = frameDeadline;
 				if (plugin && plugin->panelFailed() && kind != RequestKind::Close)

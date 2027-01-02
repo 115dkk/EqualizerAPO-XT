@@ -98,20 +98,22 @@ bool HostUiThread::enqueue(Task task)
 
 bool HostUiThread::call(const std::function<void()>& work)
 {
-	return call(work, 0, {});
+	return call(work, 0, {}) == CallResult::Completed;
 }
 
-bool HostUiThread::call(const std::function<void()>& work, ULONGLONG deadline, std::function<void()> abandon)
+HostUiThread::CallResult HostUiThread::call(const std::function<void()>& work, ULONGLONG deadline,
+	std::function<void(bool)> abandon)
 {
 	if (isUiThread())
 	{
 		work();
-		return true;
+		return CallResult::Completed;
 	}
 	const auto completion = std::make_shared<Completion>();
+	completion->deadline = deadline;
 	completion->abandon = std::move(abandon);
 	if (!enqueue({work, completion}))
-		return false;
+		return CallResult::NotStarted;
 	std::unique_lock<std::mutex> lock(completion->mutex);
 	const auto done = [&] { return completion->done; };
 	if (deadline != 0)
@@ -121,14 +123,14 @@ bool HostUiThread::call(const std::function<void()>& work, ULONGLONG deadline, s
 		if (!completion->condition.wait_for(lock, remaining, done))
 		{
 			completion->expired = true;
-			return false;
+			return completion->started ? CallResult::ExpiredWhileRunning : CallResult::NotStarted;
 		}
 	}
 	else
 		completion->condition.wait(lock, done);
 	if (completion->error)
 		std::rethrow_exception(completion->error);
-	return true;
+	return CallResult::Completed;
 }
 
 bool HostUiThread::post(std::function<void()> work)
@@ -161,7 +163,10 @@ bool HostUiThread::runNext()
 	if (task.completion)
 	{
 		std::lock_guard<std::mutex> lock(task.completion->mutex);
+		if (task.completion->deadline != 0 && GetTickCount64() >= task.completion->deadline)
+			task.completion->expired = true;
 		expired = task.completion->expired;
+		task.completion->started = !expired;
 	}
 	++workDepth_;
 	// Guarded apart from the dispatch around it: a fault that unwound past
@@ -182,7 +187,7 @@ bool HostUiThread::runNext()
 		{
 			lock.unlock();
 			if (task.completion->abandon)
-				task.completion->abandon();
+				task.completion->abandon(task.completion->started);
 		}
 		else
 		{
