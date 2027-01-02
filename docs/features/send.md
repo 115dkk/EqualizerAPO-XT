@@ -64,7 +64,7 @@ values. The Win32 part only opens the mapping and the event.
 
 `SendFilter` sits where its line is in the chain, so every filter above it is
 in what it sends. Each block it computes the assignments' sums and writes them
-to the ring. The ring and its cursor belong to the factory, which lives as
+to the ring. The ring and its cursor belong to `SendLinks`, which lives as
 long as the engine, so a configuration reload does not restart the ring.
 While a reload crossfades, the old and the new configuration both process the
 block; the writer takes only the first write of a block (`blockCounter()`
@@ -100,7 +100,7 @@ stops writing to it for good, and only the newer one is heard.
 
 ## Receiving
 
-The factory of a post-mix APO's engine installs an input tap
+On a post-mix APO's engine, `SendLinks` installs an input tap
 (`engine/IInputTap.h`). The engine applies it to every configuration's
 channels after the virtual channels are zeroed and before any filter runs,
 which is why filters in the receiving endpoint's `Device:` block apply to the

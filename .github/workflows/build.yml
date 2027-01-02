@@ -601,9 +601,8 @@ jobs:
 
     # EQ APO XT Benchmark, offscreen: its review pictures, and one real
     # measurement of a known configuration on a stand-in device (the runner
-    # has none). A build that lost the filter factories at link time would
-    # measure every configuration as an empty one; the peak output of
-    # "Preamp: -6 dB" tells the two apart. Buffer times are not judged.
+    # has none). The peak output of "Preamp: -6 dB" shows that the
+    # configuration was applied. Buffer times are not judged.
     - name: Run benchmark app gate (offscreen)
       if: matrix.primary == true
       timeout-minutes: 10

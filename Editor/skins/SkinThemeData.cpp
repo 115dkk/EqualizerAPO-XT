@@ -392,13 +392,13 @@ void registerBundledFonts(bool includeSarasa)
 const QVector<SkinEntry>& roster()
 {
 	static const QVector<SkinEntry> entries = [] {
-		constexpr SkinTokens (*factories[])(bool) = {studioTokens, minimalTokens, flatTokens, rackTokens, matrixTokens};
-		static_assert(SkinIds::complete(factories));
+		constexpr SkinTokens (*tokens[])(bool) = {studioTokens, minimalTokens, flatTokens, rackTokens, matrixTokens};
+		static_assert(SkinIds::complete(tokens));
 		QVector<SkinEntry> result;
 		for (std::size_t i = 0; i < std::size(SkinIds::table); ++i)
 		{
 			const auto& skin = SkinIds::table[i];
-			result.append(SkinEntry{QString::fromLatin1(skin.id), QString::fromLatin1(skin.sheet), factories[i]});
+			result.append(SkinEntry{QString::fromLatin1(skin.id), QString::fromLatin1(skin.sheet), tokens[i]});
 		}
 		return result;
 	}();

@@ -29,7 +29,7 @@ inline void finishTokens(SkinTokens& t)
 		t.onAccent = t.dark ? QStringLiteral("#0c0c16") : QStringLiteral("#ffffff");
 }
 
-// Factory accessors for the built-in skins. Each is defined in its own .cpp
+// The built-in skins. Each is defined in its own .cpp
 // and returns a process-lifetime instance; Skins::all() lists them in order.
 ISkin* studioSkin();
 ISkin* minimalSkin();

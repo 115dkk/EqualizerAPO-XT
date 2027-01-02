@@ -1,5 +1,5 @@
 # The POSIX Editor consumes the separately built engine; never compile a
-# second copy of its factories, parser, FFTW planner or global registry here.
+# second copy of its command table, parser, FFTW planner or global registry here.
 SOURCES -= $$find(SOURCES, ^\.\./)
 HEADERS -= $$find(HEADERS, ^\.\./)
 SOURCES -= main.cpp EditorGates.cpp EditorGateArguments.cpp \

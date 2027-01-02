@@ -1,6 +1,6 @@
 # Configurations are checked by the engine's own load
 
-An AI that writes a configuration cannot hear the result, and the engine passes over most mistakes without a message (issue #642). We check the text with a *check load*: `EngineSetup::check` makes `FilterEngine` read the configuration with its own factories, report every line, and stop before anything runs. `ConfigCheck.exe` adds the rules on top. The knowledge of the syntax stays in the command parsers.
+An AI that writes a configuration cannot hear the result, and the engine passes over most mistakes without a message (issue #642). We check the text with a *check load*: `EngineSetup::check` makes `FilterEngine` read the configuration with its own command readers, report every line, and stop before anything runs. `ConfigCheck.exe` adds the rules on top. The knowledge of the syntax stays in the command parsers.
 
 ## Considered options
 

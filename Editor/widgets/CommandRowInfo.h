@@ -151,7 +151,7 @@ struct CommandRowInfo
 	// (empty when unknown); valueError marks a parser failure.
 	QString evalText;
 	bool valueError = false;
-	// The factory's first parse error for this line in the last analysis run,
+	// The engine's first parse error for this line in the last analysis run,
 	// or empty if none. The tooltip distinguishes a command the engine skips
 	// because of invalid parameters from a plain comment.
 	//

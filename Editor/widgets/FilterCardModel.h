@@ -158,8 +158,8 @@ public:
 	// A Copy line opens the skin routing view only while its factors are
 	// static: the routing editor parses and re-serializes the parameters, so
 	// inline-expression factors must stay on the raw body or the first edit
-	// would serialize the expression away. Both deciders (the editor factory
-	// gate and the row's body construction) ask this one predicate.
+	// would serialize the expression away. Both deciders (the card table and the
+	// row's body construction) ask this one predicate.
 	static bool opensRoutingView(const FilterCardDescriptor& descriptor);
 	// The line an edited card writes back. `command` "#" is the note card's
 	// sentinel (a pure comment has no colon): "# text", or a bare "#" for an

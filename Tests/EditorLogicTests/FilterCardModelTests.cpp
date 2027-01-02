@@ -296,7 +296,7 @@ TEST_CASE(EditorLogicTests, testFilterCardDescriptors)
 	expectEqual(lowerCaseCopyNote.type, "text", "the 1.4.2 \"copy: a note to self\" line must not become a routing card");
 
 	// A numbered key is the Filter family's own grammar (REW and Dirac write
-	// it), so those keep their card. No other factory accepts a trailing token:
+	// it), so those keep their card. No other command accepts a trailing token:
 	// "Channel 2:" is a line the engine recognizes but never runs, and its card
 	// would rewrite the key to "Channel" on the first edit.
 	FilterCardDescriptor numberedFilter = FilterCardModel::describeLine("Filter 1: ON PK Fc 1000 Hz Gain -3 dB Q 0.71");
