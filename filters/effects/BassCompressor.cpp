@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
 
 #include "dsp/SilentChannels.h"
 #include "runtime/memory/AlignedMemory.h"
@@ -61,21 +62,21 @@ void BassCompressor::process(double** output, double** input, unsigned frames) n
 		const unsigned count = (std::min)(Chunk, frames - offset);
 		for (size_t ch = 0; ch < channels.size(); ++ch)
 		{
-			const double* const in = input[ch] + offset;
-			double* const out = output[ch] + offset;
-			double* const boost = added.data() + ch * Chunk;
+			const double* const in = input[ch];
+			double* const out = output[ch];
+			const auto boost = std::span(added).subspan(ch * Chunk, count);
 			BassDesign& design = channels[ch];
-			if (silence::isSkippable(in, count) && atRest(design.steady) && atRest(design.boost))
+			if (silence::isSkippable(&in[offset], count) && atRest(design.steady) && atRest(design.boost))
 			{
-				std::fill_n(out, count, 0.0);
-				std::fill_n(boost, count, 0.0);
+				std::fill_n(&out[offset], count, 0.0);
+				std::fill(boost.begin(), boost.end(), 0.0);
 				continue;
 			}
 			for (unsigned i = 0; i < count; ++i)
 			{
-				const double dry = in[i];
+				const double dry = in[offset + i];
 				boost[i] = addTo(0.0, design.boost, dry);
-				out[i] = addTo(dry, design.steady, dry);
+				out[offset + i] = addTo(dry, design.steady, dry);
 			}
 		}
 		for (unsigned i = 0; i < count; ++i)

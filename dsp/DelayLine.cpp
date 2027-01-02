@@ -74,45 +74,48 @@ void DelayLine::processBlock(double* const* output, const double* const* input, 
 {
 	const unsigned bufferLength = ringLength;
 	const unsigned bufferOffset = writeOffset;
+	const unsigned toEnd = bufferLength - bufferOffset;
 	for (size_t i = 0; i < rings.size(); i++)
 	{
-		double* outputChannel = output[i] + frameOffset;
-		const double* inputChannel = input[i] + frameOffset;
+		double* outputChannel = output[i];
+		const double* inputChannel = input[i];
+		unsigned inputOffset = frameOffset;
 		double* bufferChannel = rings[i].get();
 
 		// The ring is read into the output before the input is written into
 		// the ring, so an in-place block needs its input copied aside first.
 		if (outputChannel == inputChannel)
 		{
-			std::copy_n(inputChannel, frameCount, scratch.get());
+			std::copy_n(&inputChannel[frameOffset], frameCount, scratch.get());
 			inputChannel = scratch.get();
+			inputOffset = 0;
 		}
 
 		if (bufferLength <= frameCount)
 		{
-			std::copy_n(bufferChannel + bufferOffset, bufferLength - bufferOffset, outputChannel);
-			std::copy_n(bufferChannel, bufferOffset, outputChannel + bufferLength - bufferOffset);
-			std::copy_n(inputChannel, frameCount - bufferLength, outputChannel + bufferLength);
-			std::copy_n(inputChannel + frameCount - bufferLength, bufferLength, bufferChannel);
+			std::copy_n(&bufferChannel[bufferOffset], toEnd, &outputChannel[frameOffset]);
+			std::copy_n(bufferChannel, bufferOffset, outputChannel + (frameOffset + toEnd));
+			std::copy_n(&inputChannel[inputOffset], frameCount - bufferLength, outputChannel + (frameOffset + bufferLength));
+			std::copy_n(&inputChannel[inputOffset + (frameCount - bufferLength)], bufferLength, bufferChannel);
 		}
-		else if (bufferLength < bufferOffset + frameCount)
+		else if (frameCount > toEnd)
 		{
 			// Wrapping around the ring
-			std::copy_n(bufferChannel + bufferOffset, bufferLength - bufferOffset, outputChannel);
-			std::copy_n(bufferChannel, frameCount - (bufferLength - bufferOffset), outputChannel + bufferLength - bufferOffset);
-			std::copy_n(inputChannel, bufferLength - bufferOffset, bufferChannel + bufferOffset);
-			std::copy_n(inputChannel + bufferLength - bufferOffset, frameCount - (bufferLength - bufferOffset), bufferChannel);
+			std::copy_n(&bufferChannel[bufferOffset], toEnd, &outputChannel[frameOffset]);
+			std::copy_n(bufferChannel, frameCount - toEnd, &outputChannel[frameOffset + toEnd]);
+			std::copy_n(&inputChannel[inputOffset], toEnd, &bufferChannel[bufferOffset]);
+			std::copy_n(&inputChannel[inputOffset + toEnd], frameCount - toEnd, bufferChannel);
 		}
 		else
 		{
-			std::copy_n(bufferChannel + bufferOffset, frameCount, outputChannel);
-			std::copy_n(inputChannel, frameCount, bufferChannel + bufferOffset);
+			std::copy_n(&bufferChannel[bufferOffset], frameCount, &outputChannel[frameOffset]);
+			std::copy_n(&inputChannel[inputOffset], frameCount, &bufferChannel[bufferOffset]);
 		}
 	}
 
 	if (bufferLength <= frameCount)
 		writeOffset = 0;
 	else
-		writeOffset = (bufferOffset + frameCount) % bufferLength;
+		writeOffset = frameCount >= toEnd ? frameCount - toEnd : bufferOffset + frameCount;
 }
 #pragma AVRT_CODE_END

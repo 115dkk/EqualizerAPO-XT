@@ -200,13 +200,13 @@ struct WineHostVstFilter::State
 				{
 					for (unsigned channel = 0; channel < channels; ++channel)
 					{
-						std::memcpy(output[channel], reply.data() + sizeof(header)
-							+ static_cast<size_t>(channel) * quantum * sizeof(double), quantum * sizeof(double));
+						const size_t offset = sizeof(header) + static_cast<size_t>(channel) * quantum * sizeof(double);
+						std::memcpy(output[channel], &reply[offset], quantum * sizeof(double));
 					}
 				}
 				return true;
 			}
-			const ssize_t count = read(receive, reply.data() + received, reply.size() - received);
+			const ssize_t count = read(receive, &reply[received], reply.size() - received);
 			if (count > 0)
 				received += static_cast<size_t>(count);
 			else if (count == 0)
@@ -364,7 +364,7 @@ void WineHostVstFilter::processQuantum(void* context, const double* const* input
 		for (unsigned channel = 0; channel < current.channels; ++channel)
 		{
 			std::copy_n(input[channel], current.quantum,
-				current.sendSamples.data() + static_cast<size_t>(channel) * current.quantum);
+				current.sendSamples.begin() + static_cast<size_t>(channel) * current.quantum);
 		}
 		WineHostBlock header{sequence, current.quantum};
 		iovec message[] = {{&header, sizeof(header)},

@@ -349,7 +349,7 @@ void writeDouble2(double* output, const double* s0, const double* s1, size_t fra
 }
 }
 
-void FilterConfiguration::read(double* input, unsigned frameCount)
+void FilterConfiguration::read(const double* input, unsigned frameCount)
 {
 	if (realChannelCount == 2)
 	{
@@ -361,10 +361,9 @@ void FilterConfiguration::read(double* input, unsigned frameCount)
 		for (size_t c = 0; c < ccount; c++)\
 		{\
 			double* sampleChannel = allSamples[c];\
-			double* i2 = input + c;\
 			for (size_t i = 0; i < frameCount; i++)\
 			{\
-				sampleChannel[i] = i2[i * ccount];\
+				sampleChannel[i] = input[i * ccount + c];\
 			}\
 		}\
 	}
@@ -390,9 +389,8 @@ void FilterConfiguration::read(double* input, unsigned frameCount)
 		for (size_t c = 0; c < (ccount); c++)\
 		{\
 			double* sampleChannel = allSamples[c];\
-			const float* src = input + c;\
 			for (size_t i = 0; i < frameCount; i++)\
-				sampleChannel[i] = static_cast<double>(src[i * (ccount)]);\
+				sampleChannel[i] = static_cast<double>(input[i * (ccount) + c]);\
 		}\
 	}
 
@@ -512,10 +510,9 @@ void FilterConfiguration::write(double* output, unsigned frameCount)
 	for (size_t c = 0; c < ccount; c++)\
 	{\
 		const double* sampleChannel = allSamples[c];\
-		double* o2 = output + c;\
-		for (unsigned i = 0; i < frameCount; i++)\
+		for (size_t i = 0; i < frameCount; i++)\
 		{\
-			o2[i * ccount] = sampleChannel[i];\
+			output[i * ccount + c] = sampleChannel[i];\
 		}\
 	}
 
@@ -543,9 +540,8 @@ void FilterConfiguration::write(double* output, unsigned frameCount)
 		for (size_t c = 0; c < (ccount); c++)\
 		{\
 			const double* sampleChannel = allSamples[c];\
-			float* dst = output + c;\
 			for (size_t i = 0; i < frameCount; i++)\
-				dst[i * (ccount)] = static_cast<float>(sampleChannel[i]);\
+				output[i * (ccount) + c] = static_cast<float>(sampleChannel[i]);\
 		}\
 	}
 

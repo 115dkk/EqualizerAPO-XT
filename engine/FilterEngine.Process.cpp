@@ -85,21 +85,20 @@ namespace
 		// (Windows would upmix mono to stereo itself if no APO were present).
 		const bool copyMonoToStereo = inputChannelCount == 1;
 		auto adaptFrame = [&](unsigned frame) {
-			Sample* outputFrame = output + static_cast<size_t>(frame) * outputChannelCount;
-			Sample* inputFrame = input + static_cast<size_t>(frame) * inputChannelCount;
+			const size_t out = static_cast<size_t>(frame) * outputChannelCount;
 			if (copiedChannelCount != 0)
 			{
-				std::memmove(outputFrame, inputFrame,
+				std::memmove(&output[out], &input[static_cast<size_t>(frame) * inputChannelCount],
 					static_cast<size_t>(copiedChannelCount) * sizeof(Sample));
 			}
 			unsigned initializedChannelCount = copiedChannelCount;
 			if (copyMonoToStereo)
 			{
-				outputFrame[1] = outputFrame[0];
+				output[out + 1] = output[out];
 				initializedChannelCount = 2;
 			}
-			std::fill(outputFrame + initializedChannelCount,
-				outputFrame + outputChannelCount, static_cast<Sample>(0));
+			std::fill_n(output + (out + initializedChannelCount),
+				outputChannelCount - initializedChannelCount, static_cast<Sample>(0));
 		};
 
 		if (input == output && outputChannelCount > inputChannelCount)
@@ -230,7 +229,7 @@ namespace
 		{
 			bypassInterleaved(output, input, inputChannelCount, outputChannelCount, frameCount);
 		}
-		static void read(FilterConfiguration& config, double* input, unsigned frameCount)
+		static void read(FilterConfiguration& config, const double* input, unsigned frameCount)
 		{
 			config.read(input, frameCount);
 		}

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <span>
 
 #include "dsp/FractionalDelay.h"
 #include "dsp/KaiserWindow.h"
@@ -111,7 +112,7 @@ void FractionalDelay::process(double* const* channels, unsigned frameCount)
 	for (size_t i = 0; i < histories.size(); ++i)
 	{
 		for (unsigned offset = 0; offset < frameCount; offset += blockCapacity)
-			processBlock(channels[i] + offset, histories[i].get(), (std::min)(blockCapacity, frameCount - offset));
+			processBlock(&channels[i][offset], histories[i].get(), (std::min)(blockCapacity, frameCount - offset));
 	}
 }
 
@@ -124,8 +125,8 @@ void FractionalDelay::processBlock(double* channel, double* history, unsigned fr
 		return;
 	}
 
-	double* const block = history + kept;
-	std::copy_n(channel, frameCount, block);
+	const std::span samples(history, kept + frameCount);
+	std::copy_n(channel, frameCount, samples.begin() + kept);
 	std::fill_n(channel, frameCount, 0.0);
 
 	// Two taps at a time over the whole block: each pass is a plain loop the
@@ -134,12 +135,12 @@ void FractionalDelay::processBlock(double* channel, double* history, unsigned fr
 	{
 		const double first = taps[tap];
 		const double second = taps[tap + 1];
-		const double* const newer = block - tap;
-		const double* const older = newer - 1;
+		const auto newer = samples.subspan(kept - tap, frameCount);
+		const auto older = samples.subspan(kept - tap - 1, frameCount);
 		for (unsigned frame = 0; frame < frameCount; ++frame)
 			channel[frame] += first * newer[frame] + second * older[frame];
 	}
 
-	std::copy(history + frameCount, history + frameCount + kept, history);
+	std::copy_n(samples.begin() + frameCount, kept, samples.begin());
 }
 #pragma AVRT_CODE_END

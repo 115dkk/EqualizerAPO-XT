@@ -23,6 +23,7 @@
 #include <cmath>
 #include <limits>
 #include <new>
+#include <span>
 #include <stdexcept>
 #include "runtime/memory/AlignedMemory.h"
 #include "dsp/SilentChannels.h"
@@ -103,11 +104,11 @@ void IIRFilter::process(double** output, double** input, unsigned frameCount)
 		const double* inputChannel = input[i];
 		double* outputChannel = output[i];
 
-		unsigned channelOffset = i * order;
-		double* xo = x.data() + channelOffset;
-		double* yo = y.data() + channelOffset;
+		const size_t channelOffset = static_cast<size_t>(i) * order;
+		const auto xo = std::span(x).subspan(channelOffset, order);
+		const auto yo = std::span(y).subspan(channelOffset, order);
 		if (silence::isSkippable(inputChannel, frameCount)
-			&& silence::isDigital(xo, order) && silence::isDigital(yo, order))
+			&& silence::isDigital(xo.data(), order) && silence::isDigital(yo.data(), order))
 		{
 			std::fill_n(outputChannel, frameCount, 0.0);
 			continue;

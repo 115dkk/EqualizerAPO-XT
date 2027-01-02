@@ -431,10 +431,10 @@ std::shared_ptr<const IrCacheEntry> loadIrCached(
 		const size_t gotFrames = static_cast<size_t>(got);
 		auto deinterleaveChannel = [&](size_t index) {
 			const unsigned c = static_cast<unsigned>(index);
-			double* dst = entry->buffers[c].data() + firstFrame;
-			const double* src = interleaved.data() + c;
+			double* dst = entry->buffers[c].data();
+			const double* src = interleaved.data();
 			for (size_t i = 0; i < gotFrames; ++i)
-				dst[i] = src[i * channels];
+				dst[firstFrame + i] = src[i * channels + c];
 		};
 		if (channels > 1 && gotFrames == chunkFrameCapacity)
 			ParallelExecutor::forEach(channels, deinterleaveChannel);
