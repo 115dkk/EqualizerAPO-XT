@@ -433,7 +433,7 @@ bool dependsOnDevice(const wstring& source)
 bool expressionFailed(const ConfigLoadTraceEntry& entry)
 {
 	return entry.kind == Kind::Eval || entry.kind == Kind::InlineValue
-		|| (entry.kind == Kind::ParseError && entry.text.starts_with(L"condition could not be evaluated"));
+		|| (entry.kind == Kind::ParseError && entry.refusal == ConfigRefusal::ConditionEvaluation);
 }
 
 void engineError(const ConfigLoadTraceEntry& entry, bool failedExpression, Diagnostics& out)
@@ -446,8 +446,8 @@ void engineError(const ConfigLoadTraceEntry& entry, bool failedExpression, Diagn
 		// Copy reports only its first unknown source, NewChannel combines
 		// names, and Stage includes comment words. Check them individually
 		// before intersecting the results from the two layouts.
-		if ((entry.text.starts_with(L"Copy source channel ") && entry.text.ends_with(L" does not exist here"))
-			|| entry.text.starts_with(L"invalid channel name(s): ") || entry.text.starts_with(L"unknown stage \""))
+		if (entry.refusal == ConfigRefusal::UnknownCopySource || entry.refusal == ConfigRefusal::InvalidChannelName
+			|| entry.refusal == ConfigRefusal::UnknownStage)
 			return;
 		// Keep the reason around a long quoted path, notably the file-open
 		// error after it. Only source excerpts are limited to 160 characters.

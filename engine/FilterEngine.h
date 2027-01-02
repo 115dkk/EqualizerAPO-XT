@@ -292,7 +292,8 @@ public:
 	// Editor can mark the row. The dispatch loop calls this for a Malformed
 	// LineOutcome. A nonzero line stamps that line of the current file instead: an If that
 	// the end of its file shows to be unclosed is reported on its own line.
-	void reportParseError(const std::wstring& command, const std::wstring& reason, int line = 0);
+	void reportParseError(const std::wstring& command, const std::wstring& reason,
+		ConfigRefusal refusal = ConfigRefusal::Other, int line = 0);
 	// These operations mutate the current LoadSession, so an exception discards every
 	// unfinished gate together with the rest of that load (audit #467 TD-45).
 	void setGate(ConfigGateKind kind, bool open);

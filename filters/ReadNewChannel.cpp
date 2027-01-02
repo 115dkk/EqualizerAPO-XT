@@ -28,7 +28,7 @@ LineOutcome config::readNewChannel(ChannelLine& line)
 
 	const wstring problem = NewChannelCommand::validate(cmd.names, line.device);
 	if (!problem.empty())
-		return LineOutcome::malformed(problem);
+		return LineOutcome::malformed(problem, ConfigRefusal::InvalidChannelName);
 
 	vector<wstring> alreadyDeclared;
 	const vector<wstring>& channelNames = line.names;

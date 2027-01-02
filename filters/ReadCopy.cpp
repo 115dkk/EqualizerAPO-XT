@@ -41,7 +41,7 @@ LineOutcome config::readCopy(ChannelLine& line)
 		if (assignments.empty())
 			return LineOutcome::malformed(L"expected at least one assignment, as in \"L=R\" or \"L=0.5*L+0.5*R\"");
 
-		bool reportedUnavailableSource = false;
+		ConfigRefusal refusal = ConfigRefusal::Other;
 		for (Assignment& assignment : assignments)
 		{
 			auto& sourceSum = assignment.sourceSum;
@@ -50,17 +50,17 @@ LineOutcome config::readCopy(ChannelLine& line)
 					if (summand.channel.empty()
 						|| ChannelLayout::getChannelIndex(summand.channel, line.names, true) != -1)
 						return false;
-					if (line.engine && !reportedUnavailableSource)
+					if (line.engine && refusal == ConfigRefusal::Other)
 					{
+						refusal = ConfigRefusal::UnknownCopySource;
 						line.engine->reportParseError(line.command, L"Copy source channel " + summand.channel
-							+ L" does not exist here");
-						reportedUnavailableSource = true;
+							+ L" does not exist here", refusal);
 					}
 					return true;
 				}), sourceSum.end());
 		}
 
-		return LineOutcome::produced(singleFilter(makeFilter<CopyFilter>(assignments)));
+		return LineOutcome::produced(singleFilter(makeFilter<CopyFilter>(assignments)), refusal);
 	}
 
 	return LineOutcome::notMine();

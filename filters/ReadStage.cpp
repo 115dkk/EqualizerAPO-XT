@@ -44,14 +44,16 @@ LineOutcome config::readStage(ConfigLine& line)
 		// flow; this reader only reports the decision to the load session.
 		wstring matchingPart;
 		const bool stageMatches = cmd.matches(engine.isPreMix(), engine.isCapture(), &matchingPart);
+		ConfigRefusal refusal = ConfigRefusal::Other;
 		for (const wstring& part : cmd.stages)
 		{
 			if (!StageCommand::isKnownStage(part))
 			{
 				// Unknown parts are reported separately while known parts still
 				// determine whether this stage applies.
+				refusal = ConfigRefusal::UnknownStage;
 				engine.reportParseError(command, L"unknown stage \"" + part
-					+ L"\"; the stages are pre-mix, post-mix and capture");
+					+ L"\"; the stages are pre-mix, post-mix and capture", refusal);
 			}
 		}
 		engine.setGate(ConfigGateKind::Stage, stageMatches);
@@ -62,7 +64,7 @@ LineOutcome config::readStage(ConfigLine& line)
 			// Log the author's text (trimmed, lower-cased) rather than the
 			// canonical serialization, which would collapse repeated spaces.
 			Logging::log(__FILE__, __LINE__, &engine, true, L"Not matching stage set \"%s\"", text::toLower(text::trim(parameters)).c_str());
-		return LineOutcome::consumed();
+		return LineOutcome::consumed(refusal);
 	}
 
 	return LineOutcome::notMine();

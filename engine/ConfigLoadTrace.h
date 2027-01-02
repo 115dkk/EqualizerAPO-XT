@@ -19,6 +19,15 @@
 #include <string>
 #include <vector>
 
+enum class ConfigRefusal
+{
+	Other,
+	ConditionEvaluation,
+	UnknownCopySource,
+	InvalidChannelName,
+	UnknownStage
+};
+
 struct ConfigLoadTraceEntry
 {
 	enum class Kind
@@ -41,14 +50,6 @@ struct ConfigLoadTraceEntry
 		// A line whose command was recognised but whose parameters could not be
 		// parsed, reported by the command reader. text carries the
 		// reason and error is always set.
-		//
-		// This kind replaced a guess. The engine used to notice that a recognised
-		// command had produced no filter and log "likely due to malformed
-		// parameters", with a hand-maintained list of commands that legitimately
-		// produce none - which meant the diagnosis was inferred from the outside by
-		// the one place that cannot know why a parse failed, and a new filter with a
-		// valid no-op path silently became a false warning until somebody added it
-		// to the list.
 		ParseError,
 		// A line whose filter was built but threw while being set up
 		// (IFilter::initialize). The whole configuration was then not applied:
@@ -83,6 +84,7 @@ struct ConfigLoadTraceEntry
 	// Kind::Eval/InlineValue payload, or the parser error message.
 	std::wstring text;
 	bool error = false;
+	ConfigRefusal refusal = ConfigRefusal::Other;
 };
 
 // What one line of a configuration came to in a check load (EngineSetup::check).

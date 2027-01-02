@@ -287,6 +287,25 @@ TEST_CASE(CheckLoadTests, testEditorAndCheckLoadAgreeBeforeEveryLine)
 	compare("Channel: R\nMultiConvolution: Wet=0 3=1 flow-present.wav\nSpatialObjects: Layout 7.1.4\nChannel: ALL\n");
 }
 
+TEST_CASE(CheckLoadTests, testRefusalsAreIdentifiedWithoutReadingTheSentence)
+{
+	const auto path = writeConfig(harness, L"check-refusals.txt",
+		"If: nonsense(\nEndIf:\nCopy: R=Absent\nNewChannel: ALL\nStage: nowhere\nChannel:\n");
+	FilterEngine engine;
+	const auto check = checkLoad(engine, path);
+	const auto expect = [&](int line, ConfigRefusal code) {
+		harness.expect(std::any_of(check.entries.cbegin(), check.entries.cend(), [&](const auto& entry) {
+			return entry.line == line && entry.kind == ConfigLoadTraceEntry::Kind::ParseError
+				&& entry.refusal == code && !entry.text.empty();
+		}), "typed refusal on line " + std::to_string(line));
+	};
+	expect(1, ConfigRefusal::ConditionEvaluation);
+	expect(3, ConfigRefusal::UnknownCopySource);
+	expect(4, ConfigRefusal::InvalidChannelName);
+	expect(5, ConfigRefusal::UnknownStage);
+	expect(6, ConfigRefusal::Other);
+}
+
 TEST_CASE(CheckLoadTests, testVariablesWithoutAValueAreNamedOnce)
 {
 	const std::wstring path = writeConfig(harness, L"check-variables.txt",

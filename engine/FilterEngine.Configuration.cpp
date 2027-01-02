@@ -566,7 +566,6 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 			};
 
 			// Readers may normalize parameters in place before returning NotMine.
-			// Only the engine enforces gates and records skipped lines (audit #467 TD-45).
 			ConfigLine input{*this, path, key, value};
 			for (const ConfigCommand& command : commands)
 			{
@@ -592,9 +591,6 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 				}
 				catch (const exception& e)
 				{
-					// Stamped like reportParseError's log line, so an exception
-					// escaping a reader is as locatable as a parse error
-					// (audit #275 TD-03).
 					reportParseError(key, text::fromUtf8(e.what()));
 				}
 
@@ -609,7 +605,7 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 					continue;
 				}
 				if (outcome.kind == LineOutcome::Kind::Malformed)
-					reportParseError(key, outcome.reason);
+					reportParseError(key, outcome.reason, outcome.refusal);
 				else if (outcome.kind == LineOutcome::Kind::Produced)
 					addFilters(move(outcome.filters));
 				break;
@@ -626,7 +622,7 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 		}
 
 		for (const int line : load.gates.unclosedIfLines())
-			reportParseError(L"If", L"this If has no EndIf before the end of its file", line);
+			reportParseError(L"If", L"this If has no EndIf before the end of its file", ConfigRefusal::Other, line);
 	}
 	catch (...)
 	{
@@ -679,7 +675,7 @@ void FilterEngine::addFilters(FilterVector filters)
 	}
 }
 
-void FilterEngine::reportParseError(const wstring& command, const wstring& reason, int line)
+void FilterEngine::reportParseError(const wstring& command, const wstring& reason, ConfigRefusal refusal, int line)
 {
 	const int currentLine = load.traceLine;
 	if (line > 0)
@@ -691,6 +687,7 @@ void FilterEngine::reportParseError(const wstring& command, const wstring& reaso
 
 	ConfigLoadTraceEntry entry;
 	entry.kind = ConfigLoadTraceEntry::Kind::ParseError;
+	entry.refusal = refusal;
 	entry.error = true;
 	entry.text = reason;
 	traceLoadEvent(std::move(entry));

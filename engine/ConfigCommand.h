@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "IFilter.h"
+#include "ConfigLoadTrace.h"
 
 class FilterEngine;
 
@@ -58,6 +59,7 @@ struct LineOutcome
 	};
 
 	Kind kind = Kind::NotMine;
+	ConfigRefusal refusal = ConfigRefusal::Other;
 	std::wstring reason;
 	FilterVector filters;
 
@@ -66,25 +68,28 @@ struct LineOutcome
 		return {};
 	}
 
-	static LineOutcome consumed()
+	static LineOutcome consumed(ConfigRefusal refusal = ConfigRefusal::Other)
 	{
 		LineOutcome outcome;
 		outcome.kind = Kind::Consumed;
+		outcome.refusal = refusal;
 		return outcome;
 	}
 
-	static LineOutcome malformed(std::wstring reason)
+	static LineOutcome malformed(std::wstring reason, ConfigRefusal refusal = ConfigRefusal::Other)
 	{
 		LineOutcome outcome;
 		outcome.kind = Kind::Malformed;
+		outcome.refusal = refusal;
 		outcome.reason = std::move(reason);
 		return outcome;
 	}
 
-	static LineOutcome produced(FilterVector filters)
+	static LineOutcome produced(FilterVector filters, ConfigRefusal refusal = ConfigRefusal::Other)
 	{
 		LineOutcome outcome;
 		outcome.kind = Kind::Produced;
+		outcome.refusal = refusal;
 		outcome.filters = std::move(filters);
 		return outcome;
 	}

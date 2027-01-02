@@ -42,6 +42,7 @@ LineOutcome config::readIf(ConfigLine& line)
 
 	const wstring& expression = cmd.expression;
 	wstring malformedReason;
+	ConfigRefusal refusal = ConfigRefusal::Other;
 	auto traceBranch = [&](ConfigLoadTraceEntry::Kind kind,
 		ConfigLoadTraceEntry::Result result, bool active) {
 		ConfigLoadTraceEntry entry;
@@ -85,6 +86,7 @@ LineOutcome config::readIf(ConfigLine& line)
 			Logging::log(__FILE__, __LINE__, &engine, false, L"Error while evaluating %s(%s): unknown exception", commandName, expression.c_str());
 			malformedReason = L"condition could not be evaluated: unknown exception";
 		}
+		refusal = ConfigRefusal::ConditionEvaluation;
 		value = false;
 		traceBranch(ConfigLoadTraceEntry::Kind::Condition, ConfigLoadTraceEntry::Result::Error, false);
 		return false;
@@ -169,7 +171,7 @@ LineOutcome config::readIf(ConfigLine& line)
 	}
 
 	if (!malformedReason.empty())
-		return LineOutcome::malformed(std::move(malformedReason));
+		return LineOutcome::malformed(std::move(malformedReason), refusal);
 	return LineOutcome::consumed();
 }
 
