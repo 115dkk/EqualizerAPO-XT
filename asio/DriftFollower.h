@@ -233,6 +233,15 @@ namespace eapo::asio::wasapi
 		};
 
 		TakeAdjustment clockedTake(size_t pendingFrames, uint64_t nowNanos) noexcept;
+		double queueLevel(size_t pendingFrames, uint64_t nowNanos) const noexcept;
+		bool observePlaybackEvent(uint64_t nowNanos) noexcept;
+		TakeAdjustment preRoll(double level) noexcept;
+		TakeAdjustment settle(double level) noexcept;
+		TakeAdjustment follow(double level, bool stalled, double target, double band) noexcept;
+		TakeAdjustment followReserve(double mean) noexcept;
+		TakeAdjustment recover(double level, double target, double band) noexcept;
+		TakeAdjustment align(double mean, double target, double band) noexcept;
+		TakeAdjustment correctDrift(double band) noexcept;
 		void unplaced() noexcept;
 		ClockPair clocks_;
 		bool clocked_ = false;
@@ -293,8 +302,6 @@ namespace eapo::asio::wasapi
 		double recoverySum_ = 0.0;
 		unsigned watched_ = 0;          // takes of the quarter second being watched for a jump
 		double watchSum_ = 0.0;
-		double jumpMean_ = 0.0;         // the mean that showed a jump, which the level is aligned by
-		bool haveJumpMean_ = false;
 		uint64_t preRollCalls_ = 0;
 		unsigned landingHold_ = 0;      // pre-roll: silence still to hold in the event that lands on the target
 		bool landing_ = false;

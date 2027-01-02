@@ -147,7 +147,6 @@ namespace eapo::asio::wasapi
 		phase_ = Phase::Recovering;
 		recovered_ = 0;
 		recoverySum_ = 0.0;
-		haveJumpMean_ = false;
 	}
 
 	unsigned DriftFollower::holdFor(unsigned& remaining) const noexcept
@@ -382,6 +381,26 @@ namespace eapo::asio::wasapi
 			}
 			return clocked;
 		}
+
+		const double level = queueLevel(pendingFrames, nowNanos);
+		const bool stalled = observePlaybackEvent(nowNanos);
+		if (phase_ == Phase::PreRoll)
+			return preRoll(level);
+		if (phase_ == Phase::Settling)
+			return settle(level);
+
+		const double band = hysteresis();
+		// A jump is undone to the target, or with a reserve to the level before it.
+		const double target = reserve_ != 0 ? anchor_ : static_cast<double>(target_);
+		if (phase_ == Phase::Following)
+			return follow(level, stalled, target, band);
+		if (stalled)
+			startRecovering();
+		return recover(level, target, band);
+	}
+
+	double DriftFollower::queueLevel(size_t pendingFrames, uint64_t nowNanos) const noexcept
+	{
 		// The queue's own count moves in whole packets; the frames recorded
 		// since the last packet ended make the level a smooth measure.
 		double undelivered = 0.0;
@@ -390,9 +409,11 @@ namespace eapo::asio::wasapi
 			undelivered = static_cast<double>(nowNanos - lastPacketEndNanos_) * static_cast<double>(rate_) / 1e9;
 			undelivered = std::min(undelivered, 2.0 * static_cast<double>(maxPacket_));
 		}
-		const double level = static_cast<double>(pendingFrames) + undelivered;
-		TakeAdjustment adjustment;
+		return static_cast<double>(pendingFrames) + undelivered;
+	}
 
+	bool DriftFollower::observePlaybackEvent(uint64_t nowNanos) noexcept
+	{
 		// How far the playback events come off their period, until settled.
 		// One arrival bounds it: a single stall is not what every start
 		// should wait for. Once settled, an event that comes that late is a
@@ -400,26 +421,22 @@ namespace eapo::asio::wasapi
 		bool stalled = false;
 		if (nowNanos != lastEventNanos_ && rate_ != 0)
 		{
-			if (lastEventNanos_ != 0 && nowNanos > lastEventNanos_ && settled_)
+			if (lastEventNanos_ != 0 && nowNanos > lastEventNanos_)
 			{
 				const double spacing = static_cast<double>(nowNanos - lastEventNanos_) * static_cast<double>(rate_) / 1e9;
-				stalled = spacing > driftStallPeriods * static_cast<double>(devicePeriodFrames_);
-			}
-			else if (lastEventNanos_ != 0 && nowNanos > lastEventNanos_)
-			{
-				const double spacing = static_cast<double>(nowNanos - lastEventNanos_) * static_cast<double>(rate_) / 1e9;
-				// What a recorder that hands over in bursts delivered in
-				// one playback interval. The time before the first event
-				// and a stalled interval are not one: a stream that starts
-				// finds a tenth of a second waiting, and taking that for an
-				// arrival kept 8000 frames of input latency.
-				if (sinceEventFrames_ > maxPacket_ && spacing <= driftStallPeriods * static_cast<double>(devicePeriodFrames_))
-					maxPacket_ = sinceEventFrames_;
-				const double off = spacing > static_cast<double>(devicePeriodFrames_) ? spacing - static_cast<double>(devicePeriodFrames_)
-					: static_cast<double>(devicePeriodFrames_) - spacing;
-				const unsigned late = static_cast<unsigned>(std::min(off, static_cast<double>(maxPacket_)) + 0.5);
-				if (late > seenLateFrames_)
-					seenLateFrames_ = late;
+				if (settled_)
+					stalled = spacing > driftStallPeriods * static_cast<double>(devicePeriodFrames_);
+				else
+				{
+					// Neither the initial backlog nor a stalled interval is a burst:
+					// counting the former kept 8000 frames of input latency.
+					if (sinceEventFrames_ > maxPacket_ && spacing <= driftStallPeriods * static_cast<double>(devicePeriodFrames_))
+						maxPacket_ = sinceEventFrames_;
+					const double off = std::abs(spacing - static_cast<double>(devicePeriodFrames_));
+					const unsigned late = static_cast<unsigned>(std::min(off, static_cast<double>(maxPacket_)) + 0.5);
+					if (late > seenLateFrames_)
+						seenLateFrames_ = late;
+				}
 			}
 			lastEventNanos_ = nowNanos;
 		}
@@ -429,216 +446,193 @@ namespace eapo::asio::wasapi
 			lastTakeNanos_ = nowNanos;
 		}
 
-		if (phase_ == Phase::PreRoll)
-		{
-			// Silence until a packet has come and the queue holds the target,
-			// known from the largest packet so far. Counting calls from reset
-			// finds the first ASIO period of each playback event: every reset
-			// (createBuffers, a stream start, a rebridge after the serve loop)
-			// comes before an event's first period, and every event makes
-			// bridge_ calls.
-			const unsigned slot = static_cast<unsigned>(preRollCalls_ % bridge_);
-			preRollCalls_++;
-			raiseTarget();
-			if (landing_)
-			{
-				adjustment.hold = holdFor(landingHold_);
-				if (slot == bridge_ - 1)
-					startSettling();
-				return adjustment;
-			}
-			// What the event's first period sees when the periods of an event
-			// keep the target on average (the level falls by a period with
-			// each one taken).
-			const double aim = static_cast<double>(target_) + static_cast<double>(bridge_ - 1) * static_cast<double>(periodFrames_) / 2.0;
-			if (!havePacket_ || slot != 0 || level + static_cast<double>(devicePeriodFrames_) <= aim)
-			{
-				adjustment.hold = periodFrames_;
-				return adjustment;
-			}
-			if (level < aim)
-			{
-				// The landing: the next event would pass the aim, so this one
-				// holds just enough silence that the next one starts on it,
-				// and the follower starts at its target instead of trimming an
-				// overshoot of up to a device period frame by frame.
-				landingHold_ = static_cast<unsigned>(aim - level + 0.5);
-				adjustment.hold = holdFor(landingHold_);
-				if (bridge_ == 1)
-					startSettling();
-				else
-					landing_ = true;
-				return adjustment;
-			}
-			// Already past the aim (a queue that held more than the target
-			// when the first packet came): settling starts with this period,
-			// and the end of settling drops the excess.
-			startSettling();
-		}
+		return stalled;
+	}
 
-		if (phase_ == Phase::Settling)
+	TakeAdjustment DriftFollower::preRoll(double level) noexcept
+	{
+		TakeAdjustment adjustment;
+		// Each start or rebridge begins at the first ASIO slot of a playback event.
+		const unsigned slot = static_cast<unsigned>(preRollCalls_ % bridge_);
+		preRollCalls_++;
+		raiseTarget();
+		if (landing_)
 		{
-			calls_++;
-			settlingSum_ += level;
-			if (calls_ == 1)
-				smoothed_ = level;
-			else
-				smoothed_ += alpha_ * (level - smoothed_);
-			if (calls_ < settleCalls_)
-				return adjustment;
-
-			// The end of settling: the mean level seeds the average. The
-			// target is a device period and an arrival, which the queue must
-			// hold, and the margin. A start that keeps the least margin is
-			// safe, and one within an arrival above the target still has
-			// room: the follower keeps such a start where it is. Anything
-			// else is aligned once.
-			settled_ = true;
-			phase_ = Phase::Following;
-			raiseTarget();
-			const double mean = settlingSum_ / static_cast<double>(calls_);
-			smoothed_ = mean;
-			settledLevel_ = mean;
-			const double target = static_cast<double>(target_);
-			const double arrival = static_cast<double>(maxPacket_);
-			if (mean - target > arrival)
-			{
-				adjustment.drop = static_cast<unsigned>(mean - target + 0.5);
-				smoothed_ -= static_cast<double>(adjustment.drop);
-				dropped_ += adjustment.drop;
-			}
-			else if (mean < static_cast<double>(devicePeriodFrames_ + maxPacket_ + leastMargin() + reserve_))
-			{
-				alignmentHold_ = static_cast<unsigned>(target - mean + 0.5);
-				adjustment.hold = holdFor(alignmentHold_);
-				smoothed_ += static_cast<double>(adjustment.hold);
-				held_ += adjustment.hold;
-			}
-			else
-			{
-				// The host is told again only when the level it was told is
-				// clearly short of this one.
-				if (mean - target > arrival / 4.0)
-					targetRaised_ = true;
-				target_ = limited(static_cast<unsigned>(mean + 0.5));
-			}
-			anchor_ = smoothed_;
+			adjustment.hold = holdFor(landingHold_);
+			if (slot == bridge_ - 1)
+				startSettling();
 			return adjustment;
 		}
 
-		const double band = hysteresis();
-		// What a jump is undone to: the target, or with a reserve the level
-		// before the jump.
-		const double target = reserve_ != 0 ? anchor_ : static_cast<double>(target_);
-		if (phase_ == Phase::Following)
+		// The level falls by a period with each slot, so aim above the target
+		// in the first slot to keep the average at the target.
+		const double aim = static_cast<double>(target_) + static_cast<double>(bridge_ - 1) * static_cast<double>(periodFrames_) / 2.0;
+		if (!havePacket_ || slot != 0 || level + static_cast<double>(devicePeriodFrames_) <= aim)
 		{
+			adjustment.hold = periodFrames_;
+			return adjustment;
+		}
+		if (level < aim)
+		{
+			// Hold just enough silence to start the next event on target.
+			landingHold_ = static_cast<unsigned>(aim - level + 0.5);
+			adjustment.hold = holdFor(landingHold_);
+			if (bridge_ == 1)
+				startSettling();
+			else
+				landing_ = true;
+			return adjustment;
+		}
+		startSettling();
+		return settle(level);
+	}
+
+	TakeAdjustment DriftFollower::settle(double level) noexcept
+	{
+		TakeAdjustment adjustment;
+		calls_++;
+		settlingSum_ += level;
+		if (calls_ == 1)
+			smoothed_ = level;
+		else
 			smoothed_ += alpha_ * (level - smoothed_);
-			if (alignmentHold_ != 0)
-			{
-				adjustment.hold = holdFor(alignmentHold_);
-				smoothed_ += static_cast<double>(adjustment.hold);
-				held_ += adjustment.hold;
-				return adjustment;
-			}
-			// A jump no late event announced (the recorder lost a packet):
-			// drift is met a frame at a time as soon as the average leaves
-			// the band, so the level never strays a quarter of an arrival
-			// beyond it by drift. The average cannot show such a jump, because every
-			// frame corrected is taken off it; the plain mean of each
-			// quarter of a second can, and is then what the level is
-			// aligned by.
-			watched_++;
-			watchSum_ += level;
-			const double jump = band + std::max(static_cast<double>(maxPacket_) / 4.0, 16.0);
-			if (stalled)
-			{
-				startRecovering();
-			}
-			else if (watched_ >= recoveryCalls_)
-			{
-				const double mean = watchSum_ / static_cast<double>(watched_);
-				watched_ = 0;
-				watchSum_ = 0.0;
-				if (mean > target + jump || mean < target - jump)
-				{
-					phase_ = Phase::Recovering;
-					jumpMean_ = mean;
-					haveJumpMean_ = true;
-				}
-				else if (reserve_ != 0)
-				{
-					// The anchor follows the level as fast as drift can
-					// move it. At the end of the reserve the level goes
-					// back to the target, once.
-					anchor_ += std::clamp(mean - anchor_, -anchorStep_, anchorStep_);
-					const double off = anchor_ - static_cast<double>(target_);
-					if (off > static_cast<double>(reserve_))
-					{
-						adjustment.drop = static_cast<unsigned>(off + 0.5);
-						dropped_ += adjustment.drop;
-						realignedDropped_ += adjustment.drop;
-						realignments_++;
-						anchor_ = static_cast<double>(target_);
-						smoothed_ = anchor_;
-						return adjustment;
-					}
-					if (off < -static_cast<double>(reserve_))
-					{
-						alignmentHold_ = static_cast<unsigned>(-off + 0.5);
-						realignedHeld_ += alignmentHold_;
-						realignments_++;
-						anchor_ = static_cast<double>(target_);
-						adjustment.hold = holdFor(alignmentHold_);
-						smoothed_ += static_cast<double>(adjustment.hold);
-						held_ += adjustment.hold;
-						return adjustment;
-					}
-				}
-			}
-			// With a reserve drift is not met a frame at a time.
-			if (reserve_ != 0 && phase_ == Phase::Following)
-				return adjustment;
-		}
-		else if (stalled)
+		if (calls_ < settleCalls_)
+			return adjustment;
+
+		// A start that keeps the least margin and is at most one arrival
+		// above target is safe. Align any other start once.
+		settled_ = true;
+		phase_ = Phase::Following;
+		raiseTarget();
+		const double mean = settlingSum_ / static_cast<double>(calls_);
+		smoothed_ = mean;
+		settledLevel_ = mean;
+		const double target = static_cast<double>(target_);
+		const double arrival = static_cast<double>(maxPacket_);
+		if (mean - target > arrival)
 		{
-			// Another stall while the level is measured: measured anew.
+			adjustment.drop = static_cast<unsigned>(mean - target + 0.5);
+			smoothed_ -= static_cast<double>(adjustment.drop);
+			dropped_ += adjustment.drop;
+		}
+		else if (mean < static_cast<double>(devicePeriodFrames_ + maxPacket_ + leastMargin() + reserve_))
+		{
+			alignmentHold_ = static_cast<unsigned>(target - mean + 0.5);
+			adjustment.hold = holdFor(alignmentHold_);
+			smoothed_ += static_cast<double>(adjustment.hold);
+			held_ += adjustment.hold;
+		}
+		else
+		{
+			if (mean - target > arrival / 4.0)
+				targetRaised_ = true;
+			target_ = limited(static_cast<unsigned>(mean + 0.5));
+		}
+		anchor_ = smoothed_;
+		return adjustment;
+	}
+
+	TakeAdjustment DriftFollower::follow(double level, bool stalled, double target, double band) noexcept
+	{
+		smoothed_ += alpha_ * (level - smoothed_);
+		if (alignmentHold_ != 0)
+		{
+			TakeAdjustment adjustment;
+			adjustment.hold = holdFor(alignmentHold_);
+			smoothed_ += static_cast<double>(adjustment.hold);
+			held_ += adjustment.hold;
+			return adjustment;
+		}
+		// Each frame corrected is taken off the moving average. Only the
+		// uncorrected mean shows a jump when the recorder lost a packet.
+		watched_++;
+		watchSum_ += level;
+		if (stalled)
+		{
 			startRecovering();
+			return recover(level, target, band);
 		}
-		if (phase_ == Phase::Recovering)
+		if (watched_ >= recoveryCalls_)
 		{
-			double mean = jumpMean_;
-			if (!haveJumpMean_)
-			{
-				recovered_++;
-				recoverySum_ += level;
-				if (recovered_ < recoveryCalls_)
-					return adjustment;
-				mean = recoverySum_ / static_cast<double>(recovered_);
-			}
-			haveJumpMean_ = false;
+			const double mean = watchSum_ / static_cast<double>(watched_);
 			watched_ = 0;
 			watchSum_ = 0.0;
-			phase_ = Phase::Following;
-			smoothed_ = mean;
-			if (mean - target > band)
-			{
-				adjustment.drop = static_cast<unsigned>(mean - target + 0.5);
-				smoothed_ -= static_cast<double>(adjustment.drop);
-				dropped_ += adjustment.drop;
-				realignedDropped_ += adjustment.drop;
-				realignments_++;
-			}
-			else if (target - mean > band)
-			{
-				alignmentHold_ = static_cast<unsigned>(target - mean + 0.5);
-				realignedHeld_ += alignmentHold_;
-				realignments_++;
-				adjustment.hold = holdFor(alignmentHold_);
-				smoothed_ += static_cast<double>(adjustment.hold);
-				held_ += adjustment.hold;
-			}
-			return adjustment;
+			const double jump = band + std::max(static_cast<double>(maxPacket_) / 4.0, 16.0);
+			if (mean > target + jump || mean < target - jump)
+				return align(mean, target, band);
+			if (reserve_ != 0)
+				return followReserve(mean);
 		}
+		return reserve_ != 0 ? TakeAdjustment{} : correctDrift(band);
+	}
+
+	TakeAdjustment DriftFollower::followReserve(double mean) noexcept
+	{
+		// The anchor follows the level as fast as drift can move it.
+		anchor_ += std::clamp(mean - anchor_, -anchorStep_, anchorStep_);
+		const double off = anchor_ - static_cast<double>(target_);
+		TakeAdjustment adjustment;
+		if (off > static_cast<double>(reserve_))
+		{
+			adjustment.drop = static_cast<unsigned>(off + 0.5);
+			dropped_ += adjustment.drop;
+			realignedDropped_ += adjustment.drop;
+			realignments_++;
+			anchor_ = static_cast<double>(target_);
+			smoothed_ = anchor_;
+		}
+		else if (off < -static_cast<double>(reserve_))
+		{
+			alignmentHold_ = static_cast<unsigned>(-off + 0.5);
+			realignedHeld_ += alignmentHold_;
+			realignments_++;
+			anchor_ = static_cast<double>(target_);
+			adjustment.hold = holdFor(alignmentHold_);
+			smoothed_ += static_cast<double>(adjustment.hold);
+			held_ += adjustment.hold;
+		}
+		return adjustment;
+	}
+
+	TakeAdjustment DriftFollower::recover(double level, double target, double band) noexcept
+	{
+		recovered_++;
+		recoverySum_ += level;
+		if (recovered_ < recoveryCalls_)
+			return {};
+		return align(recoverySum_ / static_cast<double>(recovered_), target, band);
+	}
+
+	TakeAdjustment DriftFollower::align(double mean, double target, double band) noexcept
+	{
+		TakeAdjustment adjustment;
+		watched_ = 0;
+		watchSum_ = 0.0;
+		phase_ = Phase::Following;
+		smoothed_ = mean;
+		if (mean - target > band)
+		{
+			adjustment.drop = static_cast<unsigned>(mean - target + 0.5);
+			smoothed_ -= static_cast<double>(adjustment.drop);
+			dropped_ += adjustment.drop;
+			realignedDropped_ += adjustment.drop;
+			realignments_++;
+		}
+		else if (target - mean > band)
+		{
+			alignmentHold_ = static_cast<unsigned>(target - mean + 0.5);
+			realignedHeld_ += alignmentHold_;
+			realignments_++;
+			adjustment.hold = holdFor(alignmentHold_);
+			smoothed_ += static_cast<double>(adjustment.hold);
+			held_ += adjustment.hold;
+		}
+		return adjustment;
+	}
+
+	TakeAdjustment DriftFollower::correctDrift(double band) noexcept
+	{
+		TakeAdjustment adjustment;
 		if (smoothed_ > static_cast<double>(target_) + band)
 		{
 			smoothed_ -= 1.0;
