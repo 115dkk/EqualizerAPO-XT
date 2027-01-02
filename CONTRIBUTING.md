@@ -105,10 +105,16 @@ secrets.
 The option exists only on forks owned by a personal account; a fork owned by
 an organization cannot turn it on. Fork to a personal account where you can.
 
-If the option is off, or the fork cannot turn it on, the maintainer opens a new
-pull request carrying the contributor's commits, links it from the original
-pull request and closes the original. The contributor's changes still land on
-main with the new pull request.
+Fork `115dkk/EqualizerAPO-XT`, not the original project. A fork of another
+repository can still send a pull request, but GitHub has refused the
+maintainer's push to such a fork with the option on
+([#708](https://github.com/115dkk/EqualizerAPO-XT/pull/708)). If you already
+work in one, add `115dkk` under the fork's **Settings → Collaborators**.
+
+If the option is off, the fork cannot turn it on, or the push is refused, the
+maintainer opens a new pull request carrying the contributor's commits, links it
+from the original pull request and closes the original. The contributor's
+changes still land on main with the new pull request.
 
 ### Credit
 
