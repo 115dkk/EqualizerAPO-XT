@@ -191,9 +191,11 @@ TEST_CASE(EditorLogicTests, testTheHookReturnsCancellationOnlyForDeclinedElevati
 		return Migration::launchHookAndWait(launcher, L"Editor.exe", {L"--veloapp-uninstall"}, {});
 	};
 	harness.expect(launchWith(ERROR_CANCELLED) == 1223 && !launcher.waited, "declined approval returns cancellation without waiting");
-	harness.expect(launchWith(ERROR_FILE_NOT_FOUND) == 1 && !launcher.waited, "another launch error returns ordinary failure");
+	harness.expect(launchWith(ERROR_FILE_NOT_FOUND) == HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND) && !launcher.waited,
+		"another launch error keeps Windows' reason, which is no exit code of the hook");
 	launcher.waitResult = WAIT_TIMEOUT;
-	harness.expect(launchWith(ERROR_SUCCESS) == 1 && launcher.waited && !launcher.read, "a timeout does not read a still-running child exit code");
+	harness.expect(launchWith(ERROR_SUCCESS) == HRESULT_FROM_WIN32(ERROR_TIMEOUT) && launcher.waited && !launcher.read,
+		"a timeout does not read a still-running child exit code");
 	harness.expect(launcher.arguments.find(L"--caller-") == std::wstring::npos, "uninstall forwards no migration values");
 }
 
@@ -385,19 +387,27 @@ TEST_CASE(EditorLogicTests, testLegacyMigrationHookUsesVerifiedCallerOrFallsBack
 	prepared.outcome = preparedOutcome;
 	expectTrue(preparedOutcome == L"volatile", QStringLiteral("prepare rescues volatile source unelevated"));
 	expectTrue(QFile::exists(root + QStringLiteral("/rescued.txt")), QStringLiteral("volatile file copied"));
-	expectFalse(QFile::exists(volatileRoot + QStringLiteral("/rescued.txt")),
-		QStringLiteral("committed volatile original removed"));
-	expectFalse(QDir(volatileRoot).exists(), QStringLiteral("emptied volatile config root removed"));
+	// The approval may still be declined; Windows audio then goes on reading here (#716).
+	Migration::removeMigratedOriginals(temp.path().toStdWString(), prepared, registry);
+	expectTrue(QFile::exists(volatileRoot + QStringLiteral("/rescued.txt")),
+		QStringLiteral("the original stays while HKLM names its folder"));
 	expectTrue(registry.readValue(APP_REGPATH, L"ConfigPath") == QDir::toNativeSeparators(volatileRoot).toStdWString(),
 		QStringLiteral("copy does not write HKLM"));
 	const auto parsedDetails = Migration::parseHandoff({L"--caller-localappdata", nativeCaller,
 		L"--caller-migration-outcome", prepared.outcome, L"--caller-migrated-from", prepared.migratedFrom,
 		L"--caller-migrated-files", prepared.migratedFiles});
 	Migration::recordPreparedHookStep(parsedDetails, registry, &table);
+	expectTrue(registry.readValue(APP_REGPATH, L"ConfigPath") == QDir::toNativeSeparators(root).toStdWString(),
+		QStringLiteral("the prepared folder is published"));
+	Migration::removeMigratedOriginals(temp.path().toStdWString(), prepared, registry);
+	expectFalse(QFile::exists(volatileRoot + QStringLiteral("/rescued.txt")),
+		QStringLiteral("the published original is removed"));
+	expectFalse(QDir(volatileRoot).exists(), QStringLiteral("emptied volatile config root removed"));
+	expectTrue(QFile::exists(root + QStringLiteral("/rescued.txt")), QStringLiteral("the copy stays"));
 	test::FakeRegistry fallbackRegistry;
 	fallbackRegistry.seedKey(APP_REGPATH);
 	fallbackRegistry.seedString(APP_REGPATH, L"ConfigPath", QDir::toNativeSeparators(volatileRoot).toStdWString());
-	// The prepared migration moved its source. Recreate the same source path so
+	// The published migration removed its source. Recreate the same source path so
 	// the independent elevated fallback exercises the same migration action.
 	requireTrue(QDir().mkpath(volatileRoot), QStringLiteral("fallback volatile source recreated"));
 	{

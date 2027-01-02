@@ -24,6 +24,7 @@ public:
 	ConvolutionCardEditor(FilterTable* filterTable, const QString& path, QWidget* parent = nullptr);
 
 	void store(QString& command, QString& parameters) override;
+	void setDeviceSampleRate(unsigned sampleRate) override;
 
 private:
 	ConvolutionReadout impulse;

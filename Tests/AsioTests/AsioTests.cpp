@@ -2765,6 +2765,63 @@ namespace
 
 	// ---- wrapper: data flow ----
 
+	// #696: a playback entry on an interface with 20 inputs had the driver fill
+	// all of them on every buffer switch, for nobody.
+	TEST_CASE(AsioTests, testAPlaybackEntryOpensOnlyTheInputsTheApplicationUses)
+	{
+		constexpr long frames = 64;
+		for (bool resampling : {false, true})
+		{
+			FakeAsioConfig config;
+			config.inputChannels = 4;
+			StreamOptions options;
+			options.processInput = false;
+			options.allowResampling = resampling;
+			ScriptedRig rig(manualRig, config, options, asiotest::HostStub::Options());
+			harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize a playback entry");
+			if (resampling)
+				harness.requireEqual(rig.wrapper->setSampleRate(44100.0), ASE_OK, "the application runs at another rate");
+
+			rig.host->openChannelList({}, {1});
+			harness.requireEqual(rig.host->createBuffers(rig.wrapper, frames), ASE_OK, "open one output and no input");
+			harness.expectEqual(rig.counters().lastChannelCount, 2L, "the driver is asked for both outputs and no input");
+			harness.requireEqual(rig.wrapper->start(), ASE_OK, "start without inputs");
+			harness.requireEqual(rig.control()->pump(8), S_OK, "run without inputs");
+			harness.expect(rig.host->switches() > 0, "the application plays");
+			harness.requireEqual(rig.wrapper->stop(), ASE_OK, "stop without inputs");
+			harness.requireEqual(rig.wrapper->disposeBuffers(), ASE_OK, "dispose without inputs");
+
+			rig.host->openChannelList({2}, {0});
+			harness.requireEqual(rig.host->createBuffers(rig.wrapper, frames), ASE_OK, "open one of four inputs");
+			harness.expectEqual(rig.counters().lastChannelCount, 3L, "only the input in use is opened beside the outputs");
+			harness.requireEqual(rig.wrapper->start(), ASE_OK, "start with one input");
+			harness.requireEqual(rig.control()->pump(8), S_OK, "run with one input");
+			harness.requireEqual(rig.wrapper->stop(), ASE_OK, "stop with one input");
+			const std::vector<unsigned char>& heard = rig.host->inputRecord(0);
+			harness.expect(std::any_of(heard.begin(), heard.end(), [](unsigned char byte) {return byte != 0;}), "the input in use carries the device's sound");
+			if (!resampling)
+				expectExactBytes(heard, supplied(rig.control(), 2), "and it is the third input's");
+			harness.requireEqual(rig.wrapper->disposeBuffers(), ASE_OK, "dispose with one input");
+		}
+
+		FakeAsioConfig capture;
+		capture.inputChannels = 3;
+		capture.outputChannels = 0;
+		StreamOptions pairs;
+		pairs.processInput = false;
+		pairs.loopbackChannels = 1;
+		ScriptedRig rig(manualRig, capture, pairs, asiotest::HostStub::Options());
+		harness.requireEqual(rig.wrapper->init(nullptr), ASIOTrue, "initialize a capture-only device");
+		rig.host->openChannelList({3}, {0});
+		harness.requireEqual(rig.host->createBuffers(rig.wrapper, frames), ASE_OK, "open only the loopback pair");
+		harness.expectEqual(rig.counters().lastChannelCount, 1L, "one channel is opened for the device's buffer switch");
+		harness.requireEqual(rig.wrapper->start(), ASE_OK, "start the pair");
+		harness.requireEqual(rig.control()->pump(4), S_OK, "run the pair");
+		harness.expectEqual(rig.host->switches(), 4ul, "the pair runs on the device's buffer switch");
+		harness.requireEqual(rig.wrapper->stop(), ASE_OK, "stop the pair");
+		harness.requireEqual(rig.wrapper->disposeBuffers(), ASE_OK, "dispose the pair");
+	}
+
 	TEST_CASE(AsioTests, testLoopbackPairsFollowAllOtherChannels)
 	{
 		for (unsigned mode : {eapo::asio::loopbackNone, eapo::asio::loopbackBeforeConfig})

@@ -13,6 +13,10 @@
 #include <span>
 #include <stdexcept>
 
+#include "hwy/highway.h"
+
+namespace hn = hwy::HWY_NAMESPACE;
+
 namespace eapo::asio
 {
 	namespace
@@ -72,6 +76,30 @@ namespace eapo::asio
 			double sums[4] = {};
 			for (uint32_t index = 0; index < count; index++)
 				sums[index & 3u] += values[index];
+			return (sums[0] + sums[1]) + (sums[2] + sums[3]);
+		}
+
+		// Four fixed partial sums, two to a vector, whatever vector width the
+		// build targets. Their fixed reduction order makes every output bit
+		// identical regardless of how the input is divided into blocks, and
+		// matches fixedDotSum.
+		double fixedDot(std::span<const double> coefficients, std::span<const double> history) noexcept
+		{
+			const hn::Full128<double> d;
+			const size_t count = (std::min)(coefficients.size(), history.size());
+			auto low = hn::Zero(d);
+			auto high = hn::Zero(d);
+			size_t index = 0;
+			for (; count - index >= 4; index += 4)
+			{
+				low = hn::Add(low, hn::Mul(hn::LoadU(d, coefficients.data() + index), hn::LoadU(d, history.data() + index)));
+				high = hn::Add(high, hn::Mul(hn::LoadU(d, coefficients.data() + index + 2), hn::LoadU(d, history.data() + index + 2)));
+			}
+			double sums[4];
+			hn::StoreU(low, d, sums);
+			hn::StoreU(high, d, sums + 2);
+			for (; index < count; index++)
+				sums[index & 3u] += coefficients[index] * history[index];
 			return (sums[0] + sums[1]) + (sums[2] + sums[3]);
 		}
 	}
@@ -210,6 +238,10 @@ namespace eapo::asio
 		const uint32_t outputFrames = outputFramesFor(inputFrames);
 		const size_t carried = taps_ - 1u;
 		const size_t stride = carried + maxInputFrames_;
+		// In range below: outputFramesFor() stops at the last frame whose phase
+		// and taps lie inside what prepare() sized for this block.
+		const std::span<const double> coefficients(coefficients_);
+		const std::span<const double> history(history_);
 		for (uint32_t channel = 0; channel < channels_; channel++)
 		{
 			const size_t historyOffset = static_cast<size_t>(channel) * stride;
@@ -227,15 +259,8 @@ namespace eapo::asio
 					const uint64_t framePosition = position_ + static_cast<uint64_t>(frame) * down_;
 					const size_t inputFrame = static_cast<size_t>(framePosition / up_);
 					const uint32_t phase = static_cast<uint32_t>(framePosition % up_);
-					const size_t sampleOffset = historyOffset + inputFrame;
-					const size_t coefficientOffset = static_cast<size_t>(phase) * taps_;
-					double sums[4] = {};
-					// Four fixed partial sums expose instruction-level parallelism without
-					// /fp:fast. Their fixed reduction order also makes every output bit
-					// identical regardless of how the input is divided into blocks.
-					for (uint32_t tap = 0; tap < taps_; tap++)
-						sums[tap & 3u] += coefficients_[coefficientOffset + tap] * history_[sampleOffset + tap];
-					outputPlane[frame] = (sums[0] + sums[1]) + (sums[2] + sums[3]);
+					outputPlane[frame] = fixedDot(coefficients.subspan(static_cast<size_t>(phase) * taps_, taps_),
+						history.subspan(historyOffset + inputFrame, taps_));
 				}
 			}
 

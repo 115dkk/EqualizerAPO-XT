@@ -19,7 +19,8 @@
 	the latency it reports.
 
 	The wrapper DLL links neither the engine nor its libraries, so this file
-	uses the standard library only and plain double arithmetic.
+	uses the standard library and Highway's headers, which need no library and
+	compile for the instruction set of whichever project includes them.
 */
 
 #pragma once

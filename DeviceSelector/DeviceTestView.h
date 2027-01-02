@@ -63,6 +63,8 @@ public:
 		int unchanged = 0; // the install step was refused
 		int attention = 0; // the APO works, with something missing
 		int unchecked = 0; // disabled, unplugged or unreachable
+		int asioInstalled = 0; // ASIO drivers this OK installed the APO on; not checked
+		int asioRemoved = 0;   // and those it took the APO off
 		bool checked = true; // false when nothing changed that needed a check
 	};
 
@@ -97,6 +99,8 @@ public:
 	};
 	// detail fills %1 where a sentence has one: the install mode's name.
 	static ProblemText describe(Problem problem, const QString& detail = QString());
+	// What the user does with an ASIO driver the APO is now installed on.
+	static ProblemText describeAsioEntry(const QString& entryName);
 
 	// One paragraph of the notes under the list.
 	struct Note
@@ -126,7 +130,8 @@ public:
 		Running,
 		Passed,
 		Problem,
-		Stopped
+		Stopped,
+		AsioInstalled
 	};
 	void loadPreview(Preview preview);
 

@@ -33,9 +33,14 @@ namespace eapo::asio
 
 	namespace StreamFacts
 	{
+		std::wstring rootKey()
+		{
+			return USER_REGPATH L"\\ASIO";
+		}
+
 		std::wstring key(const std::wstring& targetClsid)
 		{
-			return std::wstring(USER_REGPATH) + L"\\ASIO\\" + targetClsid;
+			return rootKey() + L"\\" + targetClsid;
 		}
 
 		void write(IRegistry& registry, const StreamFormat& format)

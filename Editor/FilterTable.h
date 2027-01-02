@@ -101,6 +101,9 @@ public:
 	~FilterTable();
 	void initialize(QScrollArea* scrollArea, const QList<std::shared_ptr<AbstractAPOInfo>>& outputDevices, const QList<std::shared_ptr<AbstractAPOInfo>>& inputDevices);
 	void updateDeviceAndChannelMask(std::shared_ptr<AbstractAPOInfo> selectedDevice, int selectedChannelMask);
+	// The selected device as it is after its sample rate changed. The rows stay,
+	// and with them an open panel or a half-typed value.
+	void updateDeviceSampleRate(std::shared_ptr<AbstractAPOInfo> sameDevice);
 	void updateGuis();
 	// Tear down every row widget (and its filter GUI) without rebuilding. Used
 	// before a global stylesheet swap on skin change: qApp->setStyleSheet

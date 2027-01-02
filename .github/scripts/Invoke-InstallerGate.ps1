@@ -27,11 +27,17 @@
       fresh    Run the new Setup.exe on the now clean machine:
                --veloapp-install of the new version. Checked, self-tested and
                removed again.
+      user     The same Setup.exe started without administrator rights, as
+               most people start it. Its hook registers nothing; the Editor's
+               first start does that after Windows asks for approval, which a
+               runner gives without a prompt. Checked, self-tested and
+               removed again.
 
     "Installed" means: Update.exe and current\ exist, current\ carries the
     files named in the plan, the APO's COM class points at the installed
-    EqualizerAPO.dll, and HKLM\SOFTWARE\EqualizerAPO names an existing install
-    folder and an existing config folder with a config.txt.
+    EqualizerAPO.dll, HKLM\SOFTWARE\EqualizerAPO names an existing install
+    folder and an existing config folder with a config.txt, and Windows audio
+    (LOCAL SERVICE) may read the engine and that configuration.
 
     The runner must be elevated (GitHub's Windows runners are): the hooks
     write HKLM and restart the audio service. Never run this on a machine
@@ -67,7 +73,7 @@ $packId = Get-VelopackPackId -Channel $Channel
 $contract = Get-ApoEndpointContract
 $rounds = @()
 if (-not $SkipUpdateRound) { $rounds += "update", "selftest", "remove" }
-$rounds += "fresh", "selftest", "remove"
+$rounds += "fresh", "selftest", "remove", "user", "selftest", "remove"
 
 $plan = [pscustomobject]@{
     Channel       = $Channel
@@ -91,12 +97,10 @@ $plan = [pscustomobject]@{
 }
 if ($PlanOnly) { return $plan }
 
-# The hooks' elevated relaunch (relaunchElevatedAndWait in Editor/main.cpp) runs
-# in no check: this script starts the hooks from a process that is already
-# elevated (TECH_DEBT_AUDIT TD-04). Whether a runner could start one without
-# elevation depends on its UAC settings and on the token this job has, which
-# nobody had written down. They are printed here, read-only, so that the next
-# attempt starts from facts.
+# The user round depends on the runner's UAC settings: EnableLUA=1 gives this
+# account a token without administrator rights beside the one this job has, and
+# ConsentPromptBehaviorAdmin=0 approves an elevation without asking. Printed so
+# that a round that fails after an image change says why.
 try {
     $uacPolicy = Get-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" -ErrorAction Stop
     $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
@@ -116,9 +120,46 @@ function Get-AudioServiceState {
     return "Absent"
 }
 
+# Runs a program with this account's token without administrator rights, which
+# only the task scheduler hands out from here, and waits for its exit code.
+function Invoke-AsOrdinaryUser([string] $label, [string] $file, [string[]] $arguments, [int] $timeoutSeconds) {
+    Write-Host "[$label] as an ordinary user: $file $($arguments -join ' ')"
+    $name = "EqualizerAPO-XT-installer-gate"
+    $action = New-ScheduledTaskAction -Execute $file -Argument ($arguments -join ' ') -WorkingDirectory (Split-Path $file -Parent)
+    $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
+    Register-ScheduledTask -TaskName $name -Action $action -Principal $principal -Force | Out-Null
+    try {
+        Start-ScheduledTask -TaskName $name
+        # SCHED_S_TASK_RUNNING and SCHED_S_TASK_HAS_NOT_RUN stand in for the
+        # exit code until there is one.
+        $pending = 0x41301, 0x41303
+        $deadline = (Get-Date).AddSeconds($timeoutSeconds)
+        do {
+            Start-Sleep -Seconds 1
+            $result = (Get-ScheduledTaskInfo -TaskName $name).LastTaskResult
+        } while ($result -in $pending -and (Get-Date) -lt $deadline)
+        if ($result -in $pending) {
+            Stop-ScheduledTask -TaskName $name
+            throw "[$label] $(Split-Path $file -Leaf) did not finish within $timeoutSeconds s"
+        }
+        if ($result -ne 0) { throw "[$label] $(Split-Path $file -Leaf) exited with $result" }
+    } finally {
+        Unregister-ScheduledTask -TaskName $name -Confirm:$false
+    }
+}
+
 function Get-RegisteredServer([string] $classKey) {
     if (-not (Test-Path -LiteralPath $classKey)) { return $null }
     return (Get-Item -LiteralPath $classKey).GetValue("")
+}
+
+function Test-EngineMayRead([string] $path) {
+    $read = [System.Security.AccessControl.FileSystemRights]::Read
+    $rules = (Get-Acl -LiteralPath $path).GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])
+    return [bool]($rules | Where-Object {
+            $_.IdentityReference.Value -eq "S-1-5-19" -and "$($_.AccessControlType)" -eq "Allow" -and
+            ($_.FileSystemRights -band $read) -eq $read
+        })
 }
 
 # $files is the plan's list for the version under test. The previous release
@@ -148,6 +189,9 @@ function Assert-Installed([string] $label, [string[]] $files = $plan.RequiredFil
     }
     if (-not $app.ConfigPath -or -not (Test-Path -LiteralPath (Join-Path $app.ConfigPath "config.txt"))) {
         throw "[$label] ConfigPath '$($app.ConfigPath)' holds no config.txt"
+    }
+    foreach ($path in @($expectedServer, (Join-Path $app.ConfigPath "config.txt"))) {
+        if (-not (Test-EngineMayRead $path)) { throw "[$label] Windows audio (LOCAL SERVICE) may not read $path" }
     }
     Write-Host "[$label] installed: $current (InstallPath=$($app.InstallPath), ConfigPath=$($app.ConfigPath))"
 }
@@ -291,6 +335,17 @@ foreach ($round in $plan.Rounds) {
         }
         "fresh" {
             Invoke-Checked $label $plan.SetupPath @("--silent") $plan.TimeoutSeconds.Setup $null
+            Assert-Installed $label
+            Assert-AudioService $label
+        }
+        "user" {
+            Invoke-AsOrdinaryUser $label $plan.SetupPath @("--silent") $plan.TimeoutSeconds.Setup
+            foreach ($classKey in $plan.ClassKeys) {
+                # A registration here means Setup had administrator rights after
+                # all, and the round would prove nothing.
+                if (Test-Path -LiteralPath $classKey) { throw "[$label] Setup without administrator rights registered $classKey" }
+            }
+            Invoke-AsOrdinaryUser $label $editor @("--eapo-finish-install") $plan.TimeoutSeconds.Setup
             Assert-Installed $label
             Assert-AudioService $label
         }

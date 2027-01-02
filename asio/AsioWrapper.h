@@ -6,11 +6,11 @@
 	The ASIO wrapper: the driver a DAW loads. Toward the DAW it is an IASIO;
 	behind it sits the real hardware driver (the target) and, at the processor
 	seam, whatever transforms the audio (docs/architecture/asio-host-study.md,
-	section 10). The wrapper owns the DAW-facing buffers, opens every physical
-	channel of the target so the engine sees the whole device, converts
-	between the target buffers, the processor's double planes and the
-	application buffers at its edge, and forwards every IASIO call it has no
-	opinion about.
+	section 10). The wrapper owns the DAW-facing buffers, opens every output
+	of the target, and every input too when the entry processes them, so the
+	engine sees the whole device. It converts between the target buffers, the
+	processor's double planes and the application buffers at its edge, and
+	forwards every IASIO call it has no opinion about.
 
 	State machine (DAW control thread):
 
@@ -129,7 +129,8 @@ namespace eapo::asio
 			bool input = false;
 			long index = 0;                   // channel number on the target
 			SampleCodec targetCodec;   // what the target's buffers hold
-			void* targetBuffers[2] = {nullptr, nullptr};
+			bool opened = false;              // asked of the target; see chooseTargetChannels
+			void* targetBuffers[2] = {nullptr, nullptr};   // nullptr while not opened
 		};
 
 		struct LoopbackPair
@@ -145,6 +146,9 @@ namespace eapo::asio
 		long onAsioMessage(long selector, long value, void* message, double* opt) noexcept override;
 
 		ASIOError prepareChannels(ASIOBufferInfo* bufferInfos, long numChannels, long bufferSize);
+		// Fills targetInfos_, in the order of channels_, with the channels the
+		// target is asked for.
+		void chooseTargetChannels() noexcept;
 		bool loopbackEnabled() const noexcept;
 		long firstPairInput(long inputs, long outputs) const noexcept;
 		template<class Visit> void forEachHostChannel(Visit&& visit) noexcept;
@@ -247,7 +251,7 @@ namespace eapo::asio
 		std::atomic<bool> processorGone_{false};
 
 		std::vector<Channel> channels_;   // every physical channel, inputs first
-		std::vector<ASIOBufferInfo> targetInfos_;
+		std::vector<ASIOBufferInfo> targetInfos_;   // the opened ones of channels_
 		std::vector<LoopbackPair> loopbackPairs_;       // no target or processor channels
 		std::vector<HostChannel> loopbackChannels_;     // one per physical output; only the application owns these
 		std::vector<double> loopbackSamples_;            // previous loopback block, one plane per output

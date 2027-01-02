@@ -18,17 +18,17 @@
 #include "DeviceTestDialog.h"
 #include "services/logging/Logging.h"
 
-namespace
+QString DeviceTestDialog::keyOf(const AbstractAPOInfo& info)
 {
-QString keyOf(const std::wstring& guid)
-{
-	return QString::fromStdWString(guid).toLower();
-}
+	const QString guid = QString::fromStdWString(info.getDeviceGuid()).toLower();
+	if (info.kind() != AbstractAPOInfo::Kind::Asio)
+		return guid;
+	return guid + (info.isInput() ? QStringLiteral("/capture") : QStringLiteral("/playback"));
 }
 
 DeviceTestDialog::DeviceTestDialog(const QVector<InstallFailure>& failures, const QVector<NewInstall>& installed,
-	bool runCheck, QWidget* parent)
-	: DeviceTestView(parent), failures(failures), installed(installed), checks(runCheck)
+	const QVector<AsioChange>& asioChanges, bool runCheck, QWidget* parent)
+	: DeviceTestView(parent), failures(failures), installed(installed), asioChanges(asioChanges), checks(runCheck)
 {
 	resize(620, 640);
 	connect(this, &DeviceTestView::stopRequested, this, &DeviceTestDialog::onStopRequested);
@@ -71,7 +71,7 @@ void DeviceTestDialog::begin(const QSet<QString>& reinstall)
 	// that could not be made; the device is still asked.
 	for (const std::shared_ptr<DeviceAPOInfo>& device : devices)
 	{
-		if (!reinstall.contains(keyOf(device->getDeviceGuid())))
+		if (!reinstall.contains(keyOf(*device)))
 			continue;
 		log(DeviceTestView::tr("Reinstalling %1 %2").arg(QString::fromStdWString(device->getConnectionName()),
 			QString::fromStdWString(device->getDeviceName())));
@@ -82,7 +82,7 @@ void DeviceTestDialog::begin(const QSet<QString>& reinstall)
 		if (!changed.error.empty() || changed.report.outcome == DeviceInstallReport::Outcome::Failed)
 		{
 			InstallFailure failure;
-			failure.guid = QString::fromStdWString(device->getDeviceGuid());
+			failure.guid = keyOf(*device);
 			failure.connection = QString::fromStdWString(device->getConnectionName());
 			failure.device = QString::fromStdWString(device->getDeviceName());
 			failure.input = device->isInput();
@@ -92,6 +92,7 @@ void DeviceTestDialog::begin(const QSet<QString>& reinstall)
 			failures.append(failure);
 		}
 	}
+	addAsioChanges();
 	addFailures();
 
 	QVector<Row> rows;
@@ -133,7 +134,7 @@ void DeviceTestDialog::addDevices(const std::vector<std::shared_ptr<AbstractAPOI
 			continue;
 
 		Entry entry;
-		entry.row.key = keyOf(device->getDeviceGuid());
+		entry.row.key = keyOf(*device);
 		entry.row.connection = QString::fromStdWString(device->getConnectionName());
 		entry.row.device = QString::fromStdWString(device->getDeviceName());
 		entry.row.input = device->isInput();
@@ -160,6 +161,38 @@ void DeviceTestDialog::addDevices(const std::vector<std::shared_ptr<AbstractAPOI
 			devices.append(device);
 		}
 
+		entryIndex.insert(entry.row.key, entries.size());
+		entries.append(entry);
+	}
+}
+
+void DeviceTestDialog::addAsioChanges()
+{
+	for (const AsioChange& change : asioChanges)
+	{
+		Entry entry;
+		entry.row.key = change.key;
+		entry.row.connection = change.connection;
+		entry.row.device = change.device;
+		entry.row.input = change.input;
+		entry.settled = true;
+		if (change.entryName.isEmpty())
+		{
+			entry.row.state = DeviceTestView::tr("The APO was removed");
+			entry.row.report = DeviceReport::Unchecked;
+		}
+		else
+		{
+			const ProblemText text = describeAsioEntry(change.entryName);
+			entry.row.state = text.row;
+			entry.row.report = DeviceReport::Alive;
+			// The two sides of one driver are one entry in the application's list.
+			const bool named = std::any_of(entries.begin(), entries.end(), [&change](const Entry& other) {
+				return other.asioNote && other.asioNote->subject == change.device;
+			});
+			if (!named)
+				entry.asioNote = Note{change.device, text, {}, DeviceReport::Alive};
+		}
 		entryIndex.insert(entry.row.key, entries.size());
 		entries.append(entry);
 	}
@@ -229,6 +262,8 @@ DeviceTestView::Tally DeviceTestDialog::tally() const
 	Tally result;
 	result.checked = checks;
 	result.unchanged = failureCount;
+	for (const AsioChange& change : asioChanges)
+		(change.entryName.isEmpty() ? result.asioRemoved : result.asioInstalled)++;
 	for (const Entry& entry : entries)
 	{
 		// Disabled, unplugged and unreachable devices have no answer to
@@ -270,6 +305,11 @@ void DeviceTestDialog::refresh()
 	{
 		if (entry.installNote)
 			notes.append(*entry.installNote);
+	}
+	for (const Entry& entry : entries)
+	{
+		if (entry.asioNote)
+			notes.append(*entry.asioNote);
 	}
 	for (DeviceReport report : order)
 	{
@@ -487,6 +527,8 @@ void DeviceTestDialog::onReinstallRequested()
 			installed.append(change);
 			continue;
 		}
+		// The failure note speaks for it now, not the entry to choose.
+		asioChanges.removeIf([&change](const AsioChange& listed) { return listed.key == change.guid; });
 		InstallFailure failure;
 		failure.guid = change.guid;
 		failure.connection = change.connection;
@@ -610,6 +652,7 @@ void DeviceTestDialog::showStopped(const QVector<QPair<QString, QString>>& undon
 				entry->row.report = DeviceReport::Unchecked;
 				entry->settled = true;
 				entry->problem.reset();
+				entry->asioNote.reset();
 				showRow(*entry);
 			}
 		}

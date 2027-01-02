@@ -306,6 +306,14 @@ DeviceTestView::ProblemText DeviceTestView::describe(Problem problem, const QStr
 	return {};
 }
 
+DeviceTestView::ProblemText DeviceTestView::describeAsioEntry(const QString& entryName)
+{
+	return {tr("The APO is installed"),
+		//: %1 is the name the entry has in an application's list of ASIO drivers, for example "ASIO Fireface USB (EQ APO XT)".
+		tr("Choose \"%1\" as the ASIO driver in your audio application. The EQ is applied only through this entry.").arg(entryName),
+		tr("If the application is already running, restart it.")};
+}
+
 void DeviceTestView::setNotes(const QVector<Note>& list)
 {
 	while (QLayoutItem* old = notesColumn->takeAt(0))
@@ -418,6 +426,16 @@ void DeviceTestView::setPhase(Phase phase, const Tally& tally)
 		{
 			state.tone = DeviceReport::Degraded;
 			state.title = tr("%n device(s) have something to look at. The APO works.", nullptr, tally.attention);
+		}
+		else if (tally.total == 0 && tally.unchecked == 0 && tally.asioInstalled > 0)
+		{
+			state.tone = DeviceReport::Alive;
+			state.title = tr("The APO is installed on the ASIO driver.");
+		}
+		else if (tally.total == 0 && tally.unchecked == 0 && tally.asioRemoved > 0)
+		{
+			state.tone = DeviceReport::Unchecked;
+			state.title = tr("The APO was removed from the ASIO driver.");
 		}
 		else if (tally.total == 0 && tally.unchecked == 0)
 		{
@@ -540,6 +558,18 @@ void DeviceTestView::loadPreview(Preview preview)
 		setNotes({{tr("Windows audio"), describe(Problem::AudioRestartFailed),
 			{QStringLiteral("Error while stopping service \"audiosrv\": Access is denied. (5)")}, DeviceReport::Dead}});
 		setReinstallOffered(true);
+		break;
+	}
+	case Preview::AsioInstalled:
+	{
+		const ProblemText text = describeAsioEntry(QStringLiteral("ASIO Fireface USB (EQ APO XT)"));
+		rows.append({QStringLiteral("a"), QStringLiteral("ASIO"), QStringLiteral("ASIO Fireface USB"), text.row, DeviceReport::Alive, false, false});
+		setRows(rows);
+		clearRecord();
+		tally.asioInstalled = 1;
+		tally.checked = false;
+		setPhase(Phase::Done, tally);
+		setNotes({{QStringLiteral("ASIO Fireface USB"), text, {}, DeviceReport::Alive}});
 		break;
 	}
 	}

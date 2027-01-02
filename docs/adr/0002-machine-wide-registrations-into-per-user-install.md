@@ -49,8 +49,8 @@ Velopack은 이 제품을 사용자별로 설치합니다. 설치 폴더는 설�
 ## 결정
 
 1번을 택합니다. 이 제품은 한 사람이 자기 PC에 설치해 쓰는 프로그램입니다. 기기 전체 등록은 그 사람이
-UAC 창에서 승인한 승격 프로세스만 만듭니다. 설치 훅은 `Editor/main.cpp`의 `relaunchElevatedAndWait`로
-승격하고, Device Selector는 `requireAdministrator`로 링크합니다.
+UAC 창에서 승인한 승격 프로세스만 만듭니다. 설치할 때는 Editor의 첫 실행이 `Editor/InstallCompletion.cpp`의
+`offer`로 승격하고, Device Selector는 `requireAdministrator`로 링크합니다.
 
 2번은 COM 서버 둘을 그대로 둔 채 다른 계정의 동작만 바꾸므로 택하지 않습니다. 3번은 설치 방식을
 바꾸는 별개의 작업입니다.
@@ -66,4 +66,8 @@ UAC 창에서 승인한 승격 프로세스만 만듭니다. 설치 훅은 `Edit
   불러오는 DLL, 다른 계정의 DAW가 불러오는 DLL, 다른 계정이 로그온할 때 시작되는 호스트, 관리자
   권한으로 시작되는 Device Selector가 있습니다. `ApoRegistration::install`의 주석은 이 폴더를 다른
   표준 사용자가 고칠 수 없다고 가정합니다.
+- 승격은 Velopack의 설치 훅 안에서 하지 않습니다. 훅에는 UI를 표시할 수 없고 30초가 지나면 Velopack이
+  훅을 끝내므로, 승인이 늦거나 거절되면 등록이 통째로 빠졌습니다(이슈 #716). 설치 파일 자체를 관리자
+  권한으로 실행하게 하는 방안은 택하지 않습니다. Velopack은 실행한 계정의 프로필에 설치하므로, 표준
+  사용자가 다른 관리자 계정으로 승인하면 그 관리자의 프로필에 설치됩니다.
 - 기기 단위 설치 방식(per-machine install)을 들이면 이 결정을 다시 검토합니다.

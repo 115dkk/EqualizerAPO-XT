@@ -35,6 +35,7 @@ public:
 		const QString& parseError, QWidget* parent = nullptr);
 
 	void store(QString& command, QString& parameters) override;
+	void setDeviceSampleRate(unsigned sampleRate) override;
 
 protected:
 	virtual void openFullEditor();

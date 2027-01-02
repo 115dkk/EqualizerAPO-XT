@@ -17,6 +17,16 @@ There is no hard-coded default update channel in `Editor/Editor.pro`: it defines
 
 APO installation and device registration run through the Velopack hooks the Editor handles (`--veloapp-install`, `--veloapp-updated`, etc.), which call `ApoRegistration`. The NSIS installer has been removed.
 
+## The administrator's half of an installation
+
+Velopack installs per user and needs no administrator rights. Registering the APO with Windows audio does, so an installation has two halves, and the second one does not fit into Velopack's install hook: [a hook may show no window and has 30 seconds](https://docs.velopack.io/integrating/hooks), after which Velopack ends it. The hook used to ask for approval anyway. Windows could show that prompt behind the setup window, and a user who answered late or declined was left with nothing registered: no `HKLM\SOFTWARE\EqualizerAPO`, no COM class, and a Device Selector that stopped at startup (issue #716).
+
+- A `--veloapp-install` hook without administrator rights does nothing and succeeds.
+- The Editor's first start finishes the installation (`Editor/InstallCompletion.h`). It says what Windows is about to ask, prepares the folders as the user who owns them, and runs `--veloapp-install` once more as administrator.
+- A later start asks again while `ApoRegistration::installUnfinished` finds a part missing: `InstallPath`, `ConfigPath`, the engine they point at, or Windows audio's access to it.
+- `Editor.exe --eapo-finish-install` does the same work without a window and returns the hook's exit code: an `ApoRegistration::Result`, or Windows' own error as an HRESULT. An unattended installation by an ordinary user needs it after `Setup.exe --silent`.
+- A Setup started as administrator still does everything in its hook. It is not the recommended way: Velopack installs into the profile of the account it runs as, which is another account's when a standard user approves with an administrator's password, and the Editor it opens afterwards runs as administrator too.
+
 Device Selector saves the original driver registry values to
 `%ProgramData%\EqualizerAPO-XT\Backups\backup_<device>_<connection>.reg`.
 Only Administrators and SYSTEM can write the backup folders; ordinary users

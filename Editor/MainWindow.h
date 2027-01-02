@@ -334,6 +334,10 @@ private:
 	QString downloadedUpdateMessage() const;
 	void restartWindowsAudio();
 #ifdef Q_OS_WIN
+	// An ASIO entry's rate and channel count are those of its last stream
+	// (asio/StreamFacts.h). Reads them again when a stream is recorded.
+	void watchAsioStreams();
+	void refreshAsioDevices();
 	// The convolution engine options in the Settings menu: the check marks show
 	// what the registry holds, and a change is one elevated run of this exe.
 	void refreshEngineOptions();

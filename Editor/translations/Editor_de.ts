@@ -2585,6 +2585,57 @@ Change the file permissions or copy the file to the config directory.</source>
     </message>
 </context>
 <context>
+    <name>InstallCompletion</name>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="68"/>
+        <source>EqualizerAPO.dll is missing from the installation folder. Run Setup again to restore it.</source>
+        <translation>EqualizerAPO.dll fehlt im Installationsordner. Führen Sie das Setup erneut aus, um die Datei wiederherzustellen.</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="70"/>
+        <source>The settings of Equalizer APO could not be written to the registry.</source>
+        <translation>Die Einstellungen von Equalizer APO konnten nicht in die Registrierung geschrieben werden.</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="73"/>
+        <source>An unexpected error occurred (0x%1).</source>
+        <translation>Ein unerwarteter Fehler ist aufgetreten (0x%1).</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="147"/>
+        <source>Finish the installation</source>
+        <translation>Installation abschließen</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="148"/>
+        <source>Equalizer APO still has to be registered with Windows audio. Press OK, then choose Yes when Windows asks whether to allow changes to your device.</source>
+        <translation>Equalizer APO muss noch bei Windows-Audio registriert werden. Klicken Sie auf OK und wählen Sie dann Ja, wenn Windows fragt, ob Änderungen an Ihrem Gerät zugelassen werden sollen.</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="168"/>
+        <source>The installation is not finished</source>
+        <translation>Die Installation ist nicht abgeschlossen</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="172"/>
+        <source>Windows did not get your approval, so Equalizer APO is not applied to any sound yet. Open the Configuration Editor again to finish the installation.</source>
+        <translation>Windows hat Ihre Zustimmung nicht erhalten, daher wird Equalizer APO noch auf keinen Ton angewendet. Öffnen Sie den Konfigurationseditor erneut, um die Installation abzuschließen.</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="182"/>
+        <source>Equalizer APO could not be registered with Windows audio, so it is not applied to any sound yet.
+
+Reason: %1
+
+Open the Configuration Editor again to retry. Details are in %2.</source>
+        <translation>Equalizer APO konnte nicht bei Windows-Audio registriert werden und wird daher noch auf keinen Ton angewendet.
+
+Grund: %1
+
+Öffnen Sie den Konfigurationseditor erneut, um es noch einmal zu versuchen. Einzelheiten stehen in %2.</translation>
+    </message>
+</context>
+<context>
     <name>LegacyMigration</name>
     <message>
         <location filename="../import/LegacyMigration.cpp" line="637"/>
@@ -3153,8 +3204,8 @@ Mit jedem erneuten Laden steigt der Speicherbedarf des Audiodienstes, bis der Di
     </message>
     <message>
         <location filename="../widgets/DeviceFormatBadgeState.cpp" line="28"/>
-        <source>The last ASIO stream on this interface ran at %0 Hz with %1 channels in this direction; the engine host processes it in a separate process.</source>
-        <translation>Der letzte ASIO-Stream auf dieser Schnittstelle lief in dieser Richtung mit %0 Hz und %1 Kanälen. Der Engine-Host verarbeitet ihn in einem separaten Prozess.</translation>
+        <source>The last ASIO stream on this interface ran at %0 Hz with %1 channels in this direction. If you have changed the interface since, the next playback through its EQ APO XT entry updates this.</source>
+        <translation>Der letzte ASIO-Stream auf dieser Schnittstelle lief in dieser Richtung mit %0 Hz und %1 Kanälen. Wenn Sie die Schnittstelle seitdem umgestellt haben, wird dies bei der nächsten Wiedergabe über ihren EQ-APO-XT-Eintrag aktualisiert.</translation>
     </message>
     <message>
         <location filename="../widgets/DeviceFormatBadgeState.cpp" line="34"/>

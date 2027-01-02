@@ -28,6 +28,7 @@ public:
 
 	void store(QString& command, QString& parameters) override;
 	void setChannelFlow(const ChannelFlowAtLine& flow) override;
+	void setDeviceSampleRate(unsigned deviceRate) override;
 
 private:
 	void changed();

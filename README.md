@@ -292,6 +292,8 @@ The recommended download is **EqualizerAPO-XT-Setup.exe**, an auto-detect instal
 
 Releases are not code-signed yet, so Windows Defender/SmartScreen can flag a fresh download as unknown (reports have used the generic `Trojan:Win32/Wacatac.B!ml` label - a reputation verdict on unsigned new files, not an actual analysis). Every asset can be checked against the release's `SHA256SUMS.txt`; the auto-detect installer does this automatically before anything runs.
 
+Start the installer normally, not with **Run as administrator**. Windows asks for administrator approval twice while you set the program up: once when the Editor opens for the first time and registers the APO with Windows audio, and once for the Device Selector, where you choose the devices. If you decline the first one, the Editor asks again the next time it starts. An installer started as administrator installs into the administrator account's own folder, which is the wrong place when you work in another account.
+
 After installation the app appears in the Start menu and in Apps & Features
 as **EQ APO XT** plus its instruction set: the baseline SSE2 build is just
 "EQ APO XT", the others are "EQ APO XT AVX", "EQ APO XT AVX2",

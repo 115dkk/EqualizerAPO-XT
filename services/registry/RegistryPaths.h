@@ -57,7 +57,9 @@ inline constexpr wchar_t engineHostAutoStartValueName[] = L"EqualizerAPOHost";
 // (audit #566 TD-47).
 inline std::optional<std::wstring> installedDirectory(const IRegistry& registry)
 {
-	if (!registry.valueExists(APP_REGPATH, installPathValueName))
+	// Without the administrator's half of an installation the key itself is
+	// missing, and valueExists throws for a missing key (#716).
+	if (!registry.keyExists(APP_REGPATH) || !registry.valueExists(APP_REGPATH, installPathValueName))
 		return std::nullopt;
 	return registry.readValue(APP_REGPATH, installPathValueName);
 }

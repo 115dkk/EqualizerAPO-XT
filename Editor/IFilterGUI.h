@@ -41,6 +41,10 @@ public:
 	// line does to the rows below is computed from the lines themselves.
 	virtual void setChannelFlow(const ChannelFlowAtLine& flow) {}
 
+	// The device the configuration is edited for now runs at this rate. An
+	// application reopening an ASIO entry changes it while the row stays.
+	virtual void setDeviceSampleRate(unsigned sampleRate) {}
+
 	virtual void store(QString& command, QString& parameters) = 0;
 
 	virtual void loadPreferences(const QVariantMap& prefs) {}

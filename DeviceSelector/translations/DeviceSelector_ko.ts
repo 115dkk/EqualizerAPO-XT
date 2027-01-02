@@ -1116,6 +1116,37 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
             <numerusform>장치 %n개에서 APO가 작동하지 않습니다.</numerusform>
         </translation>
     </message>
+    <message>
+        <location filename="../DeviceTestView.cpp" line="311"/>
+        <source>The APO is installed</source>
+        <translation>APO가 설치되었습니다</translation>
+    </message>
+    <message>
+        <location filename="../DeviceTestView.cpp" line="313"/>
+        <source>Choose &quot;%1&quot; as the ASIO driver in your audio application. The EQ is applied only through this entry.</source>
+        <extracomment>%1 is the name the entry has in an application&apos;s list of ASIO drivers, for example &quot;ASIO Fireface USB (EQ APO XT)&quot;.</extracomment>
+        <translation>오디오 앱에서 ASIO 드라이버로 &quot;%1&quot; 항목을 선택하십시오. EQ는 이 항목을 거친 소리에만 적용됩니다.</translation>
+    </message>
+    <message>
+        <location filename="../DeviceTestView.cpp" line="314"/>
+        <source>If the application is already running, restart it.</source>
+        <translation>앱이 이미 실행 중이면 다시 시작하십시오.</translation>
+    </message>
+    <message>
+        <location filename="../DeviceTestView.cpp" line="433"/>
+        <source>The APO is installed on the ASIO driver.</source>
+        <translation>ASIO 드라이버에 APO가 설치되었습니다.</translation>
+    </message>
+    <message>
+        <location filename="../DeviceTestView.cpp" line="438"/>
+        <source>The APO was removed from the ASIO driver.</source>
+        <translation>ASIO 드라이버에서 APO를 제거했습니다.</translation>
+    </message>
+    <message>
+        <location filename="../DeviceTestDialog.cpp" line="181"/>
+        <source>The APO was removed</source>
+        <translation>APO를 제거했습니다</translation>
+    </message>
 </context>
 <context>
     <name>TitleBar</name>

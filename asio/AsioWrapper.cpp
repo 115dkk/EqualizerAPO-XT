@@ -702,7 +702,7 @@ namespace eapo::asio
 		const bool silent = silenceWhileStale(formatStale_.load(std::memory_order_acquire));
 		for (const Channel& channel : channels_)
 		{
-			if (channel.input)
+			if (channel.input && channel.targetBuffers[index] != nullptr)
 			{
 				double* const plane = devicePlanes_[inputSlot].pointers[static_cast<size_t>(channel.index)];
 				if (silent)
@@ -823,7 +823,8 @@ namespace eapo::asio
 		try
 		{
 			channels_.assign(static_cast<size_t>(inputs + outputs), Channel());
-			targetInfos_.assign(channels_.size(), ASIOBufferInfo());
+			targetInfos_.clear();
+			targetInfos_.reserve(channels_.size());
 			loopbackPairs_.resize(options_.loopbackChannels);
 			if (loopbackEnabled())
 			{
@@ -863,11 +864,6 @@ namespace eapo::asio
 			channel.hostCodec = channel.targetCodec;
 			if (options_.float64Samples)
 				findSampleCodec(ASIOSTFloat64LSB, channel.hostCodec);
-
-			targetInfos_[i].isInput = info.isInput;
-			targetInfos_[i].channelNum = channel.index;
-			targetInfos_[i].buffers[0] = nullptr;
-			targetInfos_[i].buffers[1] = nullptr;
 		}
 		for (long output = 0; output < static_cast<long>(loopbackChannels_.size()); output++)
 			loopbackChannels_[static_cast<size_t>(output)].hostCodec = channels_[static_cast<size_t>(inputs + output)].hostCodec;
@@ -928,7 +924,30 @@ namespace eapo::asio
 			releaseChannels();
 			return ASE_NoMemory;
 		}
+		chooseTargetChannels();
 		return ASE_OK;
+	}
+
+	void AsioWrapper::chooseTargetChannels() noexcept
+	{
+		// A configuration can send sound to any output, so every output is
+		// opened. An input nobody reads costs the driver and the switch the same
+		// work as one in use (#696: 20 idle inputs on a playback entry).
+		for (Channel& channel : channels_)
+			channel.opened = !channel.input || options_.processInput || channel.hostInfo != nullptr;
+		// An application that opens only loopback pairs on a capture-only device
+		// still runs on that device's buffer switch.
+		if (std::none_of(channels_.begin(), channels_.end(), [](const Channel& channel) {return channel.opened;}))
+			channels_.front().opened = true;
+		for (const Channel& channel : channels_)
+		{
+			if (!channel.opened)
+				continue;
+			ASIOBufferInfo info = {};
+			info.isInput = channel.input ? ASIOTrue : ASIOFalse;
+			info.channelNum = channel.index;
+			targetInfos_.push_back(info);      // prepareChannels reserved one per channel
+		}
 	}
 
 	void AsioWrapper::captureLoopbackPairs(long index, bool silent) noexcept
@@ -1237,18 +1256,21 @@ namespace eapo::asio
 				deferBufferCleanup(true, closeProcessor);
 		};
 
-		for (size_t i = 0; i < channels_.size(); i++)
+		for (size_t target = 0; Channel& channel : channels_)
 		{
+			if (!channel.opened)
+				continue;
+			const ASIOBufferInfo& info = targetInfos_[target++];
 			// A wrapped driver can report success with a missing half; the bridge and
 			// loopback read both unconditionally (testMissingDriverBuffer, audit #711 TD-201).
-			if (!targetInfos_[i].buffers[0] || !targetInfos_[i].buffers[1])
+			if (!info.buffers[0] || !info.buffers[1])
 			{
 				unwind(false);
 				setError("The wrapped driver did not provide both buffers for every channel");
 				return ASE_HWMalfunction;
 			}
-			channels_[i].targetBuffers[0] = targetInfos_[i].buffers[0];
-			channels_[i].targetBuffers[1] = targetInfos_[i].buffers[1];
+			channel.targetBuffers[0] = info.buffers[0];
+			channel.targetBuffers[1] = info.buffers[1];
 		}
 		forEachHostChannel([](HostChannel& channel) {
 			if (channel.hostInfo != nullptr)

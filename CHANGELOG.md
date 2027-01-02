@@ -14,6 +14,39 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **An installation no longer stays half finished.** Setup used to ask for
+  administrator approval in a step that has 30 seconds and no window of its own.
+  If you answered later, declined, or never saw the prompt, the APO was not
+  registered with Windows audio, and the Device Selector then stopped at startup.
+  The Editor now asks when it first opens, says why, and asks again the next time
+  if the installation is still unfinished. If the registration fails, it shows the
+  reason. Start the installer normally; it does not need **Run as administrator**.
+  ([#716](https://github.com/115dkk/EqualizerAPO-XT/issues/716),
+  [#717](https://github.com/115dkk/EqualizerAPO-XT/pull/717))
+- **ASIO: converting the sample rate takes less than half the CPU time.** With the
+  application at 44.1 kHz and a 20-channel interface at 88.2 kHz, the entry's own
+  work in the application's process fell from 170 to 75 million cycles per second
+  of audio (SSE2 build, measured on the efficiency cores of a Core i5-12600KF with
+  a simulated driver). The sound is the same to the last bit.
+  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
+  [#717](https://github.com/115dkk/EqualizerAPO-XT/pull/717))
+- **ASIO: inputs nobody uses are no longer opened.** A playback entry asked the
+  driver for every input of the interface. It now opens the inputs the application
+  uses, and all of them only when the EQ is installed on the recording side.
+  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
+  [#717](https://github.com/115dkk/EqualizerAPO-XT/pull/717))
+- **The Editor follows an ASIO interface's sample rate.** It kept the rate it had
+  read at startup, so a convolution file for the new rate was shown as being
+  converted. The rate, the graph and the cards now change as soon as an
+  application plays through the entry again.
+  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
+  [#717](https://github.com/115dkk/EqualizerAPO-XT/pull/717))
+- **The Device Selector answers when only an ASIO driver was changed.** It used to
+  close without a word, which looked like a crash. It now says that the APO is
+  installed and which entry to choose in your application.
+  ([#696](https://github.com/115dkk/EqualizerAPO-XT/issues/696),
+  [#717](https://github.com/115dkk/EqualizerAPO-XT/pull/717))
+
 ## v2.121.2 — 2027-01-02
 
 - **v2.121.1 was not published; this release carries its changes.** Its

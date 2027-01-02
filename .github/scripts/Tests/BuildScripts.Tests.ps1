@@ -166,15 +166,15 @@ Describe "extracted build script decisions" {
         $project | Should -Match ([regex]::Escape("..\..\Qt\$($manifest.Shared.QtVersion)\msvc2022_64</QT_ROOT>"))
     }
 
-    It "plans the installer gate: update over the previous release, self-test, remove, fresh install, self-test, remove" {
+    It "plans the installer gate: update over the previous release, then a fresh install with and without administrator rights" {
         # TECH_DEBT_AUDIT TD-04 (audit #467): every Velopack hook runs on a
         # runner before a release is published.
         $script = Join-Path $PSScriptRoot "..\Invoke-InstallerGate.ps1"
         $plan = & $script -WorkspaceRoot $root -PackVersion 9.9.9 -Repository owner/repo -PlanOnly
         $plan.Channel | Should -Be "x64-avx2"
-        $plan.Rounds | Should -Be @("update", "selftest", "remove", "fresh", "selftest", "remove")
+        $plan.Rounds | Should -Be @("update", "selftest", "remove", "fresh", "selftest", "remove", "user", "selftest", "remove")
         (& $script -WorkspaceRoot $root -PackVersion 9.9.9 -Repository owner/repo -SkipUpdateRound -PlanOnly).Rounds |
-            Should -Be @("fresh", "selftest", "remove")
+            Should -Be @("fresh", "selftest", "remove", "user", "selftest", "remove")
 
         Import-Module (Join-Path $PSScriptRoot "..\ReleaseAssets.psm1") -Force
         $plan.SetupPath | Should -Be (Join-Path $root "velopack-output\x64-avx2\$(Get-SetupAssetName -Channel 'x64-avx2')")

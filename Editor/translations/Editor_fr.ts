@@ -2600,6 +2600,57 @@ Modifiez les autorisations du fichier ou copiez le fichier dans le répertoire d
     </message>
 </context>
 <context>
+    <name>InstallCompletion</name>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="68"/>
+        <source>EqualizerAPO.dll is missing from the installation folder. Run Setup again to restore it.</source>
+        <translation>EqualizerAPO.dll est absent du dossier d’installation. Relancez le programme d’installation pour le restaurer.</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="70"/>
+        <source>The settings of Equalizer APO could not be written to the registry.</source>
+        <translation>Les paramètres d’Equalizer APO n’ont pas pu être écrits dans le registre.</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="73"/>
+        <source>An unexpected error occurred (0x%1).</source>
+        <translation>Une erreur inattendue s’est produite (0x%1).</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="147"/>
+        <source>Finish the installation</source>
+        <translation>Terminer l’installation</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="148"/>
+        <source>Equalizer APO still has to be registered with Windows audio. Press OK, then choose Yes when Windows asks whether to allow changes to your device.</source>
+        <translation>Equalizer APO doit encore être enregistré auprès de l’audio Windows. Cliquez sur OK, puis choisissez Oui lorsque Windows demande s’il faut autoriser des modifications sur votre appareil.</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="168"/>
+        <source>The installation is not finished</source>
+        <translation>L’installation n’est pas terminée</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="172"/>
+        <source>Windows did not get your approval, so Equalizer APO is not applied to any sound yet. Open the Configuration Editor again to finish the installation.</source>
+        <translation>Windows n’a pas reçu votre accord : Equalizer APO n’est encore appliqué à aucun son. Rouvrez l’éditeur de configuration pour terminer l’installation.</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="182"/>
+        <source>Equalizer APO could not be registered with Windows audio, so it is not applied to any sound yet.
+
+Reason: %1
+
+Open the Configuration Editor again to retry. Details are in %2.</source>
+        <translation>Equalizer APO n’a pas pu être enregistré auprès de l’audio Windows et n’est encore appliqué à aucun son.
+
+Raison : %1
+
+Rouvrez l’éditeur de configuration pour réessayer. Les détails se trouvent dans %2.</translation>
+    </message>
+</context>
+<context>
     <name>LegacyMigration</name>
     <message>
         <location filename="../import/LegacyMigration.cpp" line="637"/>
@@ -3364,8 +3415,8 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
     </message>
     <message>
         <location filename="../widgets/DeviceFormatBadgeState.cpp" line="28"/>
-        <source>The last ASIO stream on this interface ran at %0 Hz with %1 channels in this direction; the engine host processes it in a separate process.</source>
-        <translation>Le dernier flux ASIO sur cette interface utilisait %0 Hz et %1 canaux dans ce sens. L’hôte du moteur le traite dans un processus séparé.</translation>
+        <source>The last ASIO stream on this interface ran at %0 Hz with %1 channels in this direction. If you have changed the interface since, the next playback through its EQ APO XT entry updates this.</source>
+        <translation>Le dernier flux ASIO sur cette interface utilisait %0 Hz et %1 canaux dans ce sens. Si vous avez modifié l’interface depuis, cette valeur sera mise à jour à la prochaine lecture via son entrée EQ APO XT.</translation>
     </message>
     <message>
         <location filename="../widgets/DeviceFormatBadgeState.cpp" line="34"/>

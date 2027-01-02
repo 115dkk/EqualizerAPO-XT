@@ -328,6 +328,7 @@ MainWindow::MainWindow(QDir configDir, UpdateSession* updateSession, QWidget* pa
 	loadPreferences();
 #ifdef Q_OS_WIN
 	watchForPendingUpdate();
+	watchAsioStreams();
 	// The menu shows the registry as it is each time it opens: the Device
 	// Selector of an older version, or another Editor, may have changed it.
 	ui->menuSettings->setToolTipsVisible(true);
