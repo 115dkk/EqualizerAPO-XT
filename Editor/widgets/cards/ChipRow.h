@@ -42,7 +42,8 @@ public:
 	QToolButton* chip(const QString& label, const QString& tip = QString()) const;
 	// An empty row for chips.
 	static QHBoxLayout* row();
-	// A caption in the active skin's register (ISkin::fieldCaption).
+	// A caption in the active skin's register (ISkin::fieldCaption), with the
+	// fieldCaption role the sheets dress it by.
 	QLabel* caption(const FieldCaptionText& name) const;
 	// A caption that shows text as it is.
 	QLabel* caption(const QString& text) const;

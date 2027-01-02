@@ -20,6 +20,7 @@ DitherCardEditor::DitherCardEditor(const QString& parameters, QWidget* parent)
 	: IFilterGUI(parent)
 {
 	setObjectName(QStringLiteral("DitherCardEditor"));
+	setProperty("cardRole", QStringLiteral("root"));
 	setAttribute(Qt::WA_StyledBackground, true);
 
 	model.load(parameters);

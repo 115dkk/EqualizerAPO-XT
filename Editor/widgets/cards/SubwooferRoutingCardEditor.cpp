@@ -111,6 +111,7 @@ SubwooferRoutingCardEditor::SubwooferRoutingCardEditor(
 	  deviceSampleRate(sampleRate)
 {
 	setObjectName(QStringLiteral("SubwooferRoutingCardEditor"));
+	setProperty("cardRole", QStringLiteral("root"));
 	setAttribute(Qt::WA_StyledBackground, true);
 
 	QHBoxLayout* layout = new QHBoxLayout(this);

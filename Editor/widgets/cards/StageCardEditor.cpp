@@ -28,6 +28,7 @@ StageCardEditor::StageCardEditor(const QString& parameters, QWidget* parent)
 	: IFilterGUI(parent)
 {
 	setObjectName(QStringLiteral("StageCardEditor"));
+	setProperty("cardRole", QStringLiteral("root"));
 	setAttribute(Qt::WA_StyledBackground, true);
 
 	model.load(parameters);
@@ -59,6 +60,7 @@ StageCardEditor::StageCardEditor(const QString& parameters, QWidget* parent)
 	};
 
 	QLabel* playbackCaption = rows.caption(tr("Playback"));
+	playbackCaption->setProperty("cardRole", QStringLiteral("laneCaption"));
 	QHBoxLayout* playbackLane = ChipRows::row();
 	playbackLane->addWidget(makeChip(QStringLiteral("pre-mix"), tr("Pre-mix"), QStringLiteral("pre"),
 		tr("Apply in each program's stream, before Windows mixes them")));
@@ -71,6 +73,7 @@ StageCardEditor::StageCardEditor(const QString& parameters, QWidget* parent)
 	rows.addRow(playbackCaption, playbackLane);
 
 	QLabel* recordingCaption = rows.caption(tr("Recording"));
+	recordingCaption->setProperty("cardRole", QStringLiteral("laneCaption"));
 	QHBoxLayout* recordingLane = ChipRows::row();
 	recordingLane->addWidget(makeChip(QStringLiteral("capture"), tr("Capture"), QStringLiteral("capture"),
 		tr("Apply to recording devices")));

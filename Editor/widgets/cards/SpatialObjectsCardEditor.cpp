@@ -43,6 +43,7 @@ SpatialObjectsCardEditor::SpatialObjectsCardEditor(FilterTable* table, const QSt
 	: IFilterGUI(parent)
 {
 	setObjectName(QStringLiteral("SpatialObjectsCardEditor"));
+	setProperty("cardRole", QStringLiteral("root"));
 	setAttribute(Qt::WA_StyledBackground, true);
 
 	model.load(parameters);

@@ -39,6 +39,7 @@ ConvolutionCardEditor::ConvolutionCardEditor(FilterTable* filterTable, const QSt
 	  reference(new FileReferenceController(ReferenceCardKind::Convolution, path, this))
 {
 	setObjectName(QStringLiteral("ConvolutionCardEditor"));
+	setProperty("cardRole", QStringLiteral("root"));
 	setAttribute(Qt::WA_StyledBackground, true);
 	reference->attach(filterTable != nullptr
 			? std::function<QString()>([filterTable]() { return filterTable->getConfigPath(); })

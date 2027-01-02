@@ -13,8 +13,8 @@
 
 	Nothing here is a new look. The fold button is the card header's own
 	(FilterCardIconButton with headerAction, "v" open and ">" folded), so a
-	section folds by the sign a card folds by, and the caption keeps the
-	object name each skin already dresses.
+	section folds by the sign a card folds by, and the caption has the role
+	of every field caption (fieldCaption).
 
 	Folding is a view state. It never changes the line: the head hides the
 	body it was given and shows the routing in the line's own grammar
@@ -44,8 +44,6 @@ class RoutingSectionHead : public QWidget
 	Q_OBJECT
 
 public:
-	// captionObjectName is the name the skins' sheets style the caption by
-	// (MultiConvolutionMappingCaption, SendFieldCaption).
 	RoutingSectionHead(const QString& caption, const QString& captionObjectName, QWidget* parent = nullptr);
 
 	// The widget the fold button folds away: the routing view, or the scroll

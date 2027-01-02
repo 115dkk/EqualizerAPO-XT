@@ -23,12 +23,13 @@
 
 namespace
 {
-// Every container of a card body has a name the sheets set transparent; an
-// unnamed one comes out as an opaque rectangle behind the chrome.
+// Every container of a card body has the role the sheets set transparent; one
+// without it comes out as an opaque rectangle behind the chrome.
 QWidget* makeBlock(QWidget* parent, const char* objectName, const char* parameter)
 {
 	QWidget* block = new QWidget(parent);
 	block->setObjectName(QLatin1String(objectName));
+	block->setProperty("cardRole", QStringLiteral("block"));
 	block->setProperty("parameter", QLatin1String(parameter));
 	return block;
 }
@@ -37,6 +38,7 @@ QLabel* makeCaption(QWidget* parent, const FieldCaptionText& text)
 {
 	QLabel* caption = new QLabel(SkinManager::instance()->fieldCaption(text), parent);
 	caption->setObjectName(QStringLiteral("EffectCardCaption"));
+	caption->setProperty("cardRole", QStringLiteral("valueCaption"));
 	return caption;
 }
 
@@ -99,6 +101,7 @@ EffectCardEditor::EffectCardEditor(const QString& command, const QString& parame
 	: IFilterGUI(parent), model(command, parameters)
 {
 	setObjectName(QStringLiteral("EffectCardEditor"));
+	setProperty("cardRole", QStringLiteral("root"));
 	setProperty("effect", model.effect());
 	setAttribute(Qt::WA_StyledBackground, true);
 

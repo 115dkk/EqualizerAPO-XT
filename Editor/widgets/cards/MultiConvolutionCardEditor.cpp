@@ -62,6 +62,7 @@ MultiConvolutionCardEditor::MultiConvolutionCardEditor(FilterTable* filterTable,
 	  mappings(mappings)
 {
 	setObjectName(QStringLiteral("MultiConvolutionCardEditor"));
+	setProperty("cardRole", QStringLiteral("root"));
 	setAttribute(Qt::WA_StyledBackground, true);
 	reference->attach(filterTable != nullptr
 			? std::function<QString()>([filterTable]() { return filterTable->getConfigPath(); })

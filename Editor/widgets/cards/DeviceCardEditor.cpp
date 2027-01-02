@@ -89,6 +89,7 @@ DeviceCardEditor::DeviceCardEditor(FilterTable* filterTable, const QString& para
 	: IFilterGUI(parent)
 {
 	setObjectName(QStringLiteral("DeviceCardEditor"));
+	setProperty("cardRole", QStringLiteral("root"));
 	setAttribute(Qt::WA_StyledBackground, true);
 
 	flow = new FlowLayout(this, 0, 6, 6);

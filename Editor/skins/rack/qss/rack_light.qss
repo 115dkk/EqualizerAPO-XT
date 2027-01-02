@@ -579,25 +579,18 @@ QToolButton#FilterCardIconButton:disabled {
 QLineEdit#FilterCardRawEditor { background: #E5E1D7; border: 1px solid @ACCENT@; border-radius: 2px; padding: 4px 8px; font-family: @MONO_STACK@; }
 QCheckBox#FilterCardEnabled { background: transparent; }
 
-QWidget#PreampCardEditor, QWidget#DelayCardEditor, QWidget#IncludeCardEditor,
-QWidget#PreampCardValueBlock, QWidget#DelayCardValueBlock,
-QWidget#IIRCardEditor, QWidget#IIRCardOrderBlock, QWidget#IIRCardCoefficientBlock,
-QWidget#AllPassCardEditor, QWidget#AllPassCardParamBlock, QWidget#AllPassCardValueBlock,
-QWidget#AllPassCardOrderBlock,
-QWidget#EffectCardEditor, QWidget#EffectCardParamBlock, QWidget#EffectCardValueBlock,
-QLabel#IIRCardCaption, QLabel#IIRCardCoefficientCaption,
-QLabel#AllPassCardCaption, QLabel#EffectCardCaption,
-QLabel#PreampCardCaption { background: transparent; border: 0; }
-QLabel#AllPassCardCaption, QLabel#EffectCardCaption,
-QLabel#PreampCardCaption {
+/* The parts every card is built from, by role (the cardRole property). A card
+   root paints its own ground (WA_StyledBackground) and a block is a plain
+   QWidget, so without this the global QWidget rule stamps a @BG@ patch under
+   them. A new card needs no rule here. */
+QWidget[cardRole="root"], QWidget[cardRole="block"] { background: transparent; border: 0; }
+QLabel[cardRole="valueCaption"] {
     color: @MUTED@; font-weight: 700;
     text-transform: uppercase; letter-spacing: 2px; font-size: 9pt;
 }
 /* A powered-down unit fades its engravings together, at the density of the
    mode selectors, and its segments go dim rather than turn to panel ink. */
-QFrame#FilterCardRow[filterEnabled="false"] QLabel#AllPassCardCaption,
-QFrame#FilterCardRow[filterEnabled="false"] QLabel#EffectCardCaption,
-QFrame#FilterCardRow[filterEnabled="false"] QLabel#PreampCardCaption { color: #A99F8E; }
+QFrame#FilterCardRow[filterEnabled="false"] QLabel[cardRole="valueCaption"] { color: #A99F8E; }
 /* Value readouts are LED display windows set into the plate: dark glass with
    lit green digits, even on the cream faceplate - as real hardware reads. */
 QLabel#EditableValue {
@@ -627,9 +620,7 @@ QWidget#AllPassCardOrderBlock QLabel#AllPassCardCaption { padding-top: 9px; }
    on the cream plate (bezel status lamp, engraved identity printing,
    stamped wireframe tags, LCD readout well); every container stays
    transparent so the metal shows through. */
-QWidget#ReferenceCardView, QWidget#RefCardContent,
-QWidget#ConvolutionCardEditor, QWidget#MultiConvolutionCardEditor,
-QWidget#VSTCardEditor, QWidget#RackRefLabelArea,
+QWidget#ReferenceCardView, QWidget#RefCardContent, QWidget#RackRefLabelArea,
 QWidget#RackRefCaptionRow { background: transparent; border: 0; }
 /* The inline path editor is the unit's programming LCD: dark glass with lit
    green segments even on the cream faceplate - displays never follow the
@@ -686,9 +677,7 @@ QToolButton#FilterCardIconButton[refActionRole="preset"]:disabled {
 /* MultiConvolution's channel-mapping strip: the caption is engraved plate
    printing (uppercase tracking like the other rack captions), the hint is
    quieter service text; the patch grid below paints itself. */
-QLabel#MultiConvolutionMappingCaption,
-QLabel#SendFieldCaption,
-QLabel#DitherFieldCaption, QLabel#SpatialFieldCaption {
+QLabel[cardRole="fieldCaption"] {
     color: @MUTED@;
     font-size: 8pt; font-weight: 700; letter-spacing: 2px;
     text-transform: uppercase;
@@ -843,12 +832,6 @@ QToolButton#TitleBarClose:pressed {
    label tape (no lamp - tape is not a control). Masters light the
    machine's only green (accent2): green = bus-wide, amber = one engaged
    position. The tape stays black on the cream plate (tape is tape). */
-
-/* The four card editors sit directly on the cream plate; the global
-   QWidget base coat must not slip an app-background patch under their
-   rects (the direct-painting law). */
-QWidget#DeviceCardEditor, QWidget#ChannelCardEditor,
-QWidget#StageCardEditor, QWidget#DitherCardEditor, QWidget#SpatialObjectsCardEditor, QWidget#CommentCardEditor { background: transparent; border: 0; }
 
 /* ── Device card: the OUTPUT ROUTING switch bank ─────────────────────────
    Raised machined caps with a white top bevel and engraved uppercase
@@ -1255,22 +1238,18 @@ QToolButton#StageChipUnknown {
 /* Lane legends and the chain arrow: printed faceplate lettering
    (PLAYBACK / RECORDING) - muted tracked caps; the arrow is the
    printed signal-flow marker between the two playback switches. */
-QLabel#StageLaneCaption {
+QLabel[cardRole="laneCaption"] {
     background: transparent; color: @MUTED@;
     font-size: 8pt; font-weight: 700;
     text-transform: uppercase; letter-spacing: 1px;
 }
 QLabel#StageChainArrow { background: transparent; color: @MUTED@; font-weight: 700; }
 /* Hilbert / Velvet cards: independent phase and sparse-FIR instruments. */
-QWidget#HilbertCardEditor, QWidget#HilbertModeBlock, QWidget#HilbertChannelRole,
-QWidget#HilbertChannelChips, QWidget#HilbertReadoutBlock,
-QWidget#VelvetCardEditor, QWidget#VelvetPrimaryRow, QWidget#VelvetValueBlock, QWidget#VelvetAdvancedPanel,
-QLabel#HilbertCaption, QLabel#HilbertReadout, QLabel#VelvetCaption,
-QLabel#CardValidationMessage {
+QLabel#HilbertReadout, QLabel#CardValidationMessage {
     background: transparent;
     border: 0;
 }
-QLabel#HilbertCaption, QLabel#VelvetCaption { color: @MUTED@; font-weight: 600; }
+QLabel[cardRole="plainCaption"] { color: @MUTED@; font-weight: 600; }
 QLabel#HilbertReadout {
     color: @TEXT@;
     font-family: @MONO_STACK@;

@@ -32,6 +32,7 @@ NewChannelCardEditor::NewChannelCardEditor(const QString& parameters, QWidget* p
 	: IFilterGUI(parent)
 {
 	setObjectName(QStringLiteral("NewChannelCardEditor"));
+	setProperty("cardRole", QStringLiteral("root"));
 	setAttribute(Qt::WA_StyledBackground, true);
 
 	QVBoxLayout* column = new QVBoxLayout(this);
