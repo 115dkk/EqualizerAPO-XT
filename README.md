@@ -14,35 +14,20 @@ The original fork goals are complete: the convolution tail bug is fixed, the eng
 
 Current work areas:
 
-1. Acting on findings from the biweekly automated code audit. The 2026-12-02
-   audit ([#566](https://github.com/115dkk/EqualizerAPO-XT/issues/566)) was
-   handled in four pull requests
-   ([#568](https://github.com/115dkk/EqualizerAPO-XT/pull/568),
-   [#569](https://github.com/115dkk/EqualizerAPO-XT/pull/569),
-   [#570](https://github.com/115dkk/EqualizerAPO-XT/pull/570),
-   [#571](https://github.com/115dkk/EqualizerAPO-XT/pull/571)): a device that
-   carries 24-bit samples in a 32-bit word plays at its proper level through an
-   endpoint's ASIO entry, a configuration that fails to load no longer
-   half-applies or goes empty, one module owns the order a VST panel is opened
-   in, and the Editor's offscreen checks share one harness that includes a
-   check that must fail. The maintainer's answers to the questions it left
-   open went in through [#584](https://github.com/115dkk/EqualizerAPO-XT/pull/584) and
-   [#585](https://github.com/115dkk/EqualizerAPO-XT/pull/585): an ASIO entry reports the configuration's delay to the
-   DAW, a WAV impulse response with an unknown data size loads, and a Send
-   card's channel board scrolls sideways when it is wider than the card. The
-   2026-10-15
-   audit ([#422](https://github.com/115dkk/EqualizerAPO-XT/issues/422)) was
-   handled in one pull request
-   ([#423](https://github.com/115dkk/EqualizerAPO-XT/pull/423)): compiler
-   warnings now fail the build, copies of the same rule scattered through the
-   engine, ASIO, VST and Editor code now live in one place each, and the rack
-   skin's three brushing recipes are now one. The stereo-read follow-up reduces
-   the SSE2 conversion from 217 ns to 120 ns for 480 frames on a local i5-12600KF.
-   ARM64 CI passed the new boundary tests and measured 141–142 ns, compared with
-   277 ns in an earlier CI run; this was not a controlled same-machine comparison. The matching DLL/PDB confirms native NEON
-   deinterleaving without the old stack-based lane assembly. Other SIMD variants
-   keep their existing read kernels
-   ([#425](https://github.com/115dkk/EqualizerAPO-XT/pull/425)).
+1. Acting on findings from the biweekly automated code audit. The 2026-12-17
+   audit ([#669](https://github.com/115dkk/EqualizerAPO-XT/issues/669)) was
+   handled in [#670](https://github.com/115dkk/EqualizerAPO-XT/pull/670) and
+   [#671](https://github.com/115dkk/EqualizerAPO-XT/pull/671): a VST3 plug-in
+   that crashes while it starts does not end the audio engine, and a
+   configuration file that cannot be read does not clear the running one. The
+   next audit ([#711](https://github.com/115dkk/EqualizerAPO-XT/issues/711)) is
+   being handled in
+   [#712](https://github.com/115dkk/EqualizerAPO-XT/pull/712), and findings that
+   can change a screen follow in a pull request of their own. A plug-in that
+   crashes while it closes does not end the engine either, and configuration
+   commands and the Editor's cards are each looked up in one table of
+   functions. The filter factories and the general-purpose helper classes are
+   gone.
 2. Refining the Editor skins from community feedback rounds. The five concrete
    skins now have guarded per-skin modules so visual work stays local while
    behavior remains shared. The latest pass gives a right-docked analysis graph
