@@ -41,7 +41,8 @@ namespace
 		const unsigned in = static_cast<unsigned>(source);
 		const unsigned out = static_cast<unsigned>(target);
 		const unsigned divisor = std::gcd(in, out);
-		if (out / divisor > 4096)
+		// The longer term sets the kernel length, including for downsampling.
+		if ((std::max)(in, out) / divisor > 4096)
 			return {};
 		return {out / divisor, in / divisor};
 	}
@@ -270,12 +271,16 @@ IrConversionResult convertIrRate(const Channels& channels, unsigned frames,
 	const Ratio ratio = rateRatio(sourceRate, targetRate);
 	if (!ratio.up || !frames || channels.empty())
 		return {};
+	// Only classification can tell whether the kernel tail and padding are needed.
+	const int64_t duration = (int64_t{frames} * ratio.up + ratio.down - 1) / ratio.down;
+	if (duration > maxFrames)
+		throw IrConversionTooLong(static_cast<uint64_t>(duration));
 	const Kernel kernel(ratio);
 	IrConversionResult result;
 	result.verdict = classify(channels, frames, kernel);
 	const int64_t delay = result.verdict.addedDelayFrames;
 	const bool minimumPhase = result.verdict.kind == IrConversionKind::MinimumPhase;
-	const int64_t length = minimumPhase ? (frames * kernel.up + kernel.down - 1) / kernel.down
+	const int64_t length = minimumPhase ? duration
 		: ((frames - 1) * kernel.up + kernel.centre) / kernel.down + 1 + delay;
 	if (length > maxFrames)
 		throw IrConversionTooLong(static_cast<uint64_t>(length));

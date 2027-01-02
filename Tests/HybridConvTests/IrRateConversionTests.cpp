@@ -53,6 +53,15 @@ namespace
 		harness.expectNear(std::accumulate(y.begin(), y.end(), 0.0), 1, 1e-6, "an impulse keeps unity DC gain");
 	}
 
+	TEST_CASE(IrRateConversionTests, bothTermsOfTheReducedRateRatioAreBounded)
+	{
+		const std::vector<Channel> input{impulse(64, 0)};
+		const auto converted = convertIrRate(input, 64, 768000, 44100);
+		harness.expect(converted.frames == 4 && converted.channels.size() == 1, "147/2560 converts a 768 kHz impulse");
+		harness.require(!irRateConversionSupported(4800012, 44100), "reject 525/57143 before building a kernel");
+		harness.expect(convertIrRate(input, 64, 4800012, 44100).channels.empty(), "unsupported downsampling produces no samples");
+	}
+
 	TEST_CASE(IrRateConversionTests, onlyDifferingWholeRatesWithAtMost4096PhasesConvert)
 	{
 		harness.expect(irRateConversionSupported(44100, 48000), "44.1 to 48");
