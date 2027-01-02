@@ -14,6 +14,27 @@ tags are clean `vX.Y.Z` names. Installers for every version are on the
 
 ## Unreleased
 
+- **Sounds that stand still keep their place when the configuration changes.**
+  Saving a change while spatial audio played moved every still sound to the
+  front, where it stayed until it moved again.
+  ([#713](https://github.com/115dkk/EqualizerAPO-XT/pull/713))
+- **The spatial audio card shows where a sound really comes from.** The dot of a
+  moving sound could stand away from the speaker that plays it. It now stands on
+  the same circle as the speakers, so you can see which one it is.
+  ([#713](https://github.com/115dkk/EqualizerAPO-XT/pull/713))
+- **You are told when a plug-in does not accept its saved settings.** The panel
+  of such a plug-in used to open with the defaults, and pressing OK replaced the
+  saved settings with them. The card now says so, and the saved settings stay
+  until you change something in the panel.
+  ([#713](https://github.com/115dkk/EqualizerAPO-XT/pull/713))
+- **The Editor no longer freezes over a long impulse response or a slow drive.**
+  Looking at the file held the window for up to 0.6 seconds, and the legacy view
+  waited until a sleeping drive had woken up.
+  ([#713](https://github.com/115dkk/EqualizerAPO-XT/pull/713))
+- **Pressing Enter in an unchanged field of the Loudness card no longer marks the
+  file as edited.**
+  ([#713](https://github.com/115dkk/EqualizerAPO-XT/pull/713))
+
 ## v2.121.1 — 2027-01-02
 
 - **A VST plug-in that crashes while it is being closed no longer takes the
