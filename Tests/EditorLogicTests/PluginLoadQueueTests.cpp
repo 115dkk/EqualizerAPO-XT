@@ -21,9 +21,14 @@ TEST_CASE(EditorLogicTests, editorRetriesModuleRefusalsButNotModuleFaults)
 {
 	test::checkModuleQuarantine(harness, L"Editor-", [](const std::wstring& bundle) {
 		const auto library = VSTPluginLibrary::getInstance(bundle);
-		PluginLoadQueue::enqueue(library, {{}, {}}, [](PluginLoadQueue::Result result) {
+		const auto refused = [](PluginLoadQueue::Result result) {
 			expectFalse(AbstractLibrary::succeeded(result.status), "the module cannot be loaded");
-		});
+		};
+		// One attempt answers every row that waits for it.
+		PluginLoadQueue::holdLoads();
+		PluginLoadQueue::enqueue(library, {{}, {}}, refused);
+		PluginLoadQueue::enqueue(library, {L"another state", {}}, refused);
+		PluginLoadQueue::releaseLoads();
 		requireTrue(PluginLoadQueue::waitForPendingLoads(20000), "the module request completed");
 	});
 }

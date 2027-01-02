@@ -45,13 +45,10 @@ struct Callback
 	std::function<void(PluginLoadQueue::Result)> deliver;
 };
 
-PluginLoadQueue::Result loadJudged(const std::wstring& path, const ConfigFileReference::Target& file,
+vst::PluginLoad loadJudged(const std::wstring& path, const ConfigFileReference::Target& file,
 	const vst::FaultKey::State& state)
 {
-	if (!file.refusal.empty())
-		return {};
-	auto load = vst::loadPlugin(path, file.path, state);
-	return {load.status, std::move(load.key)};
+	return file.refusal.empty() ? vst::loadPlugin(path, file.path, state) : vst::PluginLoad();
 }
 
 class Queue;
@@ -220,19 +217,25 @@ private:
 			const auto started = std::chrono::steady_clock::now();
 			// audit #669 TD-90: the file is judged once and stays pinned from the
 			// first quarantine check through LoadLibrary. Every row has its own
-			// state and gets its own answer; the rows after the first find the
-			// module loaded, the ones that came while it was loading included.
+			// state and gets its own answer, the ones that came while the module
+			// was loading included. A module that does not load is tried once.
 			std::optional<ConfigFileReference::Target> file;
+			std::optional<vst::PluginLoad> refused;
 			std::vector<PluginLoadQueue::Result> results;
 			while (const auto state = nextState(*request, results))
 			{
-				PluginLoadQueue::Result result;
+				if (refused)
+				{
+					results.push_back({refused->status, refused->key.withState(*state)});
+					continue;
+				}
+				vst::PluginLoad load;
 				try
 				{
 					CrashHandler::setBreadcrumb(L"loading plug-in " + path);
 					if (!file)
 						file = ConfigFileReference::library(L"", request->library->getLibPath(), L"");
-					result = loadJudged(request->library->getLibPath(), *file, *state);
+					load = loadJudged(request->library->getLibPath(), *file, *state);
 				}
 				catch (...)
 				{
@@ -242,9 +245,11 @@ private:
 				{
 					const long long elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
 						std::chrono::steady_clock::now() - started).count();
-					LogFStatic(L"Plug-in library %s loaded in %lld ms, result %d", path.c_str(), elapsedMs, static_cast<int>(result.status));
+					LogFStatic(L"Plug-in library %s loaded in %lld ms, result %d", path.c_str(), elapsedMs, static_cast<int>(load.status));
 				}
-				results.push_back(std::move(result));
+				results.push_back({load.status, load.key});
+				if (!load.quarantined && !load.succeeded())
+					refused = std::move(load);
 			}
 		}
 	}
@@ -325,7 +330,8 @@ PluginLoadQueue::Result PluginLoadQueue::loadNow(const std::shared_ptr<VSTPlugin
 	vst::FaultKey::State state)
 {
 	const std::wstring path = library->getLibPath();
-	return loadJudged(path, ConfigFileReference::library(L"", path, L""), state);
+	auto load = loadJudged(path, ConfigFileReference::library(L"", path, L""), state);
+	return {load.status, std::move(load.key)};
 }
 
 VSTPluginInstancePtr PluginLoadQueue::Result::createInstance(const std::shared_ptr<VSTPluginLibrary>& library)
