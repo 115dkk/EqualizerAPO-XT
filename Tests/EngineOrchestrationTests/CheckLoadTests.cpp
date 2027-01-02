@@ -19,6 +19,7 @@
 #include <windows.h>
 
 #include "engine/ConfigLoadTrace.h"
+#include "Editor/widgets/ChannelFlow.h"
 #include "runtime/ipc/SendRing.h"
 
 #include "EngineOrchestrationTestSupport.h"
@@ -254,6 +255,36 @@ TEST_CASE(CheckLoadTests, testChannelNamesMatchAnOrdinaryLoad)
 	harness.require(check.line(4) != nullptr, "the line after Channel: is reported");
 	harness.expectTrue(*check.line(4)->selection == std::vector<std::wstring>({L"R", L"SUB1"}),
 		"the selection on a line is the one the line above made");
+}
+
+TEST_CASE(CheckLoadTests, testEditorAndCheckLoadAgreeBeforeEveryLine)
+{
+	writeConfig(harness, L"flow-present.wav", "a check does not decode audio");
+	const auto compare = [&](const std::string& config) {
+		const auto path = writeConfig(harness, L"flow.txt", config + "Preamp: -1 dB\n");
+		FilterEngine engine;
+		const auto check = checkLoad(engine, path);
+		std::vector<ChannelFlowLine> lines;
+		for (const auto& facts : check.lines)
+			lines.push_back({facts.command, facts.parameters});
+		ChannelFlowContext context;
+		context.deviceChannels = {L"L", L"R"};
+		context.configPath = path;
+		const auto flow = computeChannelFlow(lines, context);
+		harness.require(flow.size() == check.lines.size() && flow.size() > 1, "each command has a following line");
+		for (size_t i = 0; i < flow.size(); ++i)
+		{
+			const auto& facts = check.lines[i];
+			const auto position = config + "before line " + std::to_string(facts.line);
+			harness.expect(flow[i].namesInScope == *facts.channelNames, "channel names " + position);
+			harness.expect(flow[i].selected == *facts.selection, "selection " + position);
+		}
+	};
+	compare("Channel: R\nChannel:\n");
+	compare("Copy: V=L 3=R\n");
+	compare("MultiConvolution: Wet=0 flow-missing.wav\n");
+	compare("NewChannel: RL\nNewChannel: SL\n");
+	compare("Channel: R\nMultiConvolution: Wet=0 3=1 flow-present.wav\nSpatialObjects: Layout 7.1.4\nChannel: ALL\n");
 }
 
 TEST_CASE(CheckLoadTests, testVariablesWithoutAValueAreNamedOnce)

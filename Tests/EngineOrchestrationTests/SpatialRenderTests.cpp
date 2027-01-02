@@ -628,7 +628,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialObjectsRejectsEachGainOutsideTheI
 		InvalidGain{L"Objects", L"201"}})
 	{
 		std::wstring parameters = std::wstring(L"Layout 7.1 ") + gain.option + L" " + gain.value + L" dB";
-		ConfigLine input{engine, L"", command, parameters};
+		ChannelLine input{L"", command, parameters, {}, {}, &engine};
 		const auto result = config::readSpatialObjects(input);
 		harness.expectTrue(result.kind == LineOutcome::Kind::Malformed, "out-of-range spatial gain is a line error");
 		harness.expectTrue(result.reason.find(gain.option) != std::wstring::npos && result.reason.find(gain.value) != std::wstring::npos,
@@ -637,7 +637,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialObjectsRejectsEachGainOutsideTheI
 	for (const auto* value : {L"+200", L"-200"})
 	{
 		std::wstring parameters = std::wstring(L"Layout 7.1 Gain ") + value + L" dB Bed " + value + L" dB Objects " + value + L" dB";
-		ConfigLine input{engine, L"", command, parameters};
+		ChannelLine input{L"", command, parameters, {}, {}, &engine};
 		const auto result = config::readSpatialObjects(input);
 		harness.expectTrue(result.kind == LineOutcome::Kind::Produced && result.filters.size() == 1,
 			"each spatial gain accepts the limits even if their sum exceeds them");

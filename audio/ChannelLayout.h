@@ -40,22 +40,16 @@ namespace ChannelLayout
 	// Editor resolves on every propagation), so nothing is logged for it.
 	int getChannelIndex(std::wstring word, const std::vector<std::wstring>& channelNames, bool allowAdditional = false);
 
-	// A channel a Copy or MultiConvolution line writes (audit #348 A2): an
+	// A channel a Copy or MultiConvolution line writes: an
 	// existing channel by name, alias or number, or else a new virtual
 	// channel named as written. index is the existing channel's position in
-	// channelNames, -1 for a new one. The filters declare their outputs by
-	// this rule and the Editor mirrors them with declare().
+	// channelNames, -1 for a new one.
 	struct Target
 	{
 		std::wstring name;
 		int index;
 	};
 	Target resolveTarget(const std::wstring& word, const std::vector<std::wstring>& channelNames);
-
-	// Adds a target to a configuration's channel list the way
-	// FilterEngine::addFilters adds a filter's output channel: appended
-	// once, by name.
-	void declare(std::vector<std::wstring>& channelNames, const std::wstring& word);
 
 	// The layout the Editor's analysis runs with for a device and a selected
 	// channel configuration: the device's own channel count when nothing

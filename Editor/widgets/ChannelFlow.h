@@ -46,6 +46,7 @@ struct ChannelFlowContext
 	bool preMix = false;
 	bool capture = false;
 	bool postMixInstalled = true;
+	std::wstring configPath;
 };
 
 struct ChannelFlowAtLine

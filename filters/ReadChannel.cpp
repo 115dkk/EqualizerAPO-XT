@@ -18,8 +18,7 @@ with this program; if not, write to the Free Software Foundation, Inc.,
 */
 
 #include "stdafx.h"
-#include "runtime/memory/AlignedMemory.h"
-#include "services/logging/Logging.h"
+#include <algorithm>
 #include "ChannelCommand.h"
 #include "ChannelFilter.h"
 #include "filters/ConfigReaders.h"
@@ -27,18 +26,15 @@ with this program; if not, write to the Free Software Foundation, Inc.,
 using std::vector;
 using std::wstring;
 
-LineOutcome config::readChannel(ConfigLine& line)
+LineOutcome config::readChannel(ChannelLine& line)
 {
-	auto& [engine, file, command, parameters] = line;
 	ChannelCommand cmd;
-	if (!ChannelCommand::parse(command, parameters, cmd))
+	if (!ChannelCommand::parse(line.command, line.parameters, cmd))
 		return LineOutcome::notMine();
 
-	// "Channel:" with nothing after it selects no channel, which means every
-	// filter below it is applied to nothing. The engine used to infer this from
-	// the outside; the line itself says it better.
 	if (cmd.channels.empty())
 		return LineOutcome::malformed(L"expected at least one channel name or number");
 
+	line.selectsAll = std::find(cmd.channels.begin(), cmd.channels.end(), L"ALL") != cmd.channels.end();
 	return LineOutcome::produced(singleFilter(makeFilter<ChannelFilter>(cmd.channels)));
 }

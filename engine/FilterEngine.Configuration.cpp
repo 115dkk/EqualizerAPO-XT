@@ -637,13 +637,15 @@ void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStrea
 	restoreIncludeFrame();
 }
 
-// Load-time graph construction: assigns each new filter its channel index
-// mapping against the growing all-channel list. Lives here with the rest of
-// the loading code (moved from FilterEngine.Runtime.cpp, audit #275 A6).
 void FilterEngine::addFilters(FilterVector filters)
 {
 	for (FilterPtr& ownedFilter : filters)
 	{
+		if (isCheckLoad())
+		{
+			load.routing.inspect(*ownedFilter);
+			continue;
+		}
 		auto filterInfo = make_unique<FilterInfo>();
 		filterInfo->filter = move(ownedFilter);
 		IFilter* filter = filterInfo->filter.get();
@@ -654,14 +656,6 @@ void FilterEngine::addFilters(FilterVector filters)
 		ChannelRoutingPlan::Entry entry = load.routing.enter(allChannels, namedChannels);
 		filterInfo->inChannels = move(entry.inChannels);
 
-		if (isCheckLoad())
-		{
-			// Only the names go on to the next line; the filter is dropped here.
-			load.routing.leave(filter->resultingChannels(entry.initializeWith), filterInfo->inPlace,
-				filter->getSelectChannels());
-			continue;
-		}
-
 		vector<wstring> newChannelNames;
 		try
 		{
@@ -669,9 +663,7 @@ void FilterEngine::addFilters(FilterVector filters)
 		}
 		catch (const exception& e)
 		{
-			// The load still rolls back as a whole (audit #348 TD-18), but the
-			// line whose filter failed goes on the load trace first, so the
-			// Editor can point at it; loadConfig's log line names it too.
+			// Record the offending line before rolling back the load.
 			ConfigLoadTraceEntry traceEntry;
 			traceEntry.kind = ConfigLoadTraceEntry::Kind::SetupError;
 			traceEntry.error = true;

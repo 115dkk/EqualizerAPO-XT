@@ -9,18 +9,19 @@
 #include <string>
 #include <vector>
 
-// The channel bookkeeping FilterEngine::addFilters does for every filter
-// (audit #348 F1). It carries the producing side of the channel-inheritance
+class IFilter;
+
+// The producing side of the channel-inheritance
 // contract documented at FilterInfo in FilterConfiguration.h: an empty
 // inChannels means "the buffers the previous filter left", an empty
 // outChannels "in place over the same names as the previous in-place filter".
-// Pure: no filters, no I/O, so ChannelInheritanceTests drives it directly.
 class ChannelRoutingPlan
 {
 public:
 	// Start of a load: every channel of the device, nothing placed yet.
 	// lastInPlace carries across loads on purpose (see loadConfig).
 	void begin(std::vector<std::wstring> deviceChannels, bool previousLoadEndedInPlace);
+	void inspect(IFilter& filter);
 
 	// Before a filter's initialize(): the names it is initialized with and its
 	// input indices (empty when they are the previous filter's). namedChannels

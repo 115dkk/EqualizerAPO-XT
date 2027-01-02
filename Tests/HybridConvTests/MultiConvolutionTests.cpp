@@ -23,6 +23,7 @@
 #include "filters/GraphicEQFilter.h"
 #include "filters/MultiConvolutionCommand.h"
 #include "filters/MultiConvolutionFilter.h"
+#include "engine/ChannelRoutingPlan.h"
 #include "services/logging/Logging.h"
 #include "diagnostics/performance/PerfProfile.h"
 #include "Tests/TestDirectory.h"
@@ -591,10 +592,6 @@ TEST_CASE(MultiConvolutionTests, assertCommandSerializeRoundTrips)
 }
 } // namespace
 
-// Audit #348 A2: the Editor learns a MultiConvolution line's new channels
-// from MultiConvolutionCommand::declareChannels. It must give the list the
-// engine builds: the filter's declared outputs appended by name, the way
-// FilterEngine::addFilters appends them.
 TEST_CASE(MultiConvolutionTests, assertEditorDeclaresTheEnginesChannels)
 {
 	vector<double> ir0(frameLength, 0.0);
@@ -606,11 +603,12 @@ TEST_CASE(MultiConvolutionTests, assertEditorDeclaresTheEnginesChannels)
 	command.mappings = {{L"Wet", {0}}, {L"2", {1}}, {L"SUB", {0}}, {L"Wet", {1}}, {L"Dry", {1}}};
 	const vector<wstring> device = {L"L", L"R", L"C", L"LFE"};
 
-	vector<wstring> editor = device;
-	command.declareChannels(editor);
-
 	const wstring irFile = createMultiChannelIr({ir0, ir1});
 	MultiConvolutionFilter filter(command.mappings, ConfigFileReference::target(L"", irFile).path);
+	ChannelRoutingPlan routing;
+	routing.begin(device, false);
+	routing.inspect(filter);
+	const auto& editor = routing.allChannelNames();
 	const vector<wstring> outputs = filter.initialize((float)sampleRate, frameLength, device);
 	DeleteFileW(irFile.c_str());
 	vector<wstring> engine = device;

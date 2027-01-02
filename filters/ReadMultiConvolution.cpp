@@ -31,20 +31,21 @@
 using std::vector;
 using std::wstring;
 
-LineOutcome config::readMultiConvolution(ConfigLine& line)
+LineOutcome config::readMultiConvolution(ChannelLine& line)
 {
-	auto& [engine, configPath, command, parameters] = line;
 	MultiConvolutionCommand cmd;
-	if (!MultiConvolutionCommand::parse(command, parameters, cmd))
+	if (!MultiConvolutionCommand::parse(line.command, line.parameters, cmd))
 	{
-		if (command != L"MultiConvolution")
+		if (line.command != L"MultiConvolution")
 			return LineOutcome::notMine();
 		return LineOutcome::malformed(L"expected channel mappings followed by the path of an impulse response file");
 	}
 
 	ImpulseResponseFilterSetup setup;
 	wstring problem;
-	if (!prepareImpulseResponseFilter(&engine, configPath, cmd.path, command, setup, problem))
+	// An unsaved document has no base folder for a relative impulse response.
+	if ((line.engine || !line.file.empty())
+		&& !prepareImpulseResponseFilter(line.engine, line.file, cmd.path, line.command, setup, problem))
 		return LineOutcome::malformed(problem);
 
 	return LineOutcome::produced(singleFilter(makeFilter<MultiConvolutionFilter>(

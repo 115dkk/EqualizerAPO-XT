@@ -95,6 +95,7 @@ ChannelFlowContext FilterTable::channelFlowContext() const
 {
 	ChannelFlowContext context;
 	context.deviceChannels = getChannelNames();
+	context.configPath = getConfigPath().toStdWString();
 	if (selectedDevice != nullptr)
 	{
 		context.deviceString = DeviceCommand::matchString(selectedDevice->getConnectionName(),

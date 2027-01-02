@@ -11,7 +11,7 @@
 #include "engine/FilterEngine.h"
 #include "filters/SpatialObjectsFilter.h"
 
-LineOutcome config::readSpatialObjects(ConfigLine& line)
+LineOutcome config::readSpatialObjects(ChannelLine& line)
 {
 	if (line.command != L"SpatialObjects")
 		return LineOutcome::notMine();
@@ -19,6 +19,7 @@ LineOutcome config::readSpatialObjects(ConfigLine& line)
 	std::wstring error;
 	if (!SpatialObjectsCommand::parse(line.command, line.parameters, parsed, error))
 		return LineOutcome::malformed(std::move(error));
-	line.engine.requestObjectFeed();
-	return LineOutcome::produced(singleFilter(makeFilter<SpatialObjectsFilter>(&line.engine, std::move(parsed))));
+	if (line.engine)
+		line.engine->requestObjectFeed();
+	return LineOutcome::produced(singleFilter(makeFilter<SpatialObjectsFilter>(line.engine, std::move(parsed))));
 }

@@ -191,10 +191,3 @@ ChannelLayout::Target ChannelLayout::resolveTarget(const std::wstring& word, con
 	const int index = getChannelIndex(word, channelNames, true);
 	return {index != -1 ? channelNames[static_cast<size_t>(index)] : word, index};
 }
-
-void ChannelLayout::declare(std::vector<std::wstring>& channelNames, const std::wstring& word)
-{
-	const Target target = resolveTarget(word, channelNames);
-	if (find(channelNames.begin(), channelNames.end(), target.name) == channelNames.end())
-		channelNames.push_back(target.name);
-}

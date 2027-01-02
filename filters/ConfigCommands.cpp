@@ -7,6 +7,7 @@
 #include "stdafx.h"
 #include "ConfigCommands.h"
 #include "ConfigReaders.h"
+#include "engine/FilterEngine.h"
 
 #include <string_view>
 
@@ -42,6 +43,18 @@ constexpr wstring_view spatialObjects[] = {L"SpatialObjects"};
 constexpr wstring_view dynamics[] = {L"Compressor", L"Limiter"};
 constexpr wstring_view effects[] = {L"Contour", L"BassShape", L"TrebleLift", L"Harmonics", L"StereoWidth"};
 
+template<const auto& keywords, auto read>
+constexpr ConfigCommand channelCommand()
+{
+	return {keywords, ConfigGateBoundary::Stage, [](ConfigLine& line) {
+		if (line.command != keywords[0])
+			return LineOutcome::notMine();
+		ChannelLine input{line.file, line.command, line.parameters, line.engine.deviceChannelNames(),
+			line.engine.loadingChannelNames(), &line.engine};
+		return read(input);
+	}, read};
+}
+
 // Control commands must see a line before their own gate can stop it.
 // Expression can rewrite parameters even when another reader takes the line.
 // Channel selection precedes processing. Both IIR and BiQuad read "Filter":
@@ -53,24 +66,24 @@ constexpr ConfigCommand commands[] = {
 	{expression, Gate::If, readExpression},
 	{include, Gate::If, readInclude},
 	{stage, Gate::If, readStage},
-	{channel, Gate::Stage, readChannel},
+	channelCommand<channel, readChannel>(),
 	{filter, Gate::Stage, readIIR},
 	{filter, Gate::Stage, readBiQuad},
 	{preamp, Gate::Stage, readPreamp},
 	{delay, Gate::Stage, readDelay},
-	{copy, Gate::Stage, readCopy},
+	channelCommand<copy, readCopy>(),
 	{subwooferRouting, Gate::Stage, readSubwooferRouting},
 	{convolution, Gate::Stage, readConvolution},
-	{multiConvolution, Gate::Stage, readMultiConvolution},
+	channelCommand<multiConvolution, readMultiConvolution>(),
 	{hilbert, Gate::Stage, readHilbert},
 	{velvet, Gate::Stage, readVelvet},
 	{graphicEQ, Gate::Stage, readGraphicEQ},
 	{vstPlugin, Gate::Stage, readVSTPlugin},
 	{loudnessCorrection, Gate::Stage, readLoudnessCorrection},
-	{newChannel, Gate::Stage, readNewChannel},
+	channelCommand<newChannel, readNewChannel>(),
 	{send, Gate::Stage, readSend},
 	{dither, Gate::Stage, readDither},
-	{spatialObjects, Gate::Stage, readSpatialObjects},
+	channelCommand<spatialObjects, readSpatialObjects>(),
 	{dynamics, Gate::Stage, readDynamics},
 	{effects, Gate::Stage, readEffect}
 };

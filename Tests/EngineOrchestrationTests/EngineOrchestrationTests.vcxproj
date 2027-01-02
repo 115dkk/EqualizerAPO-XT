@@ -82,6 +82,7 @@
     <ClCompile Include="..\..\EqualizerAPO\ChildApo.cpp" />
     <ClCompile Include="..\..\services\windows\EngineOptionChange.cpp" />
     <ClCompile Include="CheckLoadTests.cpp" />
+    <ClCompile Include="..\..\Editor\widgets\ChannelFlow.cpp" />
     <ClCompile Include="ClaudePluginTests.cpp" />
     <ClCompile Include="EditReviewTests.cpp" />
     <ClCompile Include="ConfigCheckerTests.cpp" />

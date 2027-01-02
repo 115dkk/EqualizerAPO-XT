@@ -32,14 +32,11 @@ using std::find;
 using std::vector;
 using std::wstring;
 
-LineOutcome config::readCopy(ConfigLine& line)
+LineOutcome config::readCopy(ChannelLine& line)
 {
-	auto& [engine, file, command, parameters] = line;
-	if (command == L"Copy")
+	if (line.command == L"Copy")
 	{
-		// Parse the routing via the shared parser (parseCopyAssignments), the
-		// same routine the Editor GUI factory uses.
-		vector<Assignment> assignments = parseCopyAssignments(parameters);
+		vector<Assignment> assignments = parseCopyAssignments(line.parameters);
 
 		if (assignments.empty())
 			return LineOutcome::malformed(L"expected at least one assignment, as in \"L=R\" or \"L=0.5*L+0.5*R\"");
@@ -51,11 +48,11 @@ LineOutcome config::readCopy(ConfigLine& line)
 			sourceSum.erase(std::remove_if(sourceSum.begin(), sourceSum.end(),
 				[&](const Assignment::Summand& summand) {
 					if (summand.channel.empty()
-						|| ChannelLayout::getChannelIndex(summand.channel, engine.loadingChannelNames(), true) != -1)
+						|| ChannelLayout::getChannelIndex(summand.channel, line.names, true) != -1)
 						return false;
-					if (!reportedUnavailableSource)
+					if (line.engine && !reportedUnavailableSource)
 					{
-						engine.reportParseError(command, L"Copy source channel " + summand.channel
+						line.engine->reportParseError(line.command, L"Copy source channel " + summand.channel
 							+ L" does not exist here");
 						reportedUnavailableSource = true;
 					}

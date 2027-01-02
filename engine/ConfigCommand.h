@@ -98,6 +98,17 @@ struct ConfigLine
 	std::wstring& parameters;
 };
 
+struct ChannelLine
+{
+	const std::wstring& file;
+	const std::wstring& command;
+	const std::wstring& parameters;
+	const std::vector<std::wstring>& device;
+	const std::vector<std::wstring>& names;
+	FilterEngine* engine = nullptr;
+	bool selectsAll = false;
+};
+
 struct ConfigCommand
 {
 	std::span<const std::wstring_view> keywords;
@@ -105,4 +116,5 @@ struct ConfigCommand
 	// Only NotMine continues dispatch. A reader can rewrite parameters for
 	// later readers even when it does not claim the line.
 	LineOutcome (*read)(ConfigLine& line);
+	LineOutcome (*readChannels)(ChannelLine& line) = nullptr;
 };
