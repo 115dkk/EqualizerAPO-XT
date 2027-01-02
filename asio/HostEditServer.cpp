@@ -160,25 +160,9 @@ namespace
 		}
 	}
 
-	std::u16string toWireText(std::wstring_view text, size_t limit = (std::numeric_limits<size_t>::max)())
+	std::u16string replyText(std::wstring_view text)
 	{
-		static_assert(sizeof(wchar_t) == sizeof(char16_t));
-		const size_t units = (std::min)(text.size(), limit);
-		std::u16string result;
-		result.reserve(units);
-		for (size_t index = 0; index < units; ++index)
-			result.push_back(static_cast<char16_t>(text[index]));
-		return result;
-	}
-
-	std::wstring fromWireText(std::u16string_view text)
-	{
-		static_assert(sizeof(wchar_t) == sizeof(char16_t));
-		std::wstring result;
-		result.reserve(text.size());
-		for (char16_t unit : text)
-			result.push_back(static_cast<wchar_t>(unit));
-		return result;
+		return eapo::vst::editwire::wideToUtf16(text.substr(0, maxReplyStringUnits));
 	}
 
 	std::wstring fileNameOnly(std::wstring_view path)
@@ -197,8 +181,7 @@ namespace
 	bool sendFailure(HANDLE pipe, ReplyStatus status, std::wstring_view message,
 		uint32_t timeoutMs) noexcept
 	{
-		const auto payload = eapo::vst::editwire::encodeFailure(
-			toWireText(message, maxReplyStringUnits));
+		const auto payload = eapo::vst::editwire::encodeFailure(replyText(message));
 		return payload && sendFrame(pipe, status, *payload, timeoutMs);
 	}
 
@@ -521,7 +504,7 @@ namespace
 				return;
 			}
 
-			VSTPluginCommand candidateCommand = VSTPluginCommand::parse(fromWireText(request->parameters));
+			VSTPluginCommand candidateCommand = VSTPluginCommand::parse(eapo::vst::editwire::utf16ToWide(request->parameters));
 			const auto pluginFileName = fileNameOnly(candidateCommand.libraryPath);
 			if (!candidateCommand.valid || candidateCommand.libraryPath.empty())
 			{
@@ -606,8 +589,7 @@ namespace
 				callFailed();
 				return;
 			}
-			const auto reply = eapo::vst::editwire::encodeOpenReply(
-				toWireText(*name, maxReplyStringUnits));
+			const auto reply = eapo::vst::editwire::encodeOpenReply(replyText(*name));
 			if (!reply || !sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
 			{
 				closeRequested = true;
@@ -660,9 +642,9 @@ namespace
 					| (source.readOnly ? eapo::vst::editwire::parameterFlagReadOnly : 0u)
 					| (source.hidden ? eapo::vst::editwire::parameterFlagHidden : 0u);
 				target.value = source.value;
-				target.name = toWireText(source.name, maxReplyStringUnits);
-				target.unit = toWireText(source.unit, maxReplyStringUnits);
-				target.display = toWireText(source.display, maxReplyStringUnits);
+				target.name = replyText(source.name);
+				target.unit = replyText(source.unit);
+				target.display = replyText(source.display);
 				replyParameters.push_back(std::move(target));
 			}
 			if (invalidValue)
@@ -724,7 +706,7 @@ namespace
 			}
 			SetReply setReply;
 			setReply.value = actual;
-			setReply.display = toWireText(display, maxReplyStringUnits);
+			setReply.display = replyText(display);
 			const auto reply = eapo::vst::editwire::encodeSetReply(setReply);
 			if (!reply || !sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))
 				closeRequested = true;
@@ -749,7 +731,8 @@ namespace
 				callFailed();
 				return;
 			}
-			const auto reply = eapo::vst::editwire::encodeReadReply(toWireText(plugin->command.serialize()));
+			const auto reply = eapo::vst::editwire::encodeReadReply(
+				eapo::vst::editwire::wideToUtf16(plugin->command.serialize()));
 			if (!reply)
 				sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in state is too large.", options_.frameTimeoutMs);
 			else if (!sendFrame(pipe, ReplyStatus::Ok, *reply, options_.frameTimeoutMs))

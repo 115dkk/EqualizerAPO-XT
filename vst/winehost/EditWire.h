@@ -198,8 +198,10 @@ namespace eapo::vst::editwire
 		return result;
 	}
 
-	inline std::string wireTextToUtf8(std::u16string_view value)
+	inline std::wstring utf16ToWide(std::u16string_view value)
 	{
+		if constexpr (sizeof(wchar_t) == 2)
+			return std::wstring(value.begin(), value.end());
 		std::string bytes;
 		bytes.reserve(value.size() * 2);
 		for (char16_t unit : value)
@@ -207,8 +209,14 @@ namespace eapo::vst::editwire
 			bytes.push_back(static_cast<char>(unit));
 			bytes.push_back(static_cast<char>(unit >> 8));
 		}
-		return text::toUtf8(text::fromUtf16Le(bytes));
+		return text::fromUtf16Le(bytes);
 	}
+
+	inline std::string wireTextToUtf8(std::u16string_view value)
+	{
+		return text::toUtf8(utf16ToWide(value));
+	}
+
 	namespace detail
 	{
 		class Writer

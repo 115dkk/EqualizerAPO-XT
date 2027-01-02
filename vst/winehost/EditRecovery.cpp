@@ -177,7 +177,7 @@ BridgeReply EditRecovery::read(SavedState& state, const Changed& changed, bool r
 			line += c;
 		line += c;
 	}
-	auto command = VSTPluginCommand::parse(line + L'"' + text::fromUtf8(editwire::wireTextToUtf8(*data)));
+	auto command = VSTPluginCommand::parse(line + L'"' + editwire::utf16ToWide(*data));
 	if (!command.valid)
 		return windowsFailure(u"The plug-in state could not be read.");
 	state.chunk = std::move(command.chunkData);
