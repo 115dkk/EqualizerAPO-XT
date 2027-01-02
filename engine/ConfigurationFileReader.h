@@ -35,9 +35,7 @@ inline std::wstring configurationSizeProblem(const std::wstring& path, uint64_t 
 
 // What reading an opened file needs from the platform: its size, its bytes
 // and its last error, as a number and as log text. The Windows and POSIX
-// readers each fill this once. The size limit, the two log sentences and the
-// stream are written once, in ConfigurationFileReaderCommon.cpp, because a
-// change to one reader was missed in the other (audit #669 C4).
+// readers each fill this once.
 struct OpenedFileAccess
 {
 	bool (*size)(platform::FileHandle file, uint64_t& bytes) = nullptr;
@@ -60,6 +58,7 @@ public:
 		std::stringstream stream;
 		DWORD openError = ERROR_SUCCESS;
 		DWORD readError = ERROR_SUCCESS;
+		std::wstring problem;
 	};
 
 	// The part of a read that is the same on every platform: refuse a file
@@ -71,7 +70,7 @@ public:
 	static void refuseOversized(ConfigFileReference::Target& target, const configfile::OpenedFileAccess& access);
 
 	static bool readBytes(const JudgedPath& path, std::string& bytes);
-	static std::stringstream read(const JudgedPath& path);
+	static ReadResult read(const JudgedPath& path);
 	static ConfigFileReference::Target judgeWithRetry(const std::wstring& configPath, const std::wstring& written,
 		HANDLE cancel = nullptr, DWORD deadlineMilliseconds = 10000);
 	static std::stringstream readWithRetry(

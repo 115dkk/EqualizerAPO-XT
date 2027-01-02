@@ -62,10 +62,6 @@ const configfile::OpenedFileAccess posixAccess = {
 	static_cast<DWORD>(EIO),
 };
 
-ConfigurationFileReader::ReadResult readJudged(const JudgedPath& path)
-{
-	return ConfigurationFileReader::readOpened(path.leaf(), path.path(), posixAccess);
-}
 }
 
 std::stringstream ConfigurationFileReader::readWithRetry(const std::wstring& path, HANDLE cancel,
@@ -87,7 +83,7 @@ ConfigurationFileReader::ReadResult ConfigurationFileReader::readWithRetryResult
 {
 	auto target = ConfigPathPolicy::judge(path, path);
 	if (target)
-		return readJudged(target.path);
+		return read(target.path);
 	ReadResult result;
 	result.stream.setstate(std::ios::badbit);
 	result.openError = target.error;
@@ -106,9 +102,9 @@ bool ConfigurationFileReader::readBytes(const JudgedPath& path, std::string& byt
 	return readFile(path.leaf(), bytes);
 }
 
-std::stringstream ConfigurationFileReader::read(const JudgedPath& path)
+ConfigurationFileReader::ReadResult ConfigurationFileReader::read(const JudgedPath& path)
 {
-	return readJudged(path).stream;
+	return readOpened(path.leaf(), path.path(), posixAccess);
 }
 
 ConfigFileReference::Target ConfigurationFileReader::judgeWithRetry(const std::wstring& configPath,

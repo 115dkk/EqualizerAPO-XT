@@ -467,24 +467,20 @@ bool FilterEngine::mayFollowInclude()
 	return false;
 }
 
-void FilterEngine::loadConfigFile(JudgedPath path)
+wstring FilterEngine::loadConfigFile(JudgedPath path)
 {
 	const wstring name = path.path();
-	stringstream bytes;
+	ConfigurationFileReader::ReadResult result;
 	if (isReplacedForCheck(name))
-		bytes << checkLoad->replacedBytes;
+		result.stream << checkLoad->replacedBytes;
 	else
-		bytes = ConfigurationFileReader::read(path);
-	// The handles kept the judged file and its folders in place until the
-	// bytes were read; nothing reads the file by name afterwards. Held through
-	// the parse below, they stayed open while every filter in the file was set
-	// up, which for a VST plug-in or a long impulse response takes seconds,
-	// and the leaf handle shares no delete access: the Editor's atomic save of
-	// that file (a rename over it) failed with access denied whenever the save
-	// itself had woken this reload (issue #477). config.txt was never affected
-	// because its reader closes the file before parsing.
+		result = ConfigurationFileReader::read(path);
+	if (result.readError != ERROR_SUCCESS)
+		return move(result.problem);
+	// The handle denies the Editor's atomic rename while filters are being set up.
 	path = JudgedPath{};
-	loadConfigStream(name, move(bytes));
+	loadConfigStream(name, move(result.stream));
+	return {};
 }
 
 void FilterEngine::loadConfigStream(const wstring& path, stringstream inputStream)

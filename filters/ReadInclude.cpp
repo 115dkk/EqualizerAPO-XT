@@ -41,9 +41,6 @@ LineOutcome config::readInclude(ConfigLine& line)
 	if (!engine.mayFollowInclude())
 		return LineOutcome::consumed();
 
-	// Read by the rule every file a line names shares (audit #348 A1):
-	// relative to the including config file, quotes and %VARIABLES% taken
-	// the way Convolution always took them.
 	ConfigFileReference::Target file = engine.judgeIncludedFile(configPath, cmd.path);
 	// Only missing, and about to be saved: a check load has its text.
 	const bool aboutToExist = !file && file.refusal.empty() && engine.isReplacedForCheck(file.path.path());
@@ -64,7 +61,7 @@ LineOutcome config::readInclude(ConfigLine& line)
 
 	if (aboutToExist)
 		engine.loadReplacementForCheck();
-	else
-		engine.loadConfigFile(std::move(file.path));
+	else if (auto problem = engine.loadConfigFile(std::move(file.path)); !problem.empty())
+		return LineOutcome::malformed(std::move(problem));
 	return LineOutcome::consumed();
 }

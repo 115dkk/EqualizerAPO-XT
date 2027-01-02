@@ -26,23 +26,25 @@ ConfigurationFileReader::ReadResult ConfigurationFileReader::readOpened(platform
 	uint64_t fileBytes = 0;
 	if (access.size(file, fileBytes) && fileBytes > configfile::kMaximumConfigurationBytes)
 	{
-		LogFStatic(L"%ls", configfile::configurationSizeProblem(path, fileBytes).c_str());
-		return {failedStream(), ERROR_SUCCESS, access.tooLarge};
+		auto problem = configfile::configurationSizeProblem(path, fileBytes);
+		LogFStatic(L"%ls", problem.c_str());
+		return {failedStream(), ERROR_SUCCESS, access.tooLarge, std::move(problem)};
 	}
 
+	auto failed = [&](DWORD error) -> ReadResult {
+		auto problem = L"Error while reading configuration file " + path + L": " + access.describe(error);
+		LogFStatic(L"%ls", problem.c_str());
+		return {failedStream(), ERROR_SUCCESS, error, std::move(problem)};
+	};
 	std::string bytes;
 	if (!access.read(file, bytes))
-	{
-		const DWORD error = access.lastError();
-		LogFStatic(L"Error while reading configuration file %ls: %ls", path.c_str(), access.describe(error).c_str());
-		return {failedStream(), ERROR_SUCCESS, error};
-	}
+		return failed(access.lastError());
 
 	std::stringstream stream;
 	stream.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
 	stream.seekg(0);
 	if (!stream.good())
-		return {failedStream(), ERROR_SUCCESS, access.readFault};
+		return failed(access.readFault);
 	return {std::move(stream)};
 }
 

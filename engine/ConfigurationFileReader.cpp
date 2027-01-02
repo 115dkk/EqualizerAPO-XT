@@ -110,9 +110,9 @@ bool ConfigurationFileReader::readBytes(const JudgedPath& path, std::string& byt
 	return readBytesHandle(path.leaf(), bytes);
 }
 
-std::stringstream ConfigurationFileReader::read(const JudgedPath& path)
+ConfigurationFileReader::ReadResult ConfigurationFileReader::read(const JudgedPath& path)
 {
-	return readOpened(path.leaf(), path.path(), windowsAccess).stream;
+	return readOpened(path.leaf(), path.path(), windowsAccess);
 }
 
 ConfigFileReference::Target ConfigurationFileReader::judgeWithRetry(const std::wstring& configPath,

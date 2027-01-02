@@ -177,9 +177,7 @@ public:
 		configReadDeadlineMilliseconds = deadlineMilliseconds;
 		configReadRetryPolicy = retryPolicy;
 	}
-	// Takes the judged file: its handles are let go once the bytes are read,
-	// before the lines in it are parsed (issue #477).
-	void loadConfigFile(JudgedPath path);
+	std::wstring loadConfigFile(JudgedPath path);
 	// Whether path is being read right now: the current file or one that led to
 	// it. Known in a check load only.
 	bool isBeingChecked(const std::wstring& path) const;

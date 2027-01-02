@@ -811,6 +811,29 @@ TEST_CASE(EngineOrchestrationTests, testAReadFailureAfterOpeningTheRootKeepsTheR
 	const auto after = processDcBlock(engine, 1.0f, 1.0f, 480);
 	harness.expectNear(after.back(), 0.5f, 1e-3f, "an unreadable root keeps the running preamp");
 }
+
+TEST_CASE(EngineOrchestrationTests, testAnIncludedFileReadFailureIsReportedOnTheIncludeLine)
+{
+	const auto child = writeConfig(harness, L"locked-child.txt", "Preamp: -20 dB\n");
+	const auto parent = writeConfig(harness, L"include-locked.txt",
+		"# parent\nInclude: locked-child.txt\nPreamp: -6.0206 dB\n");
+	winutil::UniqueHandle file(CreateFileW(child.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+		OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+	OVERLAPPED firstByte = {};
+	harness.require(file && LockFileEx(file.get(), LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY,
+		0, 1, 0, &firstByte), "the child can be opened but not read");
+	TraceCollector trace;
+	FilterEngine engine;
+	engine.setLoadTraceSink(&trace);
+	initializeEngine(engine, 48000, 2, 480, parent);
+	harness.expectNear(processDcBlock(engine, 1.0f, 1.0f, 480).back(), 0.5f, 1e-3f,
+		"the preamp after the failed Include still runs");
+	harness.expect(std::any_of(trace.entries.begin(), trace.entries.end(), [](const ConfigLoadTraceEntry& entry) {
+		return entry.kind == ConfigLoadTraceEntry::Kind::ParseError && entry.line == 2
+			&& entry.text.find(L"locked-child.txt") != std::wstring::npos
+			&& entry.text.find(L"read") != std::wstring::npos;
+	}), "the Include line reports the child file and the read failure");
+}
 #endif
 
 TEST_CASE(EngineOrchestrationTests, testFailedLoadLogNamesTheIncludedSetupFailurePosition)
