@@ -68,7 +68,7 @@ namespace asiotest
 			buffer_.assign(bytes, 0);
 			if (captureSampleEnabled_)
 				for (size_t i = 0; i + 4 <= bytes; i += 4)
-					std::memcpy(buffer_.data() + i, captureSample_, 4);
+					std::memcpy(&buffer_[i], captureSample_, 4);
 			captureFrames_ = captureSampleEnabled_ ? expectedFrames : 0;
 			packetFrames_ = expectedFrames;
 			rate_ = format != nullptr ? format->nSamplesPerSec : 0;
@@ -214,7 +214,7 @@ namespace asiotest
 					{
 						const float value = static_cast<float>(*position + f);
 						for (unsigned c = 0; c < channels_; c++)
-							std::memcpy(buffer_.data() + (f * channels_ + c) * sizeof(value), &value, sizeof(value));
+							std::memcpy(&buffer_[(f * channels_ + c) * sizeof(value)], &value, sizeof(value));
 					}
 					if (qpcPosition != nullptr)
 						*qpcPosition = (clock().epoch_ + *position * 1000000000ull / rate_) / 100;
@@ -297,7 +297,7 @@ namespace asiotest
 			std::memcpy(captureSample_, sample, 4);
 			captureSampleEnabled_ = true;
 			for (size_t i = 0; i + 4 <= buffer_.size(); i += 4)
-				std::memcpy(buffer_.data() + i, captureSample_, 4);
+				std::memcpy(&buffer_[i], captureSample_, 4);
 		}
 		const std::vector<BYTE>& buffer() const noexcept {return buffer_;}
 		unsigned validBits() const noexcept {return validBits_;}

@@ -139,7 +139,7 @@ namespace eapo::asio
 
 		for (uint32_t phase = 0; phase < localUp; phase++)
 		{
-			double* const row = localCoefficients.data() + static_cast<size_t>(phase) * localTaps;
+			const size_t row = static_cast<size_t>(phase) * localTaps;
 			for (uint32_t tap = 0; tap < localTaps; tap++)
 			{
 				const uint64_t point = phase + static_cast<uint64_t>(tap) * localUp;
@@ -149,20 +149,20 @@ namespace eapo::asio
 				const double window = besselI0(beta * windowRoot) * windowScale;
 				const double ideal = distance == 0.0
 					? angularCutoff / pi : std::sin(angularCutoff * distance) / (pi * distance);
-				row[localTaps - 1u - tap] = ideal * window;
+				localCoefficients[row + localTaps - 1u - tap] = ideal * window;
 			}
 
-			double phaseSum = fixedDotSum(row, localTaps);
+			double phaseSum = fixedDotSum(&localCoefficients[row], localTaps);
 			for (uint32_t tap = 0; tap < localTaps; tap++)
-				row[tap] /= phaseSum;
+				localCoefficients[row + tap] /= phaseSum;
 			// Match the process() reduction order as well as its mathematical sum.
 			// The correction normally reaches exactly one on the first iteration.
 			for (uint32_t correction = 0; correction < 4; correction++)
 			{
-				phaseSum = fixedDotSum(row, localTaps);
+				phaseSum = fixedDotSum(&localCoefficients[row], localTaps);
 				if (phaseSum == 1.0)
 					break;
-				row[localTaps / 2u] += 1.0 - phaseSum;
+				localCoefficients[row + localTaps / 2u] += 1.0 - phaseSum;
 			}
 		}
 
@@ -211,12 +211,12 @@ namespace eapo::asio
 		const size_t stride = carried + maxInputFrames_;
 		for (uint32_t channel = 0; channel < channels_; channel++)
 		{
-			double* const channelHistory = history_.data() + static_cast<size_t>(channel) * stride;
+			const size_t historyOffset = static_cast<size_t>(channel) * stride;
 			const double* const inputPlane = input != nullptr ? input[channel] : nullptr;
 			if (inputPlane != nullptr)
-				std::memcpy(channelHistory + carried, inputPlane, sizeof(double) * inputFrames);
+				std::memcpy(&history_[historyOffset + carried], inputPlane, sizeof(double) * inputFrames);
 			else
-				std::fill_n(channelHistory + carried, inputFrames, 0.0);
+				std::fill_n(history_.begin() + historyOffset + carried, inputFrames, 0.0);
 
 			double* const outputPlane = output != nullptr ? output[channel] : nullptr;
 			if (outputPlane != nullptr)
@@ -226,19 +226,19 @@ namespace eapo::asio
 					const uint64_t framePosition = position_ + static_cast<uint64_t>(frame) * down_;
 					const size_t inputFrame = static_cast<size_t>(framePosition / up_);
 					const uint32_t phase = static_cast<uint32_t>(framePosition % up_);
-					const double* const samples = channelHistory + inputFrame;
-					const double* const coefficients = coefficients_.data() + static_cast<size_t>(phase) * taps_;
+					const size_t sampleOffset = historyOffset + inputFrame;
+					const size_t coefficientOffset = static_cast<size_t>(phase) * taps_;
 					double sums[4] = {};
 					// Four fixed partial sums expose instruction-level parallelism without
 					// /fp:fast. Their fixed reduction order also makes every output bit
 					// identical regardless of how the input is divided into blocks.
 					for (uint32_t tap = 0; tap < taps_; tap++)
-						sums[tap & 3u] += coefficients[tap] * samples[tap];
+						sums[tap & 3u] += coefficients_[coefficientOffset + tap] * history_[sampleOffset + tap];
 					outputPlane[frame] = (sums[0] + sums[1]) + (sums[2] + sums[3]);
 				}
 			}
 
-			std::memmove(channelHistory, channelHistory + inputFrames, sizeof(double) * carried);
+			std::memmove(&history_[historyOffset], &history_[historyOffset + inputFrames], sizeof(double) * carried);
 		}
 		position_ += static_cast<uint64_t>(outputFrames) * down_
 			- static_cast<uint64_t>(inputFrames) * up_;

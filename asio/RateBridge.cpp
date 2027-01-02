@@ -70,9 +70,9 @@ namespace eapo::asio
 		const uint32_t contiguous = (std::min)(kept, capacity - tail);
 		for (size_t channel = 0; channel < packed; channel++)
 		{
-			double* const queue = samples.data() + channel * capacity;
-			std::copy_n(converted[channel], contiguous, queue + tail);
-			std::copy_n(converted[channel] + contiguous, kept - contiguous, queue);
+			const size_t offset = channel * capacity;
+			std::copy_n(converted[channel], contiguous, samples.begin() + offset + tail);
+			std::copy_n(converted[channel] + contiguous, kept - contiguous, samples.begin() + offset);
 		}
 		available += kept;
 		return kept == produced;
@@ -90,9 +90,9 @@ namespace eapo::asio
 				if (open[channel])
 				{
 					const uint32_t contiguous = (std::min)(taken, capacity - first);
-					const double* const queue = samples.data() + packed * capacity;
-					std::copy_n(queue + first, contiguous, plane);
-					std::copy_n(queue, taken - contiguous, plane + contiguous);
+					const size_t offset = packed * capacity;
+					std::copy_n(samples.begin() + offset + first, contiguous, plane);
+					std::copy_n(samples.begin() + offset, taken - contiguous, plane + contiguous);
 					std::fill_n(plane + taken, frames - taken, 0.0);
 				}
 				else

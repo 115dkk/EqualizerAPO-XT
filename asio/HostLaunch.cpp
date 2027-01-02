@@ -13,6 +13,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <string_view>
 
 #include "asio/HostProtocol.h"
 #include "platform/windows/Win32Resource.h"
@@ -31,11 +32,11 @@ namespace eapo::asio::HostLaunch
 			if (text == nullptr || *text == L'\0')
 				return false;
 			uint32_t parsed = 0;
-			for (const wchar_t* character = text; *character != L'\0'; character++)
+			for (wchar_t character : std::wstring_view(text))
 			{
-				if (*character < L'0' || *character > L'9')
+				if (character < L'0' || character > L'9')
 					return false;
-				const uint32_t digit = static_cast<uint32_t>(*character - L'0');
+				const uint32_t digit = static_cast<uint32_t>(character - L'0');
 				parsed = parsed > (maxLingerMs - digit) / 10 ? maxLingerMs : parsed * 10 + digit;
 			}
 			value = parsed;

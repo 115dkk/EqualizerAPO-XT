@@ -264,7 +264,7 @@ namespace eapo::asio
 			// The median spacing, so a stray stall does not decide.
 			uint64_t sorted[bridgeCalibrationEvents];
 			std::memcpy(sorted, spacings_, sizeof(sorted));
-			std::sort(sorted, sorted + bridgeCalibrationEvents);
+			std::sort(std::begin(sorted), std::end(sorted));
 			const uint64_t typical = sorted[bridgeCalibrationEvents / 2];
 			const uint64_t devicePeriod = periodNanos_ * current_;
 			const uint64_t threshold = devicePeriod + devicePeriod * (bridgeThresholdNumerator - bridgeThresholdDenominator) / bridgeThresholdDenominator;
@@ -350,11 +350,11 @@ namespace eapo::asio
 			discarded_ += frames - plan.copyFrames;
 			if (plan.copyFrames == 0)
 				return;
-			unsigned char* at = storage_.data() + pendingFrames_ * frameBytes_;
+			const size_t offset = pendingFrames_ * frameBytes_;
 			if (silent || data == nullptr)
-				std::memset(at, 0, plan.copyFrames * frameBytes_);
+				std::memset(&storage_[offset], 0, plan.copyFrames * frameBytes_);
 			else
-				std::memcpy(at, data, plan.copyFrames * frameBytes_);
+				std::memcpy(&storage_[offset], data, plan.copyFrames * frameBytes_);
 			pendingFrames_ += plan.copyFrames;
 		}
 
@@ -404,9 +404,9 @@ namespace eapo::asio
 				std::memset(plane, 0, static_cast<size_t>(hold) * bytesPerSample_);
 				if (give == 0)
 					continue;
-				const unsigned char* from = storage_.data() + adjust.drop * frameBytes_ + c * bytesPerSample_;
+				const size_t offset = adjust.drop * frameBytes_ + c * bytesPerSample_;
 				for (unsigned f = 0; f < needed; f++)
-					std::memcpy(encoded_.data() + f * bytesPerSample_, from + f * frameBytes_, bytesPerSample_);
+					std::memcpy(&encoded_[f * bytesPerSample_], &storage_[offset + f * frameBytes_], bytesPerSample_);
 				codec_.toDouble(encoded_.data(), decoded_.data(), needed);
 				resampler_.process(decoded_.data(), converted_.data(), give, adjust.step);
 				codec_.fromDouble(converted_.data(), plane + hold * bytesPerSample_, give);
@@ -446,13 +446,14 @@ namespace eapo::asio
 				pendingFrames_ -= drop;
 				std::memmove(storage_.data(), storage_.data() + drop * frameBytes_, pendingFrames_ * frameBytes_);
 			}
-			const unsigned char* from = storage_.data();
+			size_t offset = 0;
 			for (unsigned f = 0; f < taken; f++)
 			{
 				for (unsigned c = 0; c < channels_; c++)
 				{
-					std::memcpy(static_cast<unsigned char*>(planes[c]) + static_cast<size_t>(hold + f) * bytesPerSample_, from, bytesPerSample_);
-					from += bytesPerSample_;
+					std::memcpy(static_cast<unsigned char*>(planes[c]) + static_cast<size_t>(hold + f) * bytesPerSample_,
+						&storage_[offset], bytesPerSample_);
+					offset += bytesPerSample_;
 				}
 			}
 			if (taken < give)
@@ -1820,7 +1821,7 @@ namespace eapo::asio
 		const size_t frameBytes = static_cast<size_t>(port.channels) * port.container.bytes();
 		const wasapi::OutputStager::Step step = port.stager.stage();
 		wasapi::interleave(port.planePointers[half].data(), port.channels, port.container.bytes(), static_cast<unsigned>(frames_),
-			port.block.data() + static_cast<size_t>(step.slot) * static_cast<size_t>(frames_) * frameBytes);
+			&port.block[static_cast<size_t>(step.slot) * static_cast<size_t>(frames_) * frameBytes]);
 		committed_.store(true, std::memory_order_release);
 		if (step.writeFrames == 0)
 			return;

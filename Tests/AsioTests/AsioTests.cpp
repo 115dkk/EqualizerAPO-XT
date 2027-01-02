@@ -690,7 +690,7 @@ namespace
 			for (size_t i = 0; i < codes.size(); i++)
 			{
 				const uint32_t raw = static_cast<uint32_t>(codes[i]);
-				std::memcpy(source.data() + i * bytesPerSample, &raw, bytesPerSample);
+				std::memcpy(&source[i * bytesPerSample], &raw, bytesPerSample);
 			}
 			std::vector<double> values(codes.size());
 			std::vector<unsigned char> encoded(source.size());
@@ -1388,7 +1388,7 @@ namespace
 			for (size_t f = 0; f < recorded.size() / sizeof(float); f += 128)
 			{
 				float sample = 0.0f;
-				std::memcpy(&sample, recorded.data() + f * sizeof(float), sizeof(float));
+				std::memcpy(&sample, &recorded[f * sizeof(float)], sizeof(float));
 				if (sample == 0.0f && checked == 0)
 					continue;
 				// The first output is queued behind the silent 256-frame prime.
@@ -1693,7 +1693,7 @@ namespace
 		const std::vector<unsigned char>& recorded = host.inputRecord(0);
 		bool arrived = false;
 		for (size_t i = 0; i + 4 <= recorded.size() && !arrived; i += 4)
-			arrived = std::memcmp(recorded.data() + i, half, 4) == 0;
+			arrived = std::memcmp(&recorded[i], half, 4) == 0;
 		harness.expect(arrived, "the microphone's sample reached the host");
 		host.disposeBuffers();
 	}
@@ -1845,7 +1845,7 @@ namespace
 	bool recordCarries(const std::vector<unsigned char>& record, size_t from, size_t to, const BYTE (&sample)[4])
 	{
 		for (size_t i = from; i + 4 <= to && i + 4 <= record.size(); i += 4)
-			if (std::memcmp(record.data() + i, sample, 4) == 0)
+			if (std::memcmp(&record[i], sample, 4) == 0)
 				return true;
 		return false;
 	}
@@ -1903,7 +1903,7 @@ namespace
 		{
 			const BYTE silence[4] = {};
 			harness.require(record.size() >= restartAt + 4, "the second run recorded input");
-			harness.expect(std::memcmp(record.data() + restartAt, silence, 4) == 0, "the second run begins with pre-roll silence");
+			harness.expect(std::memcmp(&record[restartAt], silence, 4) == 0, "the second run begins with pre-roll silence");
 		}
 		host.disposeBuffers();
 	}
@@ -2904,7 +2904,7 @@ namespace
 					}
 					const auto& bytes = rig.host->inputRecord(slot);
 					harness.requireEqual(bytes.size(), static_cast<size_t>(rig.host->switches()) * 64 * sizeof(double), "every Float64 block arrived");
-					harness.expect(std::memcmp(bytes.data() + first * 64 * sizeof(double), expected.data(), expected.size() * sizeof(double)) == 0,
+					harness.expect(std::memcmp(&bytes[static_cast<size_t>(first) * 64 * sizeof(double)], expected.data(), expected.size() * sizeof(double)) == 0,
 						"Float64 pairs preserve every bit, with silence at each start and while stale");
 				}
 			}

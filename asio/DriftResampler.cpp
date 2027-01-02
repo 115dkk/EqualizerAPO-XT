@@ -19,7 +19,7 @@ namespace eapo::asio::wasapi
 		kernel_.resize((phases + 1) * taps);
 		for (unsigned p = 0; p <= phases; p++)
 		{
-			double* row = kernel_.data() + p * taps;
+			const size_t row = p * taps;
 			const double center = historyFrames - delayFrames + static_cast<double>(p) / phases;
 			double sum = 0.0;
 			for (unsigned i = 0; i < taps; i++)
@@ -28,11 +28,11 @@ namespace eapo::asio::wasapi
 				const double x = std::numbers::pi * (i - center);
 				const double angle = x / delayFrames;
 				const double window = 0.35875 + 0.48829 * std::cos(angle) + 0.14128 * std::cos(2 * angle) + 0.01168 * std::cos(3 * angle);
-				row[i] = x == 0.0 ? 1.0 : std::sin(x) * window / x;
-				sum += row[i];
+				kernel_[row + i] = x == 0.0 ? 1.0 : std::sin(x) * window / x;
+				sum += kernel_[row + i];
 			}
 			for (unsigned i = 0; i < taps; i++)
-				row[i] /= sum;
+				kernel_[row + i] /= sum;
 		}
 	}
 
@@ -49,12 +49,12 @@ namespace eapo::asio::wasapi
 			const unsigned offset = static_cast<unsigned>(position);
 			const double phase = (position - offset) * phases;
 			const unsigned index = static_cast<unsigned>(phase);
-			const double* row = kernel_.data() + index * taps;
+			const size_t row = index * taps;
 			double a = 0.0, b = 0.0;
 			for (unsigned i = 0; i < taps; i++)
 			{
-				a += input[offset + i] * row[i];
-				b += input[offset + i] * row[taps + i];
+				a += input[offset + i] * kernel_[row + i];
+				b += input[offset + i] * kernel_[row + taps + i];
 			}
 			output[f] = a + (phase - index) * (b - a);
 		}

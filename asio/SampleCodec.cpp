@@ -84,10 +84,10 @@ namespace eapo::asio
 			const uint8_t* in = static_cast<const uint8_t*>(source);
 			for (unsigned i = 0; i < count; i++)
 			{
-				const uint8_t* b = in + 3 * i;
+				const size_t offset = static_cast<size_t>(i) * 3;
 				const uint32_t raw = bigEndian
-					? (static_cast<uint32_t>(b[0]) << 16) | (static_cast<uint32_t>(b[1]) << 8) | b[2]
-					: (static_cast<uint32_t>(b[2]) << 16) | (static_cast<uint32_t>(b[1]) << 8) | b[0];
+					? (static_cast<uint32_t>(in[offset]) << 16) | (static_cast<uint32_t>(in[offset + 1]) << 8) | in[offset + 2]
+					: (static_cast<uint32_t>(in[offset + 2]) << 16) | (static_cast<uint32_t>(in[offset + 1]) << 8) | in[offset];
 				const int32_t value = (raw & 0x00800000u) != 0
 					? static_cast<int32_t>(static_cast<int64_t>(raw) - INT64_C(0x1000000))
 					: static_cast<int32_t>(raw);
@@ -102,18 +102,18 @@ namespace eapo::asio
 			for (unsigned i = 0; i < count; i++)
 			{
 				const uint32_t raw = static_cast<uint32_t>(integerSample<24>(source[i])) & 0x00ffffffu;
-				uint8_t* b = out + 3 * i;
+				const size_t offset = static_cast<size_t>(i) * 3;
 				if (bigEndian)
 				{
-					b[0] = static_cast<uint8_t>(raw >> 16);
-					b[1] = static_cast<uint8_t>(raw >> 8);
-					b[2] = static_cast<uint8_t>(raw);
+					out[offset] = static_cast<uint8_t>(raw >> 16);
+					out[offset + 1] = static_cast<uint8_t>(raw >> 8);
+					out[offset + 2] = static_cast<uint8_t>(raw);
 				}
 				else
 				{
-					b[0] = static_cast<uint8_t>(raw);
-					b[1] = static_cast<uint8_t>(raw >> 8);
-					b[2] = static_cast<uint8_t>(raw >> 16);
+					out[offset] = static_cast<uint8_t>(raw);
+					out[offset + 1] = static_cast<uint8_t>(raw >> 8);
+					out[offset + 2] = static_cast<uint8_t>(raw >> 16);
 				}
 			}
 		}

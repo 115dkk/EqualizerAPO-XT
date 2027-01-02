@@ -196,16 +196,16 @@ namespace
 		constexpr BYTE sentinel = 0xa5;
 		const size_t bytes = static_cast<size_t>(frames) * format.Format.nBlockAlign;
 		std::vector<BYTE> storage(bytes + 2 * guard, sentinel);
-		BYTE* data = storage.data() + guard;
 		uint32_t rng = 0;
 		harness.require(keepaliveFormatSupported(format.Format), "test format is supported");
-		fillKeepalive(data, frames, format.Format, dither, rng);
+		fillKeepalive(&storage[guard], frames, format.Format, dither, rng);
 		harness.expect(std::all_of(storage.begin(), storage.begin() + guard, [](BYTE value) { return value == sentinel; })
 			&& std::all_of(storage.end() - guard, storage.end(), [](BYTE value) { return value == sentinel; }),
 			"fill leaves both guard regions untouched, including an unaligned destination");
 		if (!dither)
 		{
-			harness.expect(std::all_of(data, data + bytes, [](BYTE value) { return value == 0; }), "zero mode writes every byte as zero");
+			harness.expect(std::all_of(storage.begin() + guard, storage.end() - guard, [](BYTE value) { return value == 0; }),
+				"zero mode writes every byte as zero");
 			harness.expectEqual(rng, uint32_t(0), "zero mode does not advance the generator");
 			return;
 		}
@@ -224,7 +224,7 @@ namespace
 			if (floating)
 			{
 				float decoded;
-				std::memcpy(&decoded, data + i * sampleBytes, sizeof(decoded));
+				std::memcpy(&decoded, &storage[guard + i * sampleBytes], sizeof(decoded));
 				value = decoded;
 				bounded = bounded && std::isfinite(value) && std::abs(value) <= 2e-5;
 			}
@@ -232,7 +232,7 @@ namespace
 			{
 				uint32_t raw = 0;
 				for (unsigned b = 0; b < sampleBytes; b++)
-					raw |= static_cast<uint32_t>(data[i * sampleBytes + b]) << (b * 8);
+					raw |= static_cast<uint32_t>(storage[guard + i * sampleBytes + b]) << (b * 8);
 				const unsigned bits = format.Format.wBitsPerSample;
 				const int64_t decoded = (raw & (uint32_t(1) << (bits - 1))) != 0
 					? static_cast<int64_t>(raw) - (int64_t(1) << bits) : raw;
