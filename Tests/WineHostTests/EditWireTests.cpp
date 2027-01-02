@@ -245,12 +245,12 @@ TEST_CASE(EditWireTests, panelMessagesRoundTrip)
 	harness.require(open.has_value(), "PanelOpen request encodes");
 	const auto opened = decodePanelOpenRequest(*open);
 	harness.expect(opened && opened->scale == 1.5, "PanelOpen scale round-trips");
-	const auto size = encodePanelOpenReply({360, 8192});
+	const auto size = encodePanelOpenReply({4096, 4000});
 	harness.require(size.has_value(), "PanelOpen reply encodes");
-	harness.expect(*size == std::vector<uint8_t>({0x68, 0x01, 0, 0, 0x00, 0x20, 0, 0}),
+	harness.expect(*size == std::vector<uint8_t>({0, 0x10, 0, 0, 0xa0, 0x0f, 0, 0}),
 		"panel size is little-endian");
 	const auto decodedSize = decodePanelOpenReply(*size);
-	harness.expect(decodedSize && decodedSize->width == 360 && decodedSize->height == 8192,
+	harness.expect(decodedSize && decodedSize->width == 4096 && decodedSize->height == 4000,
 		"panel size round-trips");
 
 	PanelExchangeRequest request;
@@ -341,7 +341,10 @@ TEST_CASE(EditWireTests, malformedPanelPayloadsAreRejected)
 		return decodePanelExchangeReply(bytes).has_value(); }, "PanelExchange reply accepts its exact length only");
 
 	harness.expectFalse(encodePanelOpenReply({0, 1}).has_value(), "an empty panel is refused");
-	harness.expectFalse(encodePanelOpenReply({1, 8193}).has_value(), "a panel side over 8192 is refused");
+	harness.expectFalse(encodePanelOpenReply({4097, 1}).has_value(), "PanelOpen refuses a panel wider than capture");
+	harness.expectFalse(encodePanelOpenReply({1, 4001}).has_value(), "PanelOpen refuses a panel taller than capture");
+	harness.expectFalse(decodePanelOpenReply(std::vector<uint8_t>{0, 0x10, 0, 0, 0xa1, 0x0f, 0, 0}).has_value(),
+		"a reply that would clip the last row is refused");
 	harness.expectFalse(decodePanelOpenReply(std::vector<uint8_t>{0, 0, 0, 0, 1, 0, 0, 0}).has_value(),
 		"a zero panel side is rejected");
 

@@ -24,9 +24,10 @@
 #include "services/security/ConfigFileReference.h"
 #include "vst/FaultQuarantine.h"
 #include "vst/PluginCallGuard.h"
-#include "vst/PluginOpening.h"
+#include "vst/InstanceBringUp.h"
 #include "vst/PluginUiThread.h"
 #include "vst/VSTPluginInstance.h"
+#include "vst/VSTPluginLibrary.h"
 #include "vst/winehost/EditWire.h"
 
 namespace eapo::asio
@@ -240,7 +241,8 @@ namespace
 				panelFault.store(true, std::memory_order_release);
 			}
 			// audit #669 TD-119: never re-enter a faulted instance, even to
-			// destroy it. Reclaim the host's conversion buffers independently.
+			// destroy it. A fault during a parameter flush can leave its mutex
+			// locked. Reclaim the host's conversion buffers independently.
 			leaveInstance();
 		}
 
@@ -458,16 +460,24 @@ namespace
 			EditPlugin opening(pluginFileName);
 			const auto file = ConfigFileReference::library(L"", candidateCommand.libraryPath, L"");
 			opening.faultKey = ::vst::FaultKey(file.path, candidateCommand.chunkData, candidateCommand.paramMap);
-			::vst::PluginLoad loaded;
-			if (!file || !PluginUiThread::run([&] {
-				loaded = ::vst::loadPlugin(candidateCommand.libraryPath, file.path,
-					{candidateCommand.chunkData, candidateCommand.paramMap});
+			VSTPluginLibrary::LoadResult loaded;
+			if (!file || opening.faultKey.quarantined() || !opening.guarded(L"load", [&] {
+				loaded = VSTPluginLibrary::load(candidateCommand.libraryPath, &file.path);
 			}) || !loaded.succeeded())
 			{
+				if (loaded.faulted)
+					opening.faultKey.record();
 				sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in library could not be loaded.", options_.frameTimeoutMs);
 				return;
 			}
 			auto& candidate = opening.instance;
+			if (!opening.guarded(L"create", [&] {
+				candidate = VSTPluginInstance::create(loaded.library, VSTPluginInstance::ProcessLevel::User, opening.faultKey);
+			}) || !candidate)
+			{
+				sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in instance could not be initialized.", options_.frameTimeoutMs);
+				return;
+			}
 			VSTPluginInstance::NegotiationRequest negotiation;
 			negotiation.channelCount = static_cast<int>(request->channels);
 			negotiation.stereoInput = candidateCommand.stereoInput;
@@ -475,15 +485,12 @@ namespace
 				negotiation.contract = candidateCommand.busContract;
 			opening.workspace = std::make_shared<VSTPluginInstance::ProcessingWorkspace>();
 			const ::vst::ProcessingSetup setup{static_cast<float>(request->sampleRate), editBlockFrames,
-				VSTPluginInstance::InputWidth::Float, opening.workspace, [&](VSTPluginInstance& restored) {
-					return restored.writeToEffect(candidateCommand.chunkData, candidateCommand.paramMap);
+				VSTPluginInstance::InputWidth::Float, opening.workspace, [&] {
+					return candidate->writeToEffect(candidateCommand.chunkData, candidateCommand.paramMap);
 				}};
 			::vst::BringUpResult result;
 			if (!PluginUiThread::run([&] {
-				auto opened = ::vst::openInstance(loaded.library, opening.faultKey, VSTPluginInstance::ProcessLevel::User,
-					{true, &negotiation, &setup});
-				candidate = std::move(opened.instance);
-				result = std::move(opened.result);
+				result = ::vst::bringUpInstance(*candidate, {true, &negotiation, &setup});
 			}))
 			{
 				callFailed();
@@ -509,6 +516,8 @@ namespace
 					step = L"restore";
 					message = L"The plug-in refused its saved state.";
 				}
+				if (result.containedByInstance)
+					opening.faultKey.record();
 				if (result.containedByInstance && candidate->setupFault().result)
 				{
 					// Preserve the code the session's SEH guard reports for an
@@ -743,6 +752,7 @@ namespace
 			case HostPanel::Opening::NoEditor: refusal = L"The plug-in has no editor of its own."; break;
 			case HostPanel::Opening::AnotherPanelOpen: refusal = L"Another plug-in editor is open."; break;
 			case HostPanel::Opening::NoWindow: refusal = L"This host cannot show plug-in editors."; break;
+			case HostPanel::Opening::TooLarge: refusal = L"The plug-in editor is too large to capture."; break;
 			}
 			if (refusal != nullptr)
 			{
