@@ -41,11 +41,11 @@ void writeMarkers(QSettings& settings, const QStringList& markers)
 		settings.setValue(QLatin1String(markerKey), markers);
 	settings.sync();
 }
-}
 
-QString VstPanelCrashMarker::normalizedIdentity(const QString& libraryPath)
+QString normalizedIdentity(const QString& libraryPath)
 {
 	return QDir::cleanPath(QDir::fromNativeSeparators(libraryPath)).toCaseFolded();
+}
 }
 
 void VstPanelCrashMarker::markOpen(const QString& libraryPath)

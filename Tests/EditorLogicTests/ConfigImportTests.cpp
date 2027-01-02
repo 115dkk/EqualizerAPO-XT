@@ -979,7 +979,7 @@ TEST_CASE(EditorLogicTests, testLegacyMigrationScanAndPolicy)
 	expectEqual(nested.rootDest, "config/config.txt", "default layout keeps the folder prefix");
 
 	// Policy: the pure classification the elevated hook acts on.
-	using Policy = EqAPO::Import::LegacyMigrationPolicy;
+	namespace Policy = EqAPO::Import::LegacyMigrationPolicy;
 	const QString stableRoot = Policy::stableConfigRoot("C:/Users/me/AppData/Local");
 	expectEqual(stableRoot, "C:/Users/me/AppData/Local/EqualizerAPO-XT/config",
 		"stable root derives from LOCALAPPDATA");

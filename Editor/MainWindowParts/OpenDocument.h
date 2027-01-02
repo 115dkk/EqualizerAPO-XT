@@ -94,14 +94,13 @@ struct DocumentSaveTransition
 // The widget-free document-save decision (audit #467 TD-44). MainWindow owns
 // the file write and presents any error; this core decides the resulting
 // title, path, dirty flag and analysis restart without touching widgets.
-class DocumentSaveCore
+namespace DocumentSaveCore
 {
-public:
-	static QString targetPath(const DocumentState& document, DocumentSaveReason reason,
-		const QString& newPath = QString());
-	static DocumentSaveTransition transition(const DocumentState& document,
-		DocumentSaveReason reason, const QString& newPath, const DocumentWriteResult& writeResult);
-};
+QString targetPath(const DocumentState& document, DocumentSaveReason reason,
+	const QString& newPath = QString());
+DocumentSaveTransition transition(const DocumentState& document,
+	DocumentSaveReason reason, const QString& newPath, const DocumentWriteResult& writeResult);
+}
 
 namespace RecentFiles
 {

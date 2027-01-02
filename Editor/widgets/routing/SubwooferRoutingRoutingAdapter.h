@@ -25,22 +25,21 @@
 #include "SubwooferRouting/State.h"
 #include "filters/CopyCommand.h"
 
-class SubwooferRoutingRoutingAdapter
+namespace SubwooferRoutingRoutingAdapter
 {
-public:
-	static std::vector<Assignment> toBassSendAssignments(
-		const subroute::SubwooferRoutingState& state);
-	static QStringList bassSendSources(
-		const subroute::SubwooferRoutingState& state);
-	static void applyBassSendAssignments(
-		subroute::SubwooferRoutingState& state,
-		const std::vector<Assignment>& assignments);
+std::vector<Assignment> toBassSendAssignments(
+	const subroute::SubwooferRoutingState& state);
+QStringList bassSendSources(
+	const subroute::SubwooferRoutingState& state);
+void applyBassSendAssignments(
+	subroute::SubwooferRoutingState& state,
+	const std::vector<Assignment>& assignments);
 
-	static std::vector<Assignment> toOutputAssignments(
-		const subroute::SubwooferRoutingState& state);
-	static QStringList outputSources(
-		const subroute::SubwooferRoutingState& state);
-	static void applyOutputAssignments(
-		subroute::SubwooferRoutingState& state,
-		const std::vector<Assignment>& assignments);
-};
+std::vector<Assignment> toOutputAssignments(
+	const subroute::SubwooferRoutingState& state);
+QStringList outputSources(
+	const subroute::SubwooferRoutingState& state);
+void applyOutputAssignments(
+	subroute::SubwooferRoutingState& state,
+	const std::vector<Assignment>& assignments);
+}
