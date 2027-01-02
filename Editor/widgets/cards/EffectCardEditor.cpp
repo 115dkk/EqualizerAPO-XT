@@ -163,10 +163,16 @@ QWidget* EffectCardEditor::modeBlock()
 	//: one half of a two-way switch.
 	const QString punch = tr("Punch");
 	segment->setLabels({ deep, punch });
-	segment->setCurrentIndex(model.mode() == BassShapeCommand::Mode::Punch ? 1 : 0);
-	connect(segment, &SegmentedControl::currentIndexChanged, this, [this](int index) {
+	const auto showMode = [this, segment] {
+		const QSignalBlocker blocker(segment);
+		segment->setCurrentIndex(model.mode() == BassShapeCommand::Mode::Punch ? 1 : 0);
+	};
+	showMode();
+	connect(segment, &SegmentedControl::currentIndexChanged, this, [this, showMode](int index) {
 		if (model.setMode(index == 1 ? BassShapeCommand::Mode::Punch : BassShapeCommand::Mode::Deep))
 			commit();
+		else
+			showMode();
 	});
 	layout->setSpacing(segment->captionSpacing());
 	layout->addWidget(segment);
