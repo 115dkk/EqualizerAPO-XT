@@ -16,6 +16,7 @@
 
 #include "ConfigCheck/EditReview.h"
 #include "ConfigCheck/FolderSnapshot.h"
+#include "platform/windows/Win32Resource.h"
 #include "SubwooferRouting/Json.h"
 #include "text/WideString.h"
 
@@ -313,6 +314,25 @@ TEST_CASE(EditReviewTests, testOtherEventsAndNoEvents)
 	absent.stateFolder = test.setup.stateFolder;
 	harness.expectTrue(ask(command("PreToolUse", "cat a.txt"), absent).silent
 		&& ask(command("PostToolUse", "cat a.txt"), absent).silent, "without the equalizer there is nothing to watch");
+}
+
+TEST_CASE(EditReviewTests, testIncompleteFolderSnapshots)
+{
+	using eapo::configcheck::FolderSnapshot;
+	const auto test = folders(L"incomplete-snapshot");
+	const auto& folder = test.setup.configFolder;
+	const auto path = folder + L"\\config.txt";
+	save(path, "Preamp: -6 dB\n");
+	{
+		winutil::UniqueHandle file(CreateFileW(path.c_str(), GENERIC_READ, 0, nullptr,
+			OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+		harness.require(static_cast<bool>(file), "hold the text file without sharing");
+		harness.expectFalse(FolderSnapshot::take(folder).complete(), "an unreadable file makes the snapshot incomplete");
+	}
+	save(path, std::string(1024 * 1024, ' '));
+	harness.expectTrue(FolderSnapshot::take(folder).complete(), "one MiB fits");
+	save(path, std::string(1024 * 1024 + 1, ' '));
+	harness.expectFalse(FolderSnapshot::take(folder).complete(), "an oversized file makes the snapshot incomplete");
 }
 
 TEST_CASE(EditReviewTests, testSnapshotsSurviveTheirFile)

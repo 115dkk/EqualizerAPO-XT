@@ -68,9 +68,15 @@ int printFile(const std::wstring& path)
 		return fail("The installed Equalizer APO XT has no command reference. It needs version 2.119 or newer.");
 	char buffer[16384];
 	DWORD count = 0;
-	while (ReadFile(file.get(), buffer, sizeof(buffer), &count, nullptr) && count != 0)
-		std::fwrite(buffer, 1, count, stdout);
-	return std::fflush(stdout) == 0 ? success : failed;
+	for (;;)
+	{
+		if (!ReadFile(file.get(), buffer, sizeof(buffer), &count, nullptr))
+			return fail("Could not read the installed command reference.");
+		if (count == 0)
+			return std::fflush(stdout) == 0 ? success : failed;
+		if (std::fwrite(buffer, 1, count, stdout) != count)
+			return failed;
+	}
 }
 
 int runInstalled(const std::wstring& program)
