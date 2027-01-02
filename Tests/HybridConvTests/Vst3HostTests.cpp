@@ -689,6 +689,37 @@ TEST_CASE(Vst3HostTests, aProcessFaultBlocksTheNextFilterBeforeTheFirstIsDestroy
 	harness.expectEqual(attempts(), 2u, "the fault remains recorded after the last matching filter is destroyed");
 }
 
+TEST_CASE(Vst3HostTests, aProcessFaultLeavesTheOtherInstancesToBeReleased)
+{
+	const wstring mode = wstring(L"Siblings-") + testvst3::mode::faultProcess;
+	SetEnvironmentVariableW(L"EAPO_TEST_VST3_UI_THREAD_BOUND", L"1");
+	const auto library = loadScenarioLibrary(L"ProcessSiblings.vst3", mode.c_str());
+	SetEnvironmentVariableW(L"EAPO_TEST_VST3_UI_THREAD_BOUND", nullptr);
+	const auto read = reinterpret_cast<testvst3::ReadUiThreadCounters>(GetProcAddress(
+		GetModuleHandleW(mode.c_str()), testvst3::uiThreadCountersExport));
+	harness.require(read != nullptr, "the fixture counts live components");
+	const auto live = [&] {
+		testvst3::UiThreadCounters counters;
+		read(&counters);
+		return counters.liveComponents;
+	};
+	// Two endpoints play through the same line.
+	auto first = std::make_unique<VSTPluginFilter>(library, L"", std::unordered_map<wstring, float>());
+	auto second = std::make_unique<VSTPluginFilter>(library, L"", std::unordered_map<wstring, float>());
+	first->initialize(48000.0f, 4, {L"L", L"R"});
+	second->initialize(48000.0f, 4, {L"L", L"R"});
+	harness.requireEqual(live(), 2u, "both filters hold a component");
+	double left = 0.25, right = -0.5, outLeft = 0.0, outRight = 0.0;
+	double* input[] = {&left, &right};
+	double* output[] = {&outLeft, &outRight};
+	first->process(output, input, 1);
+	harness.expectTrue(outLeft == left && outRight == right, "the faulting block passes through");
+	second.reset();
+	harness.expectEqual(live(), 1u, "the component that did not crash is released");
+	first.reset();
+	harness.expectEqual(live(), 1u, "the crashed one is left alone");
+}
+
 TEST_CASE(Vst3HostTests, onlyProcessingFaultsAreRetriedWhenReloadIsEnabled)
 {
 	test::TestDirectory files(L"Vst3Reload");

@@ -287,7 +287,7 @@ protected:
 	template<class Call>
 	bool leavePlugin(const wchar_t* step, const Call& call)
 	{
-		if (detached() || detachIfQuarantined())
+		if (detached() || detachBesideDead())
 			return false;
 		const PluginCallResult result = pluginCallGuarded(call);
 		if (!result)
@@ -327,8 +327,10 @@ protected:
 	std::function<void(int, int)> sizeWindowFunc;
 
 private:
-	// An instance of the same module and state died: this one stays out as well.
-	bool detachIfQuarantined();
+	// Another instance of this module and state died on its way out: this one
+	// would take the same way, so it stays behind as well. A fault while
+	// processing says nothing about that way.
+	bool detachBesideDead();
 	void abandonPlugin(const wchar_t* step, const PluginCallResult& fault);
 
 	vst::FaultKey faultKey;

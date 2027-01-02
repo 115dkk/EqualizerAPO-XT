@@ -71,6 +71,7 @@ public:
 	// still has, live in the module: it stays mapped for the rest of the
 	// process, and neither its factory nor ExitDll is called again.
 	void abandon() noexcept { abandoned.store(true, std::memory_order_release); }
+	bool isAbandoned() const noexcept { return abandoned.load(std::memory_order_acquire); }
 
 protected:
 	bool loadFunctions() override;

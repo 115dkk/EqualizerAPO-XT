@@ -268,13 +268,10 @@ void VSTPluginInstance::ProcessingLease::reset()
 	owner = nullptr;
 }
 
-bool VSTPluginInstance::detachIfQuarantined()
+bool VSTPluginInstance::detachBesideDead()
 {
-	if (!faultKey.quarantined())
+	if (!library || !library->isAbandoned() || !faultKey.quarantined())
 		return false;
-	// The objects stay behind in the module, like those of the one that died.
-	if (library)
-		library->abandon();
 	detach();
 	return true;
 }
