@@ -46,7 +46,7 @@ namespace eapo::spatial
 		// Rejects invalid indices, duplicate streams, null pointers and counts
 		// outside 1..maxObjectsPerBlock without changing the mix.
 		bool addStream(unsigned stream, uint32_t objects, const uint8_t* properties, const float* planar,
-			std::span<ObjectBearing> bearings = {}) noexcept;
+			std::span<const ObjectPosition> positions = {}, std::span<std::array<double, 3>> directions = {}) noexcept;
 		// Overwrites output[channel][0..frames) for every layout channel.
 		void endBlock(double* const* output) noexcept;
 		// Forget slots and filter histories for one stream or all of them.

@@ -135,7 +135,7 @@ namespace eapo::spatial
 	}
 
 	bool ObjectMixer::addStream(unsigned stream, uint32_t objects, const uint8_t* properties, const float* planar,
-		std::span<ObjectBearing> bearings) noexcept
+		std::span<const ObjectPosition> positions, std::span<std::array<double, 3>> directions) noexcept
 	{
 		if (!frames_ || stream >= streams_.size() || !objects || objects > maxObjectsPerBlock
 			|| !properties || !planar || streams_[stream].added)
@@ -145,7 +145,7 @@ namespace eapo::spatial
 		state.added = true;
 		for (uint32_t k = 0; k < objects; ++k)
 		{
-			const ObjectRecord record = decodeObjectRecord(properties + k * objectRecordBytes);
+			ObjectRecord record = decodeObjectRecord(properties + k * objectRecordBytes);
 			const float* pcm = planar + size_t(k) * frames_;
 			Slot& slot = state.objectSlots[k];
 			const bool fresh = !slot.used || slot.identity != record.identity || slot.type != record.type
@@ -163,18 +163,19 @@ namespace eapo::spatial
 				gain *= record.gain;
 			if (record.type == 1)
 			{
-				ObjectBearing* const bearing = k < bearings.size() ? &bearings[k] : nullptr;
-				// A new mixer meets objects that hold a position they will not
-				// repeat; the mixer before it left that position here.
-				if (fresh && bearing && bearing->known && bearing->identity == record.identity
-					&& !hasFlag(record, ObjectFlag::Fresh))
+				// This mixer never heard the position an object holds if the object
+				// reported it before the mixer's first block.
+				if (!slot.positioned && !hasFlag(record, ObjectFlag::PositionValid)
+					&& k < positions.size() && positions[k].flags && positions[k].identity == record.identity)
 				{
-					slot.direction = bearing->direction;
-					slot.positioned = true;
+					record.flags |= positions[k].flags;
+					record.x = positions[k].x;
+					record.y = positions[k].y;
+					record.z = positions[k].z;
 				}
 				addDynamic(slot, record, pcm, gain, fresh, silent, state.normalizer);
-				if (bearing)
-					*bearing = {record.identity, slot.positioned, slot.direction};
+				if (k < directions.size())
+					directions[k] = slot.direction;
 			}
 			else if (!silent)
 				addStatic(record.type, pcm, gain);

@@ -34,14 +34,17 @@ namespace eapo::spatial
 			bool rendered = false, formatMismatch = false;
 			uint32_t generation = 0;
 			ObjectCapture::Block block;
-			// Dynamic objects only, while rendered. A record can leave the position
-			// out while the object holds it, so the bearing outlives the block, and
-			// the mixer that rendered it: the next configuration's takes it over.
-			std::array<ObjectBearing, maxObjectsPerBlock> bearings{};
+			// An object reports its position when it changes. The feed sees every
+			// block, also those left to Windows or dropped, and outlives the
+			// mixers, so a new configuration's mixer finds the position here.
+			std::array<ObjectPosition, maxObjectsPerBlock> positions{};
+			// Right, front, up, as the mixer plays each dynamic object of a
+			// rendered block. Zero for one without a direction.
+			std::array<std::array<double, 3>, maxObjectsPerBlock> directions{};
 		};
 		unsigned streamCount() const noexcept {return static_cast<unsigned>(streams_.size());}
 		const StreamBlock& stream(unsigned index) const noexcept {return streams_[index].view;}
-		auto& bearings(unsigned index) noexcept {return streams_[index].view.bearings;}
+		auto& renderDirections(unsigned index) noexcept {return streams_[index].view.directions;}
 		void grant(unsigned stream, uint32_t frames = 0) noexcept;
 		// Both configurations in a crossfade report the same view. Latch each
 		// outcome until advance so the publisher counts that block only once.
@@ -74,6 +77,7 @@ namespace eapo::spatial
 		Counters counters() const noexcept;
 
 	private:
+		static void notePositions(StreamBlock& view) noexcept;
 		struct Stream
 		{
 			StreamBlock view;

@@ -7,7 +7,6 @@
 
 #pragma once
 
-#include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
@@ -36,13 +35,12 @@ namespace eapo::spatial
 		float gain = 1;
 	};
 
-	// Where the renderer last placed the object in one place of a stream's list.
-	// The direction is right, front, up, and zero for an object without one.
-	struct ObjectBearing
+	// The position an object last reported, for the records that leave it out.
+	struct ObjectPosition
 	{
 		uint32_t identity = 0;
-		bool known = false;
-		std::array<double, 3> direction{};
+		uint32_t flags = 0; // PositionValid once it is known, with RoomPosition.
+		float x = 0, y = 0, z = 0;
 	};
 
 	constexpr size_t objectRecordBytes = 32;

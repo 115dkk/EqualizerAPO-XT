@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstring>
 #include <latch>
+#include <numbers>
 #include <string>
 #include <thread>
 
@@ -285,6 +286,49 @@ TEST_CASE(EngineOrchestrationTests, testSpatialBeaconEngine)
 	for (unsigned i = 50; i < ObjectFeed::idlePeriods; ++i)
 		process();
 	harness.require(!result.streams && result.underruns == ObjectFeed::idlePeriods, "idle stream released");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialHeldPositionReachesEveryMixer)
+{
+	const auto prefix = localPrefix();
+	Publication publication(endpoint, State::Idle, prefix.c_str());
+	Reader reader(endpoint, prefix.c_str());
+	spatial_test::Fixture source({1, 65536});
+	ObjectFeed feed(source.reader);
+	FilterEngine engine;
+	engine.setObjectFeed(&feed);
+	constexpr unsigned frames = 480;
+	initializeEngine(engine, 48000, 2, frames, writeConfig(harness, L"spatial-held-51.txt", "SpatialObjects: Layout 5.1\n"));
+	source.input.setAudio(1, frames, 1);
+	auto& record = source.input.audio.records[0];
+	Snapshot result;
+	uint64_t ticks = 0;
+	const auto process = [&](uint32_t flags) {
+		// The rear right corner of the room, reported once.
+		record = {81, frames, 1, flags, 1.0f, 1.0f, 0.0f, 1.0f};
+		if (!flags)
+			record.x = record.y = 0;
+		std::fill(source.input.audio.pcm.begin(), source.input.audio.pcm.end(), 0.125f);
+		harness.require(source.capture() == CaptureOutcome::Captured, "capture the object");
+		feed.advance();
+		processDcBlock(engine, 0, 0, frames);
+		publication.noteBlock(feed, ++ticks, true);
+		harness.require(reader.read(result) && result.objectCount == 1, "read this engine period");
+	};
+	const auto standsAt = [&](double degrees) {
+		const double radians = degrees * std::numbers::pi / 180.0;
+		return std::abs(result.objects[0].x - std::sin(radians)) < 1e-6
+			&& std::abs(result.objects[0].z + std::cos(radians)) < 1e-6;
+	};
+	process(4u | static_cast<uint32_t>(eapo::spatial::ObjectFlag::RoomPosition));
+	harness.require(result.renderedBlocks == 0, "Windows plays the block that carries the position");
+	process(0);
+	harness.expect(result.renderedBlocks == 1 && standsAt(110), "the first rendered block knows the position all the same");
+	harness.require(engine.loadConfig(writeConfig(harness, L"spatial-held-71.txt", "SpatialObjects: Layout 7.1\n")),
+		"queue a crossfade to another layout");
+	for (unsigned i = 0; i < 20; ++i)
+		process(0);
+	harness.expect(standsAt(150), "the new layout places the held corner on its own rear speaker");
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialBeaconUnpublishedCounters)
