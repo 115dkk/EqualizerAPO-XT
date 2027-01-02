@@ -27,6 +27,7 @@ sound leaves that scan at its first samples.
 | Parametric filters | The two last inputs and outputs of every channel in the SIMD group. A group is skipped whole or computed whole, because a channel moved to another kernel could round differently. |
 | IIR | The channel's input and output history. |
 | Contour, BassShape, TrebleLift | Both states of every section. |
+| BassShape with compression | Both states of every section in the steady and boosted branches. The shared compressor still tracks the loudest channel. |
 | Harmonics | Its two filters and the four oversampling histories. |
 | Loudness correction | Both shelves. |
 | Velvet | The delay line. The pattern keeps renewing for skipped channels. |
@@ -50,6 +51,11 @@ Not covered, on purpose:
   state.
 - Subwoofer Routing only computes the channels its paths name.
 - SpatialObjects renders objects, not its input channels.
+- StereoWidth mixes the difference between left and right into both outputs.
+  A silent input can therefore have a nonzero output.
+- Compressor and Limiter use one peak detector and one gain for the whole
+  selection. The detector must follow every sample, including its release
+  while the inputs are silent.
 
 ## A new filter
 

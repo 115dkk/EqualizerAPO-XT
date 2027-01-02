@@ -108,6 +108,7 @@ TEST_CASE(EngineOrchestrationTests, testSilentChannelsChangeNoSample)
 			"Channel: 3\nFilter: ON PK Fc 500 Hz Gain 2 dB Q 1\n"},
 		{"IIR", "Filter: ON IIR Order 4 Coefficients 0.1 0.2 0.1 0 0 1 -0.5 0.1 0 0\n"},
 		{"tone effects", "Contour: Amount=50%\nBassShape: Mode=Punch Amount=40%\nTrebleLift: Amount=40%\n"},
+		{"compressed BassShape", "BassShape: Mode=Punch Amount=40% Compression=50%\n"},
 		{"Harmonics", "Harmonics: Amount=40% From=3000Hz\n"},
 		{"fractional Delay", "Delay: 100.5 samples\n"},
 		{"a chain", "Preamp: -3 dB\nFilter: ON PK Fc 1000 Hz Gain -3 dB Q 2\nDelay: 1.01 ms\n"
