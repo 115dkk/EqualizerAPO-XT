@@ -7,7 +7,7 @@
 #include "stdafx.h"
 #include "audio/ChannelPairs.h"
 
-#include <algorithm>
+#include "audio/ChannelLayout.h"
 
 namespace audio
 {
@@ -20,10 +20,10 @@ std::vector<ChannelPair> channelPairs(const std::vector<std::wstring>& names)
 	std::vector<ChannelPair> result;
 	for (const auto& pair : pairs)
 	{
-		const auto left = std::find(names.begin(), names.end(), pair.left);
-		const auto right = std::find(names.begin(), names.end(), pair.right);
-		if (left != names.end() && right != names.end())
-			result.push_back({static_cast<size_t>(left - names.begin()), static_cast<size_t>(right - names.begin())});
+		const size_t left = ChannelLayout::findName(pair.left, names);
+		const size_t right = ChannelLayout::findName(pair.right, names);
+		if (left != names.size() && right != names.size())
+			result.push_back({left, right});
 	}
 	if (result.empty() && names.size() == 2)
 		result.push_back({0, 1});

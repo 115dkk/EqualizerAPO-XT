@@ -62,8 +62,7 @@ vector<wstring> CopyFilter::initialize(float sampleRate, unsigned maxFrameCount,
 	for (const Assignment& a : assignments)
 	{
 		const wstring channelName = ChannelLayout::resolveTarget(a.targetChannel, channelNames).name;
-		const int targetChannel = static_cast<int>(
-			find(outChannelNames.begin(), outChannelNames.end(), channelName) - outChannelNames.begin());
+		const int targetChannel = static_cast<int>(ChannelLayout::findName(channelName, outChannelNames));
 
 		vector<InternalSummand> sourceSum;
 		sourceSum.reserve(a.sourceSum.size());

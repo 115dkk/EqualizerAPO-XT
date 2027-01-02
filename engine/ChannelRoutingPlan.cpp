@@ -133,9 +133,9 @@ bool ChannelRoutingPlan::lastInPlace() const
 
 size_t ChannelRoutingPlan::placeByName(const wstring& name)
 {
-	vector<wstring>::const_iterator pos = find(allNames.cbegin(), allNames.cend(), name);
-	if (pos != allNames.cend())
-		return pos - allNames.cbegin();
+	const size_t pos = ChannelLayout::findName(name, allNames);
+	if (pos != allNames.size())
+		return pos;
 
 	allNames.push_back(name);
 	return allNames.size() - 1;

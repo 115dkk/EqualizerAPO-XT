@@ -38,7 +38,7 @@ bool readFile(platform::FileHandle file, std::string& bytes)
 	size_t offset = 0;
 	while (offset < bytes.size())
 	{
-		const ssize_t count = pread(file, bytes.data() + offset, bytes.size() - offset,
+		const ssize_t count = pread(file, &bytes[offset], bytes.size() - offset,
 			static_cast<off_t>(offset));
 		if (count < 0 && errno == EINTR)
 			continue;

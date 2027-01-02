@@ -74,7 +74,7 @@ void ConfigWatcher::run()
 				break;
 			for (ssize_t offset = 0; offset < count;)
 			{
-				const auto* event = reinterpret_cast<const inotify_event*>(events.data() + offset);
+				const auto* event = reinterpret_cast<const inotify_event*>(&events[offset]);
 				const uint32_t mask = event->mask;
 				if ((mask & (IN_Q_OVERFLOW | IN_DELETE_SELF | IN_MOVE_SELF)) != 0)
 					changed = rebuild = true;

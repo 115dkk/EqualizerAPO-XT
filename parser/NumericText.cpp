@@ -12,6 +12,7 @@
 #include "stdafx.h"
 
 #include <cmath>
+#include <string_view>
 #include <cstdlib>
 #include <cwctype>
 
@@ -42,19 +43,19 @@ numeric_text::Number numeric_text::readNumber(const std::wstring& text)
 	const wchar_t* begin = normalized.c_str();
 	wchar_t* end = nullptr;
 	const double value = platform::parseWideDouble(begin, &end);
-	const size_t length = static_cast<size_t>(end - begin);
-	if (length == 0 || !std::isfinite(value))
+	if (end == begin || !std::isfinite(value))
 		return Number();
 
 	// wcstod also takes "0x1p3", "inf" and "nan"; a config number is decimal,
 	// and x, i and n appear in no decimal spelling.
-	for (size_t i = 0; i < length; i++)
+	const std::wstring_view number(begin, end);
+	for (wchar_t digit : number)
 	{
-		const wchar_t c = static_cast<wchar_t>(std::towlower(begin[i]));
+		const wchar_t c = static_cast<wchar_t>(std::towlower(digit));
 		if (c == L'x' || c == L'i' || c == L'n')
 			return Number();
 	}
-	return Number{value, length};
+	return Number{value, number.size()};
 }
 
 std::optional<double> numeric_text::parseNumber(const std::wstring& text)

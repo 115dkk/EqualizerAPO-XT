@@ -20,6 +20,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace ChannelLayout
@@ -35,6 +36,8 @@ namespace ChannelLayout
 	// device record both read this one rule.
 	int getAsioChannelMask(int channelCount);
 	std::vector<std::wstring> getChannelNames(int channelCount, int channelMask);
+	// Exact match only, or channelNames.size() if absent.
+	size_t findName(std::wstring_view name, const std::vector<std::wstring>& channelNames);
 	// The position of a channel named by word: a name, an alias (SL/RL,
 	// SR/RR, SUB for LFE) or a 1-based number. -1 when it names none.
 	// allowAdditional: the caller handles a word that names no channel
