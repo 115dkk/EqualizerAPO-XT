@@ -116,6 +116,12 @@ TEST_CASE(EditorLogicTests, testEffectCardModelEditsOneParameter)
 	expectEqual(bass.serialize(), QStringLiteral("Mode=Punch Amount=65.5% Compression=40%"), "and writes it");
 	expectTrue(bass.setValue(Id::Compression, bass.defaultValue(Id::Compression)), "a double-click takes it back");
 	expectEqual(bass.serialize(), QStringLiteral("Mode=Punch Amount=65.5%"), "to a line without it");
+	bass.setValue(Id::Compression, 150);
+	expectNear(bass.value(Id::Compression), 100.0, 0.0, "typed compression stops at 100 percent");
+	expectEqual(bass.serialize(), QStringLiteral("Mode=Punch Amount=65.5% Compression=100%"), "the saved amount matches the sound");
+	expectTrue(bass.setValue(Id::Amount, 1000), "Punch stays below the dB limit");
+	expectFalse(bass.setMode(BassShapeCommand::Mode::Deep), "the same amount would exceed +200 dB in Deep");
+	expectFalse(bass.setValue(Id::Amount, 1400), "a typed amount cannot exceed +200 dB in Punch either");
 }
 
 TEST_CASE(EditorLogicTests, testEffectCardModelKnobRanges)

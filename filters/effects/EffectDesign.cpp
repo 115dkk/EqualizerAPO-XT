@@ -63,10 +63,9 @@ Branches design(const TrebleLiftCommand& command, double rate)
 
 BassDesign designBass(const BassShapeCommand& command, double rate)
 {
-	const double a = command.amountPercent / 100.0;
+	const double gain = std::pow(10.0, command.boostDb() / 20.0) - 1.0;
 	if (command.mode == BassShapeCommand::Mode::Deep)
 	{
-		const double gain = std::pow(10.0, 21.4 * a / 20.0) - 1.0;
 		const Section band = rbj(BiQuad::BAND_PASS, 52.9, 0.69, rate);
 		return {{}, {{gain * 0.356, band}, {gain, band, onePole(false, 87.7, rate)}}};
 	}
@@ -74,8 +73,7 @@ BassDesign designBass(const BassShapeCommand& command, double rate)
 	// reader consumes exactly zero before this design is requested.
 	const Section band = rbj(BiQuad::BAND_PASS, 51.6, 0.85, rate);
 	const Section low = onePole(false, 486.0, rate);
-	const double m = 5.07 * (std::min)(1.0, a / 0.2);
-	const double gain = std::pow(10.0, 14.6 * a / 20.0) - 1.0;
+	const double m = 5.07 * (std::min)(1.0, (command.amountPercent / 100.0) / 0.2);
 	return {{{m - 2.0, band}, {-m, band, low}}, {{-gain, band, low}}};
 }
 
