@@ -24,6 +24,7 @@
 
 #include "devices/AbstractAPOInfo.h"
 #include "Editor/FilterTable.h"
+#include "Editor/gallery/GalleryRows.h"
 
 class FilterCardRow;
 class ISkin;
@@ -33,18 +34,9 @@ class QWidget;
 
 namespace SkinGalleryDetail
 {
-struct GalleryRow
-{
-	QString name;
-	QString line;
-};
-
-// The representative rows every skin is judged on (see GallerySupport.cpp).
+// The representative rows every skin is judged on: listedGalleryRows
+// (GalleryRows.h) with the Spatial objects card showing its fixed pictures.
 QList<GalleryRow> galleryRows();
-
-// The built-in #246 profile as the codec writes it, which the Subwoofer
-// Routing rows and their linked-profile fixture hold; empty on failure.
-QByteArray subwooferRoutingPresetJson();
 
 // Synthetic audio endpoints for the Device rows. Offscreen runners have no
 // audio devices and the Device card only grows chips for enumerated

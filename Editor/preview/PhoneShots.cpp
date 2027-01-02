@@ -4,6 +4,7 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 #include "PhoneShots.h"
+#include "PhoneShotLines.h"
 
 #include <cstdio>
 #include <functional>
@@ -183,48 +184,6 @@ bool parseOptions(const QStringList& arguments, Options& options)
 		}
 	}
 	return true;
-}
-
-QStringList representativeLines()
-{
-	return {
-		QString(),
-		QStringLiteral("plain note line without a command"),
-		QStringLiteral("# Living room preset - tuned by ear"),
-		QStringLiteral("Preamp: -6 dB"),
-		QStringLiteral("# Preamp: -3 dB"),
-		QStringLiteral("Filter 1: ON PK Fc 1000 Hz Gain 6 dB Q 0.71"),
-		QStringLiteral("Filter: ON IIR Order 2 Coefficients 0.2929 0.5858 0.2929 1.0 -0.0 0.1716"),
-		QStringLiteral("Filter 4: ON AP Fc 900 Hz BW Oct 1"),
-		QStringLiteral("Delay: 0 ms"),
-		QStringLiteral("Hilbert: Shift=SL,SR Align=L,R Direction=-90"),
-		QStringLiteral("Velvet: Mode=Dynamic Amount=85% Length=27.5625ms Density=1088.435/s Evolution=5s Transition=250ms Decay=-60dB Variation=2050083136"),
-		QStringLiteral("Contour: Amount=50% Frequency=3500Hz"),
-		QStringLiteral("BassShape: Mode=Deep Amount=30%"),
-		QStringLiteral("TrebleLift: Amount=30% Frequency=8000Hz"),
-		QStringLiteral("Harmonics: Amount=30% Drive=0dB From=3000Hz"),
-		QStringLiteral("StereoWidth: Width=130% Above=0Hz"),
-		QStringLiteral("Compressor: Threshold -16 dB Ratio 3 Attack 3 ms Release 120 ms"),
-		QStringLiteral("Limiter: Ceiling -3 dB Release 70 ms"),
-		QStringLiteral("GraphicEQ: 25 -4.5; 100 -2; 1000 0; 8000 3.5; 16000 1"),
-		QStringLiteral("Copy: VC=0.5*L+0.5*R R=L"),
-		QStringLiteral("Channel: L R"),
-		QStringLiteral("NewChannel: VC VRL VRR"),
-		QStringLiteral("Send: {0d6a0000-0000-4000-8000-000000000002} L=L+0.5*R R=R Latency=20"),
-		QStringLiteral("Include: missing.txt"),
-		QStringLiteral("Convolution: missing.wav"),
-		QStringLiteral("MultiConvolution: L=0+1 R=2+3 missing.wav"),
-		QStringLiteral("VSTPlugin: Library missing.vst3 Input Stereo Output Stereo"),
-		QStringLiteral("Device: all"),
-		QStringLiteral("Stage: pre-mix post-mix"),
-		QStringLiteral("LoudnessCorrection: State 1 ReferenceLevel 0 ReferenceOffset 0 Attenuation 1.0"),
-		QStringLiteral("SubwooferRouting: Profile \"missing.swxt.json\""),
-		QStringLiteral("If: inputChannelCount == 2"),
-		QStringLiteral("ElseIf: inputChannelCount == 6"),
-		QStringLiteral("Else:"),
-		QStringLiteral("EndIf:"),
-		QStringLiteral("Eval: bass = 3")
-	};
 }
 
 // The module the phone's sample includes: a file beside config.txt, opened

@@ -195,6 +195,8 @@
     <ClCompile Include="..\..\Editor\widgets\FilterRowGuiPolicy.cpp" />
     <ClCompile Include="..\..\Editor\widgets\CommandRowFacts.cpp" />
     <ClCompile Include="..\..\Editor\widgets\FilterCommandCatalog.cpp" />
+    <ClCompile Include="..\..\Editor\gallery\GalleryRows.cpp" />
+    <ClCompile Include="..\..\Editor\preview\PhoneShotLines.cpp" />
     <ClCompile Include="..\..\Editor\widgets\FilterPickerModel.cpp" />
     <ClCompile Include="..\..\Editor\widgets\EditableValueText.cpp" />
     <ClCompile Include="..\..\Editor\widgets\ChannelFlow.cpp" />
@@ -265,6 +267,8 @@
     <ClInclude Include="..\..\Installer\InstallerUiModel.h" />
     <ClInclude Include="..\..\Editor\widgets\FilterCardModel.h" />
     <ClInclude Include="..\..\Editor\widgets\FilterCommandCatalog.h" />
+    <ClInclude Include="..\..\Editor\gallery\GalleryRows.h" />
+    <ClInclude Include="..\..\Editor\preview\PhoneShotLines.h" />
     <ClInclude Include="..\..\Editor\widgets\FilterPickerModel.h" />
     <ClInclude Include="..\..\Editor\widgets\EditableValueText.h" />
     <ClInclude Include="..\..\Editor\widgets\ChannelFlow.h" />

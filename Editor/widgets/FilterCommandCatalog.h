@@ -32,30 +32,34 @@ namespace FilterCommandCatalog
 // "#" pseudo-command for pure comment lines.
 struct CommandEntry
 {
-	const char* keyword;
+	const char* keyword = nullptr;
 	// FilterCardDescriptor type. Shared by design in two places: the
 	// Convolution/MultiConvolution siblings both read "convolution" (split
 	// by badge) and the whole If family reads "if" (split by badge), so
 	// skins style each pair the same way.
-	const char* type;
-	const char* badge;
-	const char* color;
+	const char* type = nullptr;
+	const char* badge = nullptr;
+	const char* color = nullptr;
 	// Pictogram base name under :/icons/modern/. The Filter keyword's
 	// response-curve split lives in biquadCurves() instead; its entry here
 	// carries the unparsed-biquad fallback.
-	const char* icon;
-	bool routeType;
+	const char* icon = nullptr;
+	bool routeType = false;
 	// The engine narrows this command to the enclosing Channel: selection
 	// (every downstream filter initializes against the selected channel
 	// set), so a card of this command inherits the selection's channel
 	// badges as a fact. Channel/Copy carry their own badges, and control
 	// lines, notes and commands that pick their own channels are not gated.
-	bool channelSelectionTarget;
+	bool channelSelectionTarget = false;
 	// Card title, translated in the "FilterCardModel" context.
-	const char* title;
+	const char* title = nullptr;
 	// One-line picker description, translated in the "FilterPickerView"
 	// context. nullptr when the command ships without one.
-	const char* description;
+	const char* description = nullptr;
+	// The line that shows the command in the skin gallery, the close/save
+	// sweep and the phone pictures; nullptr when that is the line the picker
+	// inserts.
+	const char* sceneLine = nullptr;
 };
 
 // The biquad response-type vocabulary: pictogram and description per type
@@ -109,6 +113,12 @@ bool channelSelectionGatesType(const QString& type);
 QString badgeIconResource(const QString& type, const QString& badge);
 
 const QList<BiquadCurveEntry>& biquadCurves();
+
+// The line the add picker inserts for a command: its first template with a
+// literal line. Empty for a command whose templates are all computed.
+QString insertedLine(const QString& keyword);
+// CommandEntry::sceneLine, or else insertedLine. Empty for an unknown keyword.
+QString sceneLine(const QString& keyword);
 
 // List order determines both the sections and the entries within them, so
 // the add picker shows Convolution before MultiConvolution regardless of
