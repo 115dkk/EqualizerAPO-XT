@@ -20,7 +20,8 @@
 
 #include "Editor/FilterTable.h"
 #include "Editor/SkinManager.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "Editor/dialogs/FileDialogs.h"
+#include "platform/qt/TintedIcon.h"
 #include "Editor/widgets/ButtonName.h"
 #include "Editor/widgets/FrequencyPlotScene.h"
 #include "Editor/widgets/GraphicEQPlotWidget.h"
@@ -301,7 +302,7 @@ void GraphicEQCardEditor::retintActions()
 	{
 		if (button == nullptr)
 			continue;
-		button->setIcon(GUIHelper::tintedIcon(button->property("modernIcon").toString(), ink, 16));
+		button->setIcon(TintedIcon::make(button->property("modernIcon").toString(), ink, 16));
 	}
 }
 
@@ -327,7 +328,7 @@ void GraphicEQCardEditor::importTriggered()
 	nameFilters.append(tr("Frequency response (*.csv)"));
 	nameFilters.append(tr("All files (*.*)"));
 	dialog.setNameFilters(nameFilters);
-	GUIHelper::prepareFileDialog(dialog);
+	FileDialogs::prepareFileDialog(dialog);
 	if (dialog.exec() != QDialog::Accepted)
 		return;
 
@@ -353,7 +354,7 @@ void GraphicEQCardEditor::exportTriggered()
 	nameFilters.append(tr("All files (*.*)"));
 	dialog.setNameFilters(nameFilters);
 	dialog.setDefaultSuffix(".csv");
-	GUIHelper::prepareFileDialog(dialog);
+	FileDialogs::prepareFileDialog(dialog);
 	if (dialog.exec() != QDialog::Accepted)
 		return;
 

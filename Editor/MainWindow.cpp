@@ -61,7 +61,6 @@
 #include <algorithm>
 #include "platform/windows/WindowsPath.h"
 #endif
-#include "Editor/helpers/GUIChannelHelper.h"
 // Complete type for frameChildForwarder's destructor in ~MainWindow.
 #ifdef Q_OS_WIN
 #include "Editor/widgets/WindowFrameHitTest.h"

@@ -5,7 +5,6 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#include "Editor/helpers/EditorSettingsStore.h"
 #include <sstream>
 #include <QDrag>
 #include <QElapsedTimer>
@@ -46,8 +45,6 @@
 #include "Editor/widgets/UpdateToast.h"
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"
-#include "Editor/helpers/GUIChannelHelper.h"
-#include "Editor/helpers/GUIHelper.h"
 #include "version.h"
 #include "FilterTable.h"
 #include "MainWindow.h"
@@ -176,7 +173,7 @@ void MainWindow::setupAnalysisMetricControls()
 		tr("The analyzer removes the configuration's bulk delay before measuring, so a filter's own phase is readable. "
 		   "Switch this on to put that delay back into the reading."));
 
-	QSettings settings = EditorSettingsStore::openStore();
+	QSettings settings = EditorSettings::openStore();
 	// One-time migration (audit #275 TD-01): these two keys used to be written
 	// through a default-constructed QSettings, which lands in Qt's fallback
 	// registry location instead of EDITOR_REGPATH. That store survived "Reset
@@ -223,14 +220,14 @@ void MainWindow::setupAnalysisMetricControls()
 		ui->includeBaseDelayCheckBox->setVisible(chosen != AnalysisMetric::MagnitudeDb);
 		updateAnalysisDockFloor(dockExtra);
 		if (!skinPersistenceSuppressed)
-			EditorSettingsStore::openStore()
+			EditorSettings::openStore()
 			.setValue(QLatin1String(EditorSettings::Keys::AnalysisViewMetric), metricSettingName(chosen));
 	});
 	connect(ui->includeBaseDelayCheckBox, &QCheckBox::toggled, this, [this](bool checked) {
 		if (eqGraphView != nullptr)
 			eqGraphView->setIncludeLatency(checked);
 		if (!skinPersistenceSuppressed)
-			EditorSettingsStore::openStore()
+			EditorSettings::openStore()
 			.setValue(QLatin1String(EditorSettings::Keys::AnalysisIncludeLatency), checked);
 	});
 

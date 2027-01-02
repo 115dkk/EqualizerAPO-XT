@@ -2138,39 +2138,39 @@ Select a different file or change the device configuration.</source>
     </message>
 </context>
 <context>
-    <name>GUIChannelHelper</name>
+    <name>ChannelConfigurations</name>
     <message>
-        <location filename="../helpers/GUIChannelHelper.cpp" line="45"/>
+        <location filename="../devices/ChannelConfigurations.cpp" line="43"/>
         <source>Mono</source>
         <translation>모노</translation>
     </message>
     <message>
-        <location filename="../helpers/GUIChannelHelper.cpp" line="46"/>
+        <location filename="../devices/ChannelConfigurations.cpp" line="44"/>
         <source>Stereo</source>
         <translation>스테레오</translation>
     </message>
     <message>
-        <location filename="../helpers/GUIChannelHelper.cpp" line="47"/>
+        <location filename="../devices/ChannelConfigurations.cpp" line="45"/>
         <source>Quadraphonic</source>
         <translation>쿼드러포닉</translation>
     </message>
     <message>
-        <location filename="../helpers/GUIChannelHelper.cpp" line="48"/>
+        <location filename="../devices/ChannelConfigurations.cpp" line="46"/>
         <source>Surround</source>
         <translation>서라운드</translation>
     </message>
     <message>
-        <location filename="../helpers/GUIChannelHelper.cpp" line="49"/>
+        <location filename="../devices/ChannelConfigurations.cpp" line="47"/>
         <source>5.1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../helpers/GUIChannelHelper.cpp" line="50"/>
+        <location filename="../devices/ChannelConfigurations.cpp" line="48"/>
         <source>5.1 Surround</source>
         <translation>5.1 서라운드</translation>
     </message>
     <message>
-        <location filename="../helpers/GUIChannelHelper.cpp" line="51"/>
+        <location filename="../devices/ChannelConfigurations.cpp" line="49"/>
         <source>7.1 Surround</source>
         <translation>7.1 서라운드</translation>
     </message>

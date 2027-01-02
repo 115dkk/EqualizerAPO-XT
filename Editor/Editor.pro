@@ -160,7 +160,7 @@ SOURCES += main.cpp\
 	guis/CopyFilterGUIScene.cpp \
 	guis/CopyFilterGUIForm.cpp \
 	guis/CopyFilterGUIRow.cpp \
-	helpers/GUIChannelHelper.cpp \
+	devices/ChannelConfigurations.cpp \
 	../audio/ChannelPairs.cpp \
 	../audio/ChannelLayout.cpp \
 	guis/DelayFilterGUI.cpp \
@@ -172,7 +172,9 @@ SOURCES += main.cpp\
 	../filters/ReadDelay.cpp \
 	guis/IncludeFilterGUI.cpp \
 	guis/IncludeFilterGUIFactory.cpp \
-	helpers/GUIHelper.cpp \
+	dialogs/FileDialogs.cpp \
+	ColorScheme.cpp \
+	InterfacePreferences.cpp \
 	../platform/qt/TintedIcon.cpp \
 	dialogs/FileDialogShellMenu.cpp \
 	vst/PanelFeedEngine.cpp \
@@ -553,7 +555,9 @@ HEADERS  += \
 	IFilterGUIFactory.h \
 	FilterGUIFactoryRegistry.h \
 	../services/settings/EditorSettings.h \
-	helpers/GUIHelper.h \
+	dialogs/FileDialogs.h \
+	ColorScheme.h \
+	InterfacePreferences.h \
 	dialogs/FileDialogShellMenu.h \
 	vst/PanelFeedEngine.h \
 	vst/PanelMonitorGate.h \
@@ -653,7 +657,7 @@ HEADERS  += \
 	guis/CopyFilterGUIScene.h \
 	guis/CopyFilterGUIForm.h \
 	guis/CopyFilterGUIRow.h \
-	helpers/GUIChannelHelper.h \
+	devices/ChannelConfigurations.h \
 	../audio/ChannelPairs.h \
 	../audio/ChannelLayout.h \
 	../audio/SampleFormat.h \

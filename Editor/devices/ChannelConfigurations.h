@@ -19,26 +19,16 @@
 
 #pragma once
 
-#include <QHash>
-#include <QObject>
+#include <QList>
+#include <QString>
 
-class GUIChannelHelper : public QObject
+namespace ChannelConfigurations
 {
-	Q_OBJECT
-
-public:
-	static GUIChannelHelper* getInstance();
-
-	struct ChannelConfigurationInfo
-	{
-		int channelMask = 0;
-		QString name;
-	};
-
-	const QList<ChannelConfigurationInfo>& getChannelConfigurationInfos() const;
-
-private:
-	GUIChannelHelper();
-
-	QList<ChannelConfigurationInfo> channelConfigurationInfos;
+struct ChannelConfigurationInfo
+{
+	int channelMask = 0;
+	QString name;
 };
+
+const QList<ChannelConfigurationInfo>& list();
+}

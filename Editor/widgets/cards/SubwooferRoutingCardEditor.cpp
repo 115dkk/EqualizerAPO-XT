@@ -28,7 +28,7 @@
 #include "SubwooferRouting/StateCodec.h"
 #include "devices/AbstractAPOInfo.h"
 #include "Editor/FilterTable.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "platform/qt/TintedIcon.h"
 #include "Editor/SkinManager.h"
 #include "Editor/skins/ISkin.h"
 #include "Editor/widgets/cards/FileReferenceController.h"
@@ -167,7 +167,7 @@ SubwooferRoutingCardEditor::SubwooferRoutingCardEditor(
 		ReferenceCardKind::Subwoofer, QString(), this);
 	browseButton = new QToolButton(view);
 	browseButton->setObjectName(QStringLiteral("FilterCardIconButton"));
-	browseButton->setIcon(GUIHelper::tintedIcon(
+	browseButton->setIcon(TintedIcon::make(
 		QStringLiteral(":/icons/modern/folder-open.svg"),
 		QColor(SkinManager::instance()->tokens().text), 18));
 	connect(browseButton, &QToolButton::clicked,

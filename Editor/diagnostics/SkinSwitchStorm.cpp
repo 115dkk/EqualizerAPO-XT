@@ -38,8 +38,6 @@
 
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"
-#include "Editor/helpers/GUIChannelHelper.h"
-#include "Editor/helpers/GUIHelper.h"
 #include "services/settings/EditorSettings.h"
 #include "version.h"
 #include "FilterTable.h"

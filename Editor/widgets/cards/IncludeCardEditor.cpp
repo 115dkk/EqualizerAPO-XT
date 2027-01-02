@@ -36,7 +36,7 @@
 #include "Editor/FilterTable.h"
 #include "Editor/SkinManager.h"
 #include "Editor/skins/ISkin.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "platform/qt/TintedIcon.h"
 #include "Editor/import/ConfigDependencyScanner.h"
 #include "Editor/import/ImportDialog.h"
 #include "Editor/import/ImportExecutor.h"
@@ -66,13 +66,13 @@ IncludeCardEditor::IncludeCardEditor(FilterTable* filterTable, const QString& pa
 
 	chooseButton = new QToolButton(view);
 	chooseButton->setObjectName(QStringLiteral("FilterCardIconButton"));
-	chooseButton->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/folder-open.svg"), actionColor, 18));
+	chooseButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/folder-open.svg"), actionColor, 18));
 	connect(chooseButton, SIGNAL(clicked()), this, SLOT(chooseFile()));
 	view->addActionButton(ReferenceCardView::ActionRole::Browse, chooseButton);
 
 	importButton = new QToolButton(view);
 	importButton->setObjectName(QStringLiteral("FilterCardIconButton"));
-	importButton->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/import.svg"), actionColor, 18));
+	importButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/import.svg"), actionColor, 18));
 	importButton->setToolTip(tr("Copy this file and its dependencies into the config directory"));
 	importButton->setVisible(false);
 	connect(importButton, SIGNAL(clicked()), this, SLOT(importToConfig()));
@@ -80,7 +80,7 @@ IncludeCardEditor::IncludeCardEditor(FilterTable* filterTable, const QString& pa
 
 	editButton = new QToolButton(view);
 	editButton->setObjectName(QStringLiteral("FilterCardIconButton"));
-	editButton->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/pencil.svg"), actionColor, 18));
+	editButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/pencil.svg"), actionColor, 18));
 	editButton->setToolTip(tr("Edit the included file in the editor"));
 	connect(editButton, SIGNAL(clicked()), this, SLOT(openFile()));
 	view->addActionButton(ReferenceCardView::ActionRole::OpenTarget, editButton);

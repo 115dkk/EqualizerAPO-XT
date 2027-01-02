@@ -17,7 +17,7 @@ SOURCES += mainUnix.cpp devices/EditorDeviceProviderUnix.cpp \
     ../services/app/QtAppBootstrap.cpp ../services/app/EditorStartup.cpp \
     MainWindowParts/MainWindow.Unix.cpp widgets/cards/VstCardBackendUnavailable.cpp \
     ../platform/qt/TintedIcon.cpp
-HEADERS += devices/EditorDeviceProvider.h helpers/EditorSettingsStore.h
+HEADERS += devices/EditorDeviceProvider.h
 # The two VST seams of the POSIX Editor. Each has a 'none' implementation
 # here; a build that can do better takes the file out and puts its own in.
 SOURCES += phone/VstParameterSheet.cpp phone/VstPluginSheet.cpp phone/VstEditorView.cpp phone/VstEditorCanvas.cpp \

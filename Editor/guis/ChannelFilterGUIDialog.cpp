@@ -26,7 +26,6 @@
 #include "audio/SpeakerMasks.h"
 #endif
 
-#include "Editor/helpers/GUIChannelHelper.h"
 #include "ChannelFilterGUIDialog.h"
 #include "ui_ChannelFilterGUIDialog.h"
 

@@ -30,7 +30,7 @@
 #include <QPainter>
 #include <QScrollBar>
 
-#include "Editor/helpers/GUIHelper.h"
+#include "Editor/ColorScheme.h"
 #include "FilterTableRow.h"
 #include "FilterTemplate.h"
 #include "IFilterGUI.h"
@@ -106,7 +106,7 @@ void FilterTableRow::paintEvent(QPaintEvent*)
 	QRectF r = rect();
 	r = r.marginsAdded(QMarginsF(-1.5, -1.5, -1.5, -0.5));
 
-	bool dark = GUIHelper::isDarkMode();
+	bool dark = ColorScheme::isDarkMode();
 
 	QColor color;
 	if (table->getSelectedItems().contains(item))

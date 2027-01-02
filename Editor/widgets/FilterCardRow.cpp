@@ -35,7 +35,7 @@
 #include "Editor/FilterTemplate.h"
 #include "Editor/IFilterGUI.h"
 #include "Editor/SkinManager.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "platform/qt/TintedIcon.h"
 #include "Editor/widgets/ButtonName.h"
 #include "Editor/widgets/ChBadge.h"
 #include "Editor/widgets/CommandRowFacts.h"
@@ -394,7 +394,7 @@ QHBoxLayout* FilterCardRow::buildHeaderControls(int number)
 	// A bin, not "-": beside "+" a minus reads as one step of something, and
 	// a field report (#456) took it for another control and lost a filter it
 	// meant to keep. Same stroke set, size and ink as the code mark below.
-	removeButton->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/trash.svg"),
+	removeButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/trash.svg"),
 		QColor(SkinManager::instance()->tokens().text), 14));
 	removeButton->setAccessibleName(tr("Remove filter"));
 	removeButton->setToolTip(tr("Remove this filter. %1 brings it back.")
@@ -411,7 +411,7 @@ QHBoxLayout* FilterCardRow::buildHeaderControls(int number)
 	// Include card's pencil, which edits the included file's contents. This
 	// button edits the config line itself. Rows are rebuilt on every skin
 	// switch, so the construction-time ink stays current.
-	editButton->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/code-line.svg"),
+	editButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/code-line.svg"),
 		QColor(SkinManager::instance()->tokens().text), 14));
 	editButton->setToolTip(tr("Edit raw command"));
 	nameButtonByToolTip(editButton);
@@ -1219,7 +1219,7 @@ void FilterCardRow::paintEvent(QPaintEvent*)
 }
 
 // Renders the badge pictogram at the label's device pixel ratio in the
-// skin-resolved ink. The toolbar's GUIHelper::tintedIcon
+// skin-resolved ink. The toolbar's TintedIcon::make
 // bakes a DPR-1 pixmap for QIcon consumers; a QLabel needs an explicit
 // DPR-aware pixmap or the glyph blurs on scaled displays. Overshooting the
 // fill past the device-independent size is harmless - untouched pixels have

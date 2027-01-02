@@ -5,7 +5,6 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#include "Editor/helpers/EditorSettingsStore.h"
 #include <QDrag>
 #include <QMimeData>
 #include <QApplication>
@@ -42,7 +41,6 @@
 #include "FilterTableRow.h"
 #include "FilterTableMimeData.h"
 #include "devices/AbstractAPOInfo.h"
-#include "Editor/helpers/GUIHelper.h"
 #include "Editor/widgets/FilterCommandCatalog.h"
 #include "Editor/widgets/FrequencyPlotScene.h"
 #include "Editor/widgets/cards/SubwooferRoutingCardEditor.h"
@@ -253,7 +251,7 @@ void FilterTable::setLines(const QString& configPath, const QList<QString>& line
 
 	QSettings settings = EditorSettings::openPerFileStore();
 	settings.beginGroup(EditorSettings::perFileGroup(configPath));
-	QVariant prefsValue = settings.value("rowPrefs");
+	QVariant prefsValue = settings.value(QLatin1String(EditorSettings::Keys::RowPrefs));
 	QStringList prefLines;
 	if (prefsValue.isValid())
 		prefLines = prefsValue.toStringList();
@@ -288,7 +286,7 @@ void FilterTable::setLines(const QString& configPath, const QList<QString>& line
 			}
 		}
 	}
-	setScrollOffsets(settings.value("scrollX", 0).toInt(), settings.value("scrollY", 0).toInt());
+	setScrollOffsets(settings.value(QLatin1String(EditorSettings::Keys::ScrollX), 0).toInt(), settings.value(QLatin1String(EditorSettings::Keys::ScrollY), 0).toInt());
 	settings.endGroup();
 
 	// A document load/replace starts a fresh history: undo must never step

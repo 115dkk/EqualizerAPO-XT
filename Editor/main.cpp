@@ -494,8 +494,7 @@ int main(int argc, char* argv[])
 	// High-DPI: let Qt scale the whole UI by the monitor's device pixel ratio,
 	// so the code's pixel values need no DPI factor of their own; Qt's device
 	// pixel ratio is then the single scaling source and we avoid double
-	// scaling (the GUIHelper::scale helpers were identities under this and are
-	// gone, audit #348 F7). AA_Use96Dpi sets the DPI of fonts with no paint
+	// scaling (audit #348 F7). AA_Use96Dpi sets the DPI of fonts with no paint
 	// device, pixmaps and images to 96; a widget resolves point sizes at its
 	// screen's logical DPI, which is 96 on Windows. On Android, where it is
 	// 72, mainUnix.cpp (the entry point there) installs PointSizeDpi for the

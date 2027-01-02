@@ -939,7 +939,7 @@ public:
 	// actionOpen, actionSave).
 	virtual void styleMainToolbar(QToolBar* toolBar, const SkinTokens& tokens) const;
 
-	// Dress a non-native QFileDialog (GUIHelper::prepareFileDialog) in this
+	// Dress a non-native QFileDialog (FileDialogs::prepareFileDialog) in this
 	// skin's language. The dialog's widget tree is assembled from primitives
 	// the skin sheet already styles (tree/list views, header sections,
 	// combos, buttons, scrollbars); this hook answers the parts QSS cannot

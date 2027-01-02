@@ -57,7 +57,7 @@ public:
 	void resolveAgainstConfig(const QString& configPath);
 
 	// selectVst3Bundles additionally lets the dialog pick *.vst3 bundle
-	// directories as if they were files (GUIHelper::enableVst3BundleSelection).
+	// directories as if they were files (FileDialogs::enableVst3BundleSelection).
 	QString chooseExistingFile(QWidget* parent, const QString& title,
 		const QString& initialPath, const QString& nameFilter,
 		const QString& referenceBaseDirectory,

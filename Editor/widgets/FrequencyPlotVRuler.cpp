@@ -19,7 +19,7 @@
 
 #include <QWheelEvent>
 
-#include "Editor/helpers/GUIHelper.h"
+#include "Editor/ColorScheme.h"
 #include "FrequencyPlotView.h"
 #include "FrequencyPlotScene.h"
 #include "FrequencyPlotVRuler.h"
@@ -51,7 +51,7 @@ void FrequencyPlotVRuler::paintEvent(QPaintEvent*)
 	double fromDb = floor(s->yToDb(topLeft.y()) / dbStep) * dbStep;
 	double toDb = ceil(s->yToDb(bottomRight.y()) / dbStep) * dbStep;
 
-	bool dark = GUIHelper::isDarkMode();
+	bool dark = ColorScheme::isDarkMode();
 	painter.setPen(dark ? QColor(200, 200, 200) : QColor(50, 50, 50));
 	for (double db = toDb; db <= fromDb; db += dbStep)
 	{

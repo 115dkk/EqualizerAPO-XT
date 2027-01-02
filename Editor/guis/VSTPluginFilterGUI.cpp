@@ -30,7 +30,6 @@
 #include <QStringList>
 
 #include "filters/VSTPluginCommand.h"
-#include "Editor/helpers/GUIHelper.h"
 #include "Editor/MainWindow.h"
 #include "Editor/SkinManager.h"
 #include "Editor/skins/ISkin.h"

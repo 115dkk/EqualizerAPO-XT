@@ -5,7 +5,6 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#include "Editor/helpers/EditorSettingsStore.h"
 #include <QDrag>
 #include <QMimeData>
 #include <QApplication>
@@ -25,7 +24,6 @@
 #include "services/settings/EditorSettings.h"
 #include "FilterTableRow.h"
 #include "FilterTableMimeData.h"
-#include "Editor/helpers/GUIHelper.h"
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"
 #include "services/registry/IRegistry.h"
@@ -222,9 +220,9 @@ void FilterTable::savePreferences()
 
 		QSettings settings = EditorSettings::openPerFileStore();
 		settings.beginGroup(EditorSettings::perFileGroup(configPath));
-		settings.setValue("rowPrefs", prefLines);
-		settings.setValue("scrollX", scrollArea->horizontalScrollBar()->value());
-		settings.setValue("scrollY", scrollArea->verticalScrollBar()->value());
+		settings.setValue(QLatin1String(EditorSettings::Keys::RowPrefs), prefLines);
+		settings.setValue(QLatin1String(EditorSettings::Keys::ScrollX), scrollArea->horizontalScrollBar()->value());
+		settings.setValue(QLatin1String(EditorSettings::Keys::ScrollY), scrollArea->verticalScrollBar()->value());
 		settings.endGroup();
 	}
 }

@@ -17,9 +17,8 @@
 	51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
-#include "Editor/helpers/EditorSettingsStore.h"
-#include "GUIHelper.h"
-#include "services/registry/RegistryPaths.h"
+#include "FileDialogs.h"
+#include "Editor/InterfacePreferences.h"
 #include "services/settings/EditorSettings.h"
 
 #include <QApplication>
@@ -29,16 +28,10 @@
 #include <QFileInfo>
 #include <QLineEdit>
 #include <QSet>
-#include <QFont>
-#include <QFontMetrics>
 #include <QHeaderView>
-#include <QPainter>
-#include <QPalette>
-#include <QPixmap>
 #include <QSettings>
 #include <QSplitter>
 #include <QStandardPaths>
-#include <QStyleHints>
 #include <QToolButton>
 #include <QTreeView>
 #include <QUrl>
@@ -50,61 +43,11 @@
 #include "Editor/import/LegacyMigration.h"
 #endif
 #include "Editor/widgets/DialogChrome.h"
-#include "platform/qt/TintedIcon.h"
 
-bool GUIHelper::isDarkMode()
-{
-	// The graph rulers, the GraphicEQ nodes and the legacy row frames used to
-	// read the system scheme here, so a light skin on a dark Windows drew
-	// white rulers on a light graph.
-	return SkinManager::instance()->isDark();
-}
-
-bool GUIHelper::isSystemDarkMode()
-{
-	return QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
-}
-
-// Both live in platform/qt/TintedIcon, which the Device Selector compiles too.
-QIcon GUIHelper::tintedIcon(const QString& resource, const QColor& color, int size)
-{
-	return TintedIcon::make(resource, color, size);
-}
-
-QPixmap GUIHelper::fadedPixmap(const QPixmap& pixmap)
-{
-	return TintedIcon::faded(pixmap);
-}
-
-double GUIHelper::knobGainRange()
-{
-	QSettings settings = EditorSettingsStore::openStore();
-	const double range = settings.value(QLatin1String(EditorSettings::Keys::KnobGainRange), 20.0).toDouble();
-	return qBound(1.0, range, 100.0);
-}
-
-void GUIHelper::setKnobGainRange(double range)
-{
-	QSettings settings = EditorSettingsStore::openStore();
-	settings.setValue(QLatin1String(EditorSettings::Keys::KnobGainRange), qBound(1.0, range, 100.0));
-}
-
-bool GUIHelper::useNativeFileDialog()
-{
-	QSettings settings = EditorSettingsStore::openStore();
-	return settings.value(QLatin1String(EditorSettings::Keys::NativeFileDialog), false).toBool();
-}
-
-void GUIHelper::setUseNativeFileDialog(bool native)
-{
-	QSettings settings = EditorSettingsStore::openStore();
-	settings.setValue(QLatin1String(EditorSettings::Keys::NativeFileDialog), native);
-}
-
-void GUIHelper::prepareFileDialog(QFileDialog& dialog)
+void FileDialogs::prepareFileDialog(QFileDialog& dialog)
 {
 	SkinManager* skinManager = SkinManager::instance();
-	if (skinManager->isHeritage() || useNativeFileDialog())
+	if (skinManager->isHeritage() || EditorSettings::useNativeFileDialog())
 		return;
 
 	// The widget-based dialog inherits the app-wide skin sheet; setting the
@@ -141,7 +84,7 @@ void GUIHelper::prepareFileDialog(QFileDialog& dialog)
 #ifdef Q_OS_WIN
 	appendSidebar(EqAPO::Import::LegacyMigration::configRoot(systemRegistry()));
 #else
-	appendSidebar(EditorSettingsStore::configDirectory());
+	appendSidebar(EditorSettings::configDirectory());
 #endif
 
 	// The original Equalizer APO's config folder, for setups that keep the
@@ -153,7 +96,7 @@ void GUIHelper::prepareFileDialog(QFileDialog& dialog)
 
 	// The folders of recently opened configurations (the File menu's list).
 	{
-		QSettings settings = EditorSettingsStore::openStore();
+		QSettings settings = EditorSettings::openStore();
 		const QStringList recent = settings.value(QLatin1String(EditorSettings::Keys::RecentFiles)).toStringList();
 		int added = 0;
 		for (const QString& file : recent)
@@ -246,19 +189,19 @@ void GUIHelper::prepareFileDialog(QFileDialog& dialog)
 	// the one remaining piece of stock chrome on a skinned dialog. The
 	// registry escape hatch that restores the native caption on the main
 	// window applies here too.
-	QSettings settings = EditorSettingsStore::openStore();
+	QSettings settings = EditorSettings::openStore();
 	if (!settings.value(QLatin1String(EditorSettings::Keys::NativeTitleBar), false).toBool())
 		DialogChrome::attach(&dialog);
 
 	skinManager->styleFileDialog(&dialog);
 }
 
-void GUIHelper::enableVst3BundleSelection(QFileDialog& dialog)
+void FileDialogs::enableVst3BundleSelection(QFileDialog& dialog)
 {
 	// directoryEntered only fires reliably from the widget-based dialog, so
 	// the native dialog is opted out here even where prepareFileDialog kept
 	// it - see the header comment.
-	if (useNativeFileDialog())
+	if (EditorSettings::useNativeFileDialog())
 		return;
 	dialog.setOption(QFileDialog::DontUseNativeDialog);
 	QObject::connect(&dialog, &QFileDialog::directoryEntered, &dialog,
@@ -273,7 +216,7 @@ void GUIHelper::enableVst3BundleSelection(QFileDialog& dialog)
 		});
 }
 
-QString GUIHelper::vst3BundleForInnerBinary(const QString& path)
+QString FileDialogs::vst3BundleForInnerBinary(const QString& path)
 {
 	const QFileInfo binary(path);
 	if (binary.suffix().compare(QLatin1String("vst3"), Qt::CaseInsensitive) != 0 || !binary.isFile())

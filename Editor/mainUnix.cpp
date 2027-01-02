@@ -12,7 +12,7 @@
 #include "CustomStyle.h"
 #include "services/app/QtAppBootstrap.h"
 #include "skins/SkinThemeData.h"
-#include "helpers/EditorSettingsStore.h"
+#include "services/settings/EditorSettings.h"
 #include "widgets/PointSizeDpi.h"
 #include "widgets/SpinBoxEditFieldFix.h"
 #include "widgets/cards/BackgroundProbe.h"
@@ -32,7 +32,7 @@ bool prepareAndroidProcessing()
 {
 	// Android AppDataLocation is Context.filesDir. Keep wisdom outside the
 	// watched config directory, and set it before Qt's analysis FilterEngine.
-	const QString config = EditorSettingsStore::configDirectory();
+	const QString config = EditorSettings::configDirectory();
 	const QString wisdom = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
 		+ QStringLiteral("/fftw-wisdom");
 	if (!qputenv("EAPO_XT_FFTW_WISDOM_DIR", wisdom.toUtf8()))
@@ -113,7 +113,7 @@ int main(int argc, char* argv[])
 		QTranslator qtTranslator;
 		QTranslator editorTranslator;
 		QtAppBootstrap::startEditor(application, settings, legacy, qtTranslator, editorTranslator);
-		const QDir configDir(EditorSettingsStore::configDirectory());
+		const QDir configDir(EditorSettings::configDirectory());
 		MainWindow window(configDir, nullptr);
 		window.show();
 		if (window.isEmpty() && configDir.exists(QStringLiteral("config.txt")))

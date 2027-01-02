@@ -4,7 +4,6 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#include "Editor/helpers/EditorSettingsStore.h"
 #include "FileReferenceController.h"
 
 #include <QCoreApplication>
@@ -22,7 +21,7 @@
 
 #include "services/registry/RegistryPaths.h"
 #include "services/settings/EditorSettings.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "Editor/dialogs/FileDialogs.h"
 #include "Editor/import/ConfigDependencyScanner.h"
 #include "Editor/import/ImportDialog.h"
 #include "Editor/import/ImportExecutor.h"
@@ -39,15 +38,15 @@ QString runExistingFileDialog(QWidget* parent, const QString& title, const QStri
 	dialog.setFileMode(QFileDialog::ExistingFile);
 	dialog.setNameFilter(nameFilter);
 	if (skinned)
-		GUIHelper::prepareFileDialog(dialog);
+		FileDialogs::prepareFileDialog(dialog);
 	if (selectVst3Bundles)
-		GUIHelper::enableVst3BundleSelection(dialog);
+		FileDialogs::enableVst3BundleSelection(dialog);
 	if (!selectedFile.isEmpty())
 		dialog.selectFile(selectedFile);
 	if (dialog.exec() != QDialog::Accepted)
 		return {};
 	const QString selected = dialog.selectedFiles().first();
-	return selectVst3Bundles ? GUIHelper::vst3BundleForInnerBinary(selected) : selected;
+	return selectVst3Bundles ? FileDialogs::vst3BundleForInnerBinary(selected) : selected;
 }
 }
 
@@ -99,7 +98,7 @@ QString FileReferenceController::chooseVstLibrary(QWidget* parent, const QString
 {
 	const QDir pluginsDir(pluginsDirectory);
 
-	QSettings settings = EditorSettingsStore::openStore();
+	QSettings settings = EditorSettings::openStore();
 	QString lastDir = settings.value(QLatin1String(EditorSettings::Keys::VstLastDir), "").toString();
 	if (lastDir == "")
 		lastDir = pluginsDir.absolutePath();

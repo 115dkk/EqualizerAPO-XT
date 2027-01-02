@@ -11,7 +11,7 @@
 #include <QLabel>
 #include <QLocale>
 
-#include "Editor/helpers/GUIHelper.h"
+#include "Editor/InterfacePreferences.h"
 #include "Editor/widgets/AudioKnob.h"
 #include "Editor/widgets/EditableValue.h"
 #include "filters/PreampCommand.h"
@@ -19,7 +19,7 @@
 namespace
 {
 // Bounds for directly typed values; the knob itself only spans the
-// user-configured GUIHelper::knobGainRange() so a small turn stays a small
+// user-configured EditorSettings::knobGainRange() so a small turn stays a small
 // change.
 constexpr double MinimumGain = -100.0;
 constexpr double MaximumGain = 100.0;
@@ -45,7 +45,7 @@ PreampCardEditor::PreampCardEditor(double dbGain, QWidget* parent)
 	connect(editableValue, SIGNAL(valueChanged(double)), this, SLOT(valueChanged(double)));
 	QLabel* caption = new QLabel(tr("Gain"), this);
 	caption->setObjectName(QStringLiteral("PreampCardCaption"));
-	const double knobRange = GUIHelper::knobGainRange();
+	const double knobRange = EditorSettings::knobGainRange();
 	initializeScalarCard(QStringLiteral("PreampCardEditor"), QStringLiteral("PreampCardKnob"),
 		QStringLiteral("PreampCardValueBlock"), caption, editableValue, QString(), true,
 		gainToKnobValue(-knobRange), gainToKnobValue(knobRange));
@@ -61,7 +61,7 @@ PreampCardEditor::PreampCardEditor(const QString& dynamicParameters, QWidget* pa
 {
 	QLabel* caption = new QLabel(tr("Gain"), this);
 	caption->setObjectName(QStringLiteral("PreampCardCaption"));
-	const double knobRange = GUIHelper::knobGainRange();
+	const double knobRange = EditorSettings::knobGainRange();
 	initializeScalarCard(QStringLiteral("PreampCardEditor"), QStringLiteral("PreampCardKnob"),
 		QStringLiteral("PreampCardValueBlock"), caption, nullptr, dynamicParameters, true,
 		gainToKnobValue(-knobRange), gainToKnobValue(knobRange));

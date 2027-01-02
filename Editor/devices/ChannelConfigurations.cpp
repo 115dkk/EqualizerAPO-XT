@@ -25,13 +25,8 @@
 #include "audio/SpeakerMasks.h"
 #endif
 
-#include "GUIChannelHelper.h"
-
-GUIChannelHelper* GUIChannelHelper::getInstance()
-{
-	static GUIChannelHelper instance;
-	return &instance;
-}
+#include "ChannelConfigurations.h"
+#include <QCoreApplication>
 
 #ifndef Q_OS_WIN
 namespace {
@@ -40,18 +35,19 @@ constexpr int KSAUDIO_SPEAKER_5POINT1 = SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT
 }
 #endif
 
-GUIChannelHelper::GUIChannelHelper()
+namespace ChannelConfigurations
 {
-	channelConfigurationInfos.append({KSAUDIO_SPEAKER_MONO, tr("Mono")});
-	channelConfigurationInfos.append({KSAUDIO_SPEAKER_STEREO, tr("Stereo")});
-	channelConfigurationInfos.append({KSAUDIO_SPEAKER_QUAD, tr("Quadraphonic")});
-	channelConfigurationInfos.append({KSAUDIO_SPEAKER_SURROUND, tr("Surround")});
-	channelConfigurationInfos.append({KSAUDIO_SPEAKER_5POINT1, tr("5.1")});
-	channelConfigurationInfos.append({KSAUDIO_SPEAKER_5POINT1_SURROUND, tr("5.1 Surround")});
-	channelConfigurationInfos.append({KSAUDIO_SPEAKER_7POINT1_SURROUND, tr("7.1 Surround")});
+const QList<ChannelConfigurationInfo>& list()
+{
+	static const QList<ChannelConfigurationInfo> configurations {
+		{KSAUDIO_SPEAKER_MONO, QCoreApplication::translate("ChannelConfigurations", "Mono")},
+		{KSAUDIO_SPEAKER_STEREO, QCoreApplication::translate("ChannelConfigurations", "Stereo")},
+		{KSAUDIO_SPEAKER_QUAD, QCoreApplication::translate("ChannelConfigurations", "Quadraphonic")},
+		{KSAUDIO_SPEAKER_SURROUND, QCoreApplication::translate("ChannelConfigurations", "Surround")},
+		{KSAUDIO_SPEAKER_5POINT1, QCoreApplication::translate("ChannelConfigurations", "5.1")},
+		{KSAUDIO_SPEAKER_5POINT1_SURROUND, QCoreApplication::translate("ChannelConfigurations", "5.1 Surround")},
+		{KSAUDIO_SPEAKER_7POINT1_SURROUND, QCoreApplication::translate("ChannelConfigurations", "7.1 Surround")},
+	};
+	return configurations;
 }
-
-const QList<GUIChannelHelper::ChannelConfigurationInfo>& GUIChannelHelper::getChannelConfigurationInfos() const
-{
-	return channelConfigurationInfos;
 }

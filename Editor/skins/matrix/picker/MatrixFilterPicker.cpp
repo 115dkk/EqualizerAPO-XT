@@ -16,7 +16,6 @@
 #include <QMouseEvent>
 #include <QPainter>
 
-#include "Editor/helpers/GUIHelper.h"
 
 namespace
 {

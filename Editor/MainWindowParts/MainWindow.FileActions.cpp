@@ -37,8 +37,7 @@
 #include "Editor/phone/PhoneMessage.h"
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"
-#include "Editor/helpers/GUIChannelHelper.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "Editor/dialogs/FileDialogs.h"
 #include "version.h"
 #include "FilterTable.h"
 #include "MainWindow.h"
@@ -80,7 +79,7 @@ void MainWindow::on_actionOpen_triggered()
 	QFileDialog dialog(this, tr("Open file"), path, "*.txt");
 	dialog.setFileMode(QFileDialog::ExistingFiles);
 	dialog.setNameFilter(tr("E-APO configurations (*.txt)"));
-	GUIHelper::prepareFileDialog(dialog);
+	FileDialogs::prepareFileDialog(dialog);
 
 	if (dialog.exec() == QDialog::Accepted)
 	{
@@ -137,7 +136,7 @@ void MainWindow::on_actionSaveAs_triggered()
 	dialog.setAcceptMode(QFileDialog::AcceptSave);
 	dialog.setNameFilter(tr("E-APO configurations (*.txt)"));
 	dialog.setDefaultSuffix(".txt");
-	GUIHelper::prepareFileDialog(dialog);
+	FileDialogs::prepareFileDialog(dialog);
 	if (filename.length() > 0)
 		dialog.selectFile(filename);
 

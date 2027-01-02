@@ -24,7 +24,6 @@
 #include "services/settings/EditorSettings.h"
 #include "FilterTableRow.h"
 #include "FilterTableMimeData.h"
-#include "Editor/helpers/GUIHelper.h"
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"
 #include "services/registry/IRegistry.h"

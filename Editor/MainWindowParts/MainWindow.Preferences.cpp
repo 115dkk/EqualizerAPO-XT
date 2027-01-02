@@ -5,7 +5,6 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#include "Editor/helpers/EditorSettingsStore.h"
 #include <sstream>
 #include "services/registry/RegistryPaths.h"
 #include <QDockWidget>
@@ -35,8 +34,9 @@
 
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"
-#include "Editor/helpers/GUIChannelHelper.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "Editor/ColorScheme.h"
+#include "Editor/InterfacePreferences.h"
+#include "platform/qt/TintedIcon.h"
 #include "services/settings/EditorSettings.h"
 #include "version.h"
 #ifdef Q_OS_WIN
@@ -115,7 +115,7 @@ void MainWindow::loadPreferences()
 #endif
 	// A headless window has its own configuration folder. Even the preference
 	// migrations must use a throwaway store, never the user's registry.
-	QSettings settings = EditorSettingsStore::openStore();
+	QSettings settings = EditorSettings::openStore();
 #ifdef Q_OS_WIN
 	{
 		const QSignalBlocker blocker(ui->actionAutomaticUpdates);
@@ -126,7 +126,7 @@ void MainWindow::loadPreferences()
 	// Keep the live-window gates' existing skin choice, but only read it. The
 	// mode and any migration writes above belong to the throwaway settings.
 	const QSettings savedSettings = EditorSettings::openStore(QString());
-	const EditorSettings::SkinChoice choice = EditorSettings::readSkinChoice(savedSettings, GUIHelper::isSystemDarkMode());
+	const EditorSettings::SkinChoice choice = EditorSettings::readSkinChoice(savedSettings, ColorScheme::isSystemDarkMode());
 	skinId = choice.id;
 	skinDark = choice.dark;
 #ifdef Q_OS_WIN
@@ -245,7 +245,7 @@ void MainWindow::loadPreferences()
 #ifdef Q_OS_WIN
 void MainWindow::on_actionAutomaticUpdates_toggled(bool checked)
 {
-	QSettings settings = EditorSettingsStore::openStore();
+	QSettings settings = EditorSettings::openStore();
 	EditorSettings::writeAutomaticUpdates(settings, checked);
 }
 
@@ -256,7 +256,7 @@ void MainWindow::savePreferences()
 	if (noSavePreferences)
 		return;
 
-	QSettings settings = EditorSettingsStore::openStore();
+	QSettings settings = EditorSettings::openStore();
 	settings.setValue(QLatin1String(EditorSettings::Keys::Geometry), saveGeometry());
 	settings.setValue(QLatin1String(EditorSettings::Keys::WindowState), currentWindowState());
 	settings.setValue(QLatin1String(EditorSettings::Keys::InstantMode), instantModeCheckBox->isChecked());
@@ -450,9 +450,9 @@ void MainWindow::setupRedesignActions()
 	// opens, so no restart.
 	QAction* nativeFileDialogAction = interfaceMenu->addAction(tr("Windows file dialog"));
 	nativeFileDialogAction->setCheckable(true);
-	nativeFileDialogAction->setChecked(GUIHelper::useNativeFileDialog());
+	nativeFileDialogAction->setChecked(EditorSettings::useNativeFileDialog());
 	connect(nativeFileDialogAction, &QAction::toggled, this,
-		[](bool checked) { GUIHelper::setUseNativeFileDialog(checked); });
+		[](bool checked) { EditorSettings::setUseNativeFileDialog(checked); });
 }
 
 void MainWindow::syncInterfaceMenu()
@@ -494,7 +494,7 @@ void MainWindow::persistSkinChoice()
 {
 	if (skinPersistenceSuppressed)
 		return;
-	QSettings settings = EditorSettingsStore::openStore();
+	QSettings settings = EditorSettings::openStore();
 	EditorSettings::writeSkinChoice(settings, { skinId, skinDark });
 	EditorSettings::writeListMode(settings, listModeForRenderMode(currentRenderMode));
 }
@@ -504,7 +504,7 @@ void MainWindow::syncKnobRangeActions()
 	if (knobRangeActionGroup == nullptr)
 		return;
 
-	const double knobRange = GUIHelper::knobGainRange();
+	const double knobRange = EditorSettings::knobGainRange();
 	QAction* customAction = nullptr;
 	bool presetMatched = false;
 	for (QAction* action : knobRangeActionGroup->actions())
@@ -538,12 +538,12 @@ void MainWindow::dressSkinChrome()
 	// to the same signal.)
 	SkinManager::instance()->styleMainToolbar(ui->mainToolBar);
 	const QColor menuInk(SkinManager::instance()->tokens().text);
-	ui->actionSaveAs->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/save-as.svg"), menuInk, 18));
-	ui->actionCut->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/cut.svg"), menuInk, 18));
-	ui->actionCopy->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/copy.svg"), menuInk, 18));
-	ui->actionPaste->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/paste.svg"), menuInk, 18));
-	ui->actionDelete->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/trash.svg"), menuInk, 18));
-	ui->actionSelectAll->setIcon(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/select-all.svg"), menuInk, 18));
+	ui->actionSaveAs->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/save-as.svg"), menuInk, 18));
+	ui->actionCut->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/cut.svg"), menuInk, 18));
+	ui->actionCopy->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/copy.svg"), menuInk, 18));
+	ui->actionPaste->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/paste.svg"), menuInk, 18));
+	ui->actionDelete->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/trash.svg"), menuInk, 18));
+	ui->actionSelectAll->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/select-all.svg"), menuInk, 18));
 }
 
 void MainWindow::applyRedesignPreferences()
@@ -746,7 +746,7 @@ void MainWindow::showEvent(QShowEvent* event)
 		QVariant stored(0);
 		if (!analysisLayoutTestMode)
 		{
-			QSettings settings = EditorSettingsStore::openStore();
+			QSettings settings = EditorSettings::openStore();
 			stored = settings.value(QLatin1String(EditorSettings::Keys::AnalysisDockExtraHeight));
 		}
 		restoreAnalysisDockHeight(stored);

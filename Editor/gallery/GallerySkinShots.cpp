@@ -81,7 +81,8 @@
 #include "Editor/analysis/AnalysisMetric.h"
 #include "Editor/analysis/AnalysisResponse.h"
 #include "Editor/dialogs/FileDialogShellMenu.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "Editor/dialogs/FileDialogs.h"
+#include "platform/qt/TintedIcon.h"
 #include "Editor/skins/ISkin.h"
 #include "Editor/skins/SkinThemeData.h"
 #include "Editor/skins/Skins.h"
@@ -1296,14 +1297,14 @@ void renderChromeScenes(SkinRenderContext& ctx)
 		const QColor ink(SkinManager::instance()->tokens().text);
 		QMenu* menu = new QMenu();
 		menu->setObjectName(QStringLiteral("GalleryMenu"));
-		menu->addAction(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/cut.svg"), ink, 18), QStringLiteral("Cut"));
-		menu->addAction(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/copy.svg"), ink, 18), QStringLiteral("Copy"));
-		menu->addAction(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/paste.svg"), ink, 18), QStringLiteral("Paste"));
+		menu->addAction(TintedIcon::make(QStringLiteral(":/icons/modern/cut.svg"), ink, 18), QStringLiteral("Cut"));
+		menu->addAction(TintedIcon::make(QStringLiteral(":/icons/modern/copy.svg"), ink, 18), QStringLiteral("Copy"));
+		menu->addAction(TintedIcon::make(QStringLiteral(":/icons/modern/paste.svg"), ink, 18), QStringLiteral("Paste"));
 		menu->addSeparator();
 		QAction* checkable = menu->addAction(QStringLiteral("설정 항목 (Instant mode)"));
 		checkable->setCheckable(true);
 		checkable->setChecked(true);
-		QAction* disabled = menu->addAction(GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/trash.svg"), ink, 18), QStringLiteral("Delete"));
+		QAction* disabled = menu->addAction(TintedIcon::make(QStringLiteral(":/icons/modern/trash.svg"), ink, 18), QStringLiteral("Delete"));
 		disabled->setEnabled(false);
 		menu->show();
 		QApplication::processEvents();
@@ -1642,7 +1643,7 @@ int checkFileDialogContract(QFileDialog& dialog, QTreeView* view, const QString&
 	return failures;
 }
 
-// The skinned file dialog (GUIHelper::prepareFileDialog): Qt's widget
+// The skinned file dialog (FileDialogs::prepareFileDialog): Qt's widget
 // dialog under the app-wide sheet, its navigation buttons dressed through
 // ISkin::styleFileDialog. The fixture's pinned timestamps keep the Detail
 // columns deterministic, and the sidebar is overridden with fixture-local
@@ -1664,7 +1665,7 @@ void renderFileDialogScene(SkinRenderContext& ctx)
 		QFileDialog dialog(nullptr, QStringLiteral("Open file"), fixturePath, QStringLiteral("*.txt"));
 		dialog.setFileMode(QFileDialog::ExistingFiles);
 		dialog.setNameFilter(QStringLiteral("E-APO configurations (*.txt)"));
-		GUIHelper::prepareFileDialog(dialog);
+		FileDialogs::prepareFileDialog(dialog);
 		dialog.setSidebarUrls({ QUrl::fromLocalFile(QDir(fixturePath).filePath(QStringLiteral("config"))),
 			QUrl::fromLocalFile(QDir(fixturePath).filePath(QStringLiteral("IRs"))) });
 		dialog.show();

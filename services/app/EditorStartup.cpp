@@ -5,7 +5,7 @@
 
 #include "QtAppBootstrap.h"
 #include "Editor/SkinManager.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "Editor/ColorScheme.h"
 #include "services/settings/EditorSettings.h"
 
 void QtAppBootstrap::startEditor(QCoreApplication& app, const QSettings& settings, bool legacy,
@@ -15,7 +15,7 @@ void QtAppBootstrap::startEditor(QCoreApplication& app, const QSettings& setting
 		SkinManager::instance()->applyHeritage();
 	else
 	{
-		const auto choice = EditorSettings::readSkinChoice(settings, GUIHelper::isSystemDarkMode());
+		const auto choice = EditorSettings::readSkinChoice(settings, ColorScheme::isSystemDarkMode());
 		SkinManager::instance()->applySkin(choice.id, choice.dark);
 	}
 	applyUserLocale();

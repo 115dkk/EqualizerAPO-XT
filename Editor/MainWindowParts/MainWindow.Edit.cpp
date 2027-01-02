@@ -37,8 +37,6 @@
 
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"
-#include "Editor/helpers/GUIChannelHelper.h"
-#include "Editor/helpers/GUIHelper.h"
 #include "version.h"
 #include "FilterTable.h"
 #include "MainWindow.h"

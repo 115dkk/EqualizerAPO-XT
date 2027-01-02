@@ -6,7 +6,6 @@
 */
 
 #include "Editor/phone/PhoneMessage.h"
-#include "Editor/helpers/EditorSettingsStore.h"
 #include <sstream>
 #include "services/registry/RegistryPaths.h"
 #include <QDrag>
@@ -37,8 +36,7 @@
 
 #include "services/logging/Logging.h"
 #include "audio/ChannelLayout.h"
-#include "Editor/helpers/GUIChannelHelper.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "Editor/InterfacePreferences.h"
 #include "services/settings/EditorSettings.h"
 #include "version.h"
 #include "FilterTable.h"
@@ -215,7 +213,7 @@ void MainWindow::knobRangeSelected(QAction* action)
 		bool ok = false;
 		range = QInputDialog::getDouble(this, tr("Knob gain range"),
 			tr("Gain knobs will cover ± this many dB:"),
-			GUIHelper::knobGainRange(), 1.0, 100.0, 1, &ok);
+			EditorSettings::knobGainRange(), 1.0, 100.0, 1, &ok);
 		if (!ok)
 		{
 			syncKnobRangeActions();
@@ -223,7 +221,7 @@ void MainWindow::knobRangeSelected(QAction* action)
 		}
 	}
 
-	GUIHelper::setKnobGainRange(range);
+	EditorSettings::setKnobGainRange(range);
 	syncKnobRangeActions();
 	// Rebuild the open rows so existing Preamp / Filter knobs pick up the new span.
 	for (int i = 0; i < ui->tabWidget->count(); i++)
@@ -273,7 +271,7 @@ void MainWindow::nativeTitleBarToggled(bool checked)
 	// follows the language flow: persist the choice and offer a restart.
 	if (PhoneMessage::question(this, tr("Restart required"), tr("Configuration Editor will be restarted to apply the changed settings. Proceed?")) == QMessageBox::Yes)
 	{
-		QSettings settings = EditorSettingsStore::openStore();
+		QSettings settings = EditorSettings::openStore();
 		settings.setValue(QLatin1String(EditorSettings::Keys::NativeTitleBar), checked);
 		restart = true;
 		close();
@@ -300,7 +298,7 @@ void MainWindow::languageSelected(bool selected)
 
 	if (PhoneMessage::question(this, tr("Restart required"), tr("Configuration Editor will be restarted to apply the changed settings. Proceed?")) == QMessageBox::Yes)
 	{
-		QSettings settings = EditorSettingsStore::openStore();
+		QSettings settings = EditorSettings::openStore();
 		if (language == QLocale::AnyLanguage)
 		{
 			settings.remove(QLatin1String(EditorSettings::Keys::Language));
@@ -327,7 +325,7 @@ void MainWindow::on_actionResetAllGlobalPreferences_triggered()
 {
 	if (PhoneMessage::question(this, tr("Restart required"), tr("Configuration Editor will be restarted to apply the changed settings. Proceed?")) == QMessageBox::Yes)
 	{
-		QSettings settings = EditorSettingsStore::openStore();
+		QSettings settings = EditorSettings::openStore();
 		for (const QString& key : settings.childGroups())
 		{
 			if (key != "file-specific")

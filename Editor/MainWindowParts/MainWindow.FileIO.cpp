@@ -37,8 +37,6 @@
 #include "services/logging/Logging.h"
 #include "services/diagnostics/CrashHandler.h"
 #include "audio/ChannelLayout.h"
-#include "Editor/helpers/GUIChannelHelper.h"
-#include "Editor/helpers/GUIHelper.h"
 #ifdef Q_OS_WIN
 #include "Editor/SingleInstance.h"
 #endif

@@ -24,7 +24,7 @@
 
 #include "filters/graphicEq/GainCurveIterator.h"
 #include "filters/GraphicEQCommand.h"
-#include "Editor/helpers/GUIHelper.h"
+#include "Editor/ColorScheme.h"
 #include "Editor/widgets/ResizeCorner.h"
 #include "Editor/widgets/cards/GraphicEQCsv.h"
 #include "Editor/FilterTable.h"
@@ -41,7 +41,7 @@ GraphicEQFilterGUI::GraphicEQFilterGUI(const std::vector<FilterNode>& nodes, con
 	: ui(std::make_unique<Ui::GraphicEQFilterGUI>()), configPath(configPath)
 {
 	ui->setupUi(this);
-	if(GUIHelper::isDarkMode())
+	if(ColorScheme::isDarkMode())
 	{
 		ui->actionInvertResponse->setIcon(QIcon(":/icons/dark-mode/invert_response.svg"));
 		ui->actionNormalizeResponse->setIcon(QIcon(":/icons/dark-mode/normalize_response.svg"));

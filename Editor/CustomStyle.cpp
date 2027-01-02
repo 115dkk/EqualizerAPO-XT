@@ -18,7 +18,7 @@
 */
 #include "CustomStyle.h"
 #include "SkinManager.h"
-#include "helpers/GUIHelper.h"
+#include "platform/qt/TintedIcon.h"
 
 CustomStyle::CustomStyle(QStyle* style)
 	: QProxyStyle(style)
@@ -56,7 +56,7 @@ QIcon CustomStyle::standardIcon(StandardPixmap standardIcon, const QStyleOption 
 	}
 	if (chevron != nullptr)
 	{
-		return GUIHelper::tintedIcon(QStringLiteral(":/icons/modern/chevron-%1.svg").arg(QLatin1String(chevron)),
+		return TintedIcon::make(QStringLiteral(":/icons/modern/chevron-%1.svg").arg(QLatin1String(chevron)),
 			QColor(SkinManager::instance()->tokens().text), 12);
 	}
 

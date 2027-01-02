@@ -12,7 +12,7 @@
 #include <QString>
 
 // A monochrome glyph recoloured to a skin's ink. Shared by the Editor
-// (GUIHelper forwards here) and the Device Selector, whose caption strip
+// and the Device Selector, whose caption strip
 // tints its close glyph the same way.
 namespace TintedIcon
 {
