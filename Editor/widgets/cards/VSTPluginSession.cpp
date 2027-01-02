@@ -221,7 +221,8 @@ void VSTPluginSession::applyLoadResult(PluginLoadQueue::Result load)
 		pluginCallGuarded([&] { name = effect->getName(); });
 		pluginName = QString::fromStdWString(name);
 	}
-	currentStatus = Status::loaded(load.status, pluginName, row == Row::Card);
+	loadedStatus = Status::loaded(load.status, pluginName, row == Row::Card);
+	currentStatus = loadedStatus;
 
 	emit statusChanged();
 	finishPendingReplacement();
@@ -384,6 +385,28 @@ void VSTPluginSession::finishPendingReplacement()
 	newPluginLanded = effect != nullptr && landing.newPlugin;
 }
 
+VSTPluginInstance::StateRestoreResult VSTPluginSession::restorePanelState()
+{
+	writingState = true;
+	const auto restored = readback.restore(*effect, currentChunkData, currentParamMap);
+	writingState = false;
+	return restored;
+}
+
+void VSTPluginSession::reportPanelState(bool restored)
+{
+	if (restored && !currentStatus.critical)
+		return;
+	currentStatus = loadedStatus;
+	if (!restored)
+	{
+		currentStatus.critical = true;
+		currentStatus.text = QCoreApplication::translate("VSTPluginFilterGUI",
+			"The plug-in rejected its saved settings.");
+	}
+	emit statusChanged();
+}
+
 void VSTPluginSession::openDialog(QWidget* dialogParent)
 {
 	if (effect == nullptr)
@@ -400,12 +423,7 @@ void VSTPluginSession::openDialog(QWidget* dialogParent)
 	std::optional<VSTPluginFilterGUIDialog> dialog;
 	[[maybe_unused]] const auto dialogCleanup = qScopeGuard([this]() { activeDialog = nullptr; });
 	const auto result = vst::openPanel(*effect, format, {
-		[&] {
-			writingState = true;
-			effect->writeToEffect(currentChunkData, currentParamMap);
-			writingState = false;
-			readback.captureSemanticBaseline(*effect);
-		},
+		[this] { return restorePanelState(); },
 		[&] {
 			dialog.emplace(dialogParent, effect.get(), autoApply);
 			activeDialog = &*dialog;
@@ -419,6 +437,7 @@ void VSTPluginSession::openDialog(QWidget* dialogParent)
 		reportPanelCrash();
 		return;
 	}
+	reportPanelState(static_cast<bool>(result.restored));
 	if (feed && result.prepared)
 	{
 		previewFeeder.attach(effect.get());
@@ -475,16 +494,12 @@ bool VSTPluginSession::setEmbedded(bool enable, QWidget* host)
 		markPanelOpen();
 
 		const auto result = vst::openPanel(*effect, format, {
-			[&] {
-				writingState = true;
-				effect->writeToEffect(currentChunkData, currentParamMap);
-				writingState = false;
-				readback.captureSemanticBaseline(*effect);
-			},
+			[this] { return restorePanelState(); },
 			[&] { return embedPlugin(host); }}, panelProcessing);
 		writingState = false;
 		if (result.ending == vst::PanelOpenResult::Ending::Opened)
 		{
+			reportPanelState(static_cast<bool>(result.restored));
 			if (feed && result.prepared)
 			{
 				previewFeeder.attach(effect.get());
@@ -657,11 +672,14 @@ bool VSTPluginSession::readAndStoreState(bool automated, bool forceRawState, boo
 	// An automate call that arrives during these reads is the plug-in
 	// answering them and asks for no further read (VSTAutomatedRead).
 	automatedRead.stateReadStarted();
+	const bool refused = readback.restoreRefused();
 	const bool stored = readback.readAndStore(*effect, currentChunkData, currentParamMap, forceRawState);
 	automatedRead.stateReadEnded();
 	if (endIfDetached() || !stored)
 		return false;
 	effect->setFaultKey(loadedKey.withState({currentChunkData, currentParamMap}));
+	if (refused)
+		reportPanelState(true);
 	if (announce)
 	{
 		if (automated)

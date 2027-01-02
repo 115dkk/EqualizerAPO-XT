@@ -190,6 +190,8 @@ private:
 	// user asked for while it loaded happens.
 	void finishLoad();
 	void finishPendingReplacement();
+	VSTPluginInstance::StateRestoreResult restorePanelState();
+	void reportPanelState(bool restored);
 	void openDialog(QWidget* dialogParent);
 	// Embeds the panel into host (which the caller has shown) or takes it
 	// out again. Returns embedded(): false when embedding failed, which is
@@ -221,6 +223,7 @@ private:
 	std::wstring currentChunkData;
 	std::unordered_map<std::wstring, float> currentParamMap;
 	VstPanelReadback readback;
+	Status loadedStatus;
 	Status currentStatus;
 	bool isEmbedded = false;
 	// A leftover marker suppresses only the saved automatic restore. Once a

@@ -5351,6 +5351,11 @@ Change the file permissions or copy the files to the config directory.</source>
         <translation>VST 플러그인 (*.dll *.vst3)</translation>
     </message>
     <message>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="405"/>
+        <source>The plug-in rejected its saved settings.</source>
+        <translation>플러그인이 저장된 설정을 거부했습니다.</translation>
+    </message>
+    <message>
         <location filename="../widgets/cards/VSTPluginSession.cpp" line="823"/>
         <source>Plugin crashed when opening panel.</source>
         <translation>패널을 여는 중 플러그인이 충돌했습니다.</translation>

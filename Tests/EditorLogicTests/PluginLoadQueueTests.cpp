@@ -51,6 +51,49 @@ TEST_CASE(EditorLogicTests, rebuildingRowsRetriesARefusedComponent)
 	harness.expectEqual(attempts(), 2u, "the second row retries a refused initialization");
 }
 
+TEST_CASE(EditorLogicTests, aRefusedStateSurvivesPanelReadsUntilAnEdit)
+{
+	const auto bundle = test::prepareVst3Bundle(pathutil::exeDirectory(), L"TestVst3PluginModule.vst3",
+		L"EditorRefusedState.vst3", testvst3::mode::refuseState);
+	requireTrue(!bundle.empty(), "the state refusal fixture is staged");
+	enum class Action { Accept, EditAndAccept, EmbedAndClose };
+	for (bool vst3 : {false, true})
+	{
+		const auto library = VSTPluginLibrary::getInstance(vst3 ? bundle : pathutil::exeDirectory() + L"\\TestVst2Plugin.dll");
+		const std::wstring saved = vst3 ? L"VFNUMwAAAAAAANA/" : L"!";
+		const std::unordered_map<std::wstring, float> parameters{{L"Gain", 0.25f}};
+		for (Action action : {Action::Accept, Action::EditAndAccept, Action::EmbedAndClose})
+		{
+			auto load = PluginLoadQueue::loadNow(library, {saved, parameters});
+			auto effect = load.createInstance(library);
+			requireTrue(effect != nullptr, "the plug-in loads before refusing the saved settings");
+			auto chunk = saved;
+			auto params = parameters;
+			VSTPluginInstance::ProcessingLease lease;
+			VstPanelReadback readback;
+			const auto panel = vst::openPanel(*effect, {}, {
+				[&] { return readback.restore(*effect, chunk, params); }, [] { return true; }}, lease);
+			requireTrue(panel.ending == vst::PanelOpenResult::Ending::Opened, "a refusal still opens the panel");
+			expectTrue(!panel.restored && readback.restoreRefused(), "the open panel reports refused settings");
+			if (action == Action::EmbedAndClose)
+				expectFalse(readback.readAndStore(*effect, chunk, params, false), "idle must not store rejected defaults");
+			if (action == Action::EditAndAccept)
+			{
+				double actual = 0;
+				std::wstring display;
+				requireTrue(effect->setParameter(vst3 ? 100u : 0u, 0.375, actual, display) && actual == 0.375,
+					"the panel changes the gain");
+				expectTrue(readback.readAndStore(*effect, chunk, params, true) && !chunk.empty() && chunk != saved,
+					"OK stores the new settings after an edit");
+				expectFalse(readback.restoreRefused(), "storing an edit clears the refusal");
+			}
+			else
+				expectTrue(!readback.readAndStore(*effect, chunk, params, true) && chunk == saved && params == parameters,
+					action == Action::Accept ? "OK must preserve refused settings" : "embedded close must preserve refused settings");
+		}
+	}
+}
+
 #ifndef __SANITIZE_ADDRESS__
 TEST_CASE(EditorLogicTests, aPreviewLatencyFaultCannotEraseSavedStateOnIdleOrClose)
 {
@@ -66,12 +109,8 @@ TEST_CASE(EditorLogicTests, aPreviewLatencyFaultCannotEraseSavedStateOnIdleOrClo
 	VSTPluginInstance::ProcessingLease lease;
 	VstPanelReadback readback;
 	const auto panel = vst::openPanel(*effect, {}, {
-		[&] {
-			if (!effect->writeToEffect(saved, parameters))
-				throw std::runtime_error("fixture refused saved state");
-			readback.captureSemanticBaseline(*effect);
-		}, [] { return true; }}, lease);
-	requireTrue(panel.prepared && panel.ending == vst::PanelOpenResult::Ending::Opened,
+		[&] { return readback.restore(*effect, saved, parameters); }, [] { return true; }}, lease);
+	requireTrue(panel.restored && panel.prepared && panel.ending == vst::PanelOpenResult::Ending::Opened,
 		"the panel prepares and restores before preview attachment");
 	VSTPluginInstance::NegotiationResult layout;
 	requireTrue(!vstPanelFeedLayout(*effect, layout) && !effect->setupFault().result,
@@ -202,6 +241,7 @@ TEST_CASE(EditorLogicTests, panelFaultsUnloadTheInstanceButAnEditorRefusalKeepsI
 			[&] {
 				if (restoreFault)
 					throw std::runtime_error("panel restore failed");
+				return VSTPluginInstance::StateRestoreResult{};
 			},
 			[&] { editorCalled = true; return false; }}, lease);
 		discardDetachedPanelInstance(effect, [&] { lease.reset(); });

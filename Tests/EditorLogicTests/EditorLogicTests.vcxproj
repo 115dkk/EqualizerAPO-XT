@@ -313,13 +313,20 @@
     <ClInclude Include="..\..\Editor\widgets\subwooferrouting\SubwooferRoutingStateReads.h" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\TestVst2Plugin\TestVst2Plugin.vcxproj">
+      <Project>{7E2B1C44-9A3D-4E58-B6F1-2C9D8A7F4E10}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
     <ProjectReference Include="..\TestVst3Plugin\TestVst3Plugin.vcxproj">
       <Project>{A8D60A6B-509B-47DB-8E42-673E67EF3A16}</Project>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
     </ProjectReference>
   </ItemGroup>
-  <Target Name="CopyTestVst3Plugin" AfterTargets="Build">
+  <Target Name="CopyTestVstPlugins" AfterTargets="Build">
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)..\TestVst2Plugin\$(Platform)\$(Configuration)\TestVst2Plugin.dll"
+          DestinationFolder="$(OutDir)" />
     <Copy SourceFiles="$(MSBuildThisFileDirectory)..\TestVst3Plugin\$(Platform)\$(Configuration)\TestVst3Plugin.vst3"
           DestinationFiles="$(OutDir)TestVst3PluginModule.vst3" />
   </Target>

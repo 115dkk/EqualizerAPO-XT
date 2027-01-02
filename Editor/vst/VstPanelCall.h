@@ -49,13 +49,24 @@ inline bool vstPanelFeedLayout(VSTPluginInstance& effect, VSTPluginInstance::Neg
 
 struct VstPanelReadback
 {
-	void captureSemanticBaseline(const VSTPluginInstance& effect)
+	VSTPluginInstance::StateRestoreResult restore(VSTPluginInstance& effect, const std::wstring& chunk,
+		const std::unordered_map<std::wstring, float>& params)
 	{
+		const auto restored = effect.writeToEffect(chunk, params);
+		refused = !restored;
 		semanticStateAvailable = vstPanelCallGuarded([&] {
 			return effect.readWritableParameterValues(committedWritableParameters);
 		});
+		// VST2 has no semantic snapshot. Its opening chunk, not the refused
+		// line, is the reference for the first real edit (audit #711 TD-216).
+		openingChunk.clear();
+		openingParams.clear();
+		rawBaselineAvailable = refused && !semanticStateAvailable && effect.readFromEffect(openingChunk, openingParams);
 		committedParameterEditSequence = effect.parameterEditSequence();
+		return restored;
 	}
+
+	bool restoreRefused() const { return refused; }
 
 	bool readAndStore(const VSTPluginInstance& effect, std::wstring& currentChunkData,
 		std::unordered_map<std::wstring, float>& currentParamMap, bool forceRawState)
@@ -77,14 +88,19 @@ struct VstPanelReadback
 		// every read, so only its file times move. Compared byte for byte, that
 		// rewrote the line and marked the document unsaved every second or two
 		// with nothing touched (#459); the stored chunk stays as it was.
-		const bool rawStateChanged = !vstChunksEquivalent(newChunkData, currentChunkData)
-			|| newParamMap != currentParamMap;
+		const bool semantic = semanticStateAvailable && newSemanticStateAvailable;
+		if (refused && !semantic && !rawBaselineAvailable)
+			return false;
+		const bool rawStateChanged = !vstChunksEquivalent(newChunkData, rawBaselineAvailable ? openingChunk : currentChunkData)
+			|| newParamMap != (rawBaselineAvailable ? openingParams : currentParamMap);
 		if (!vststate::shouldStore(rawStateChanged,
-			semanticStateAvailable && newSemanticStateAvailable,
+			semantic,
 			committedWritableParameters, writableParameters,
-			committedParameterEditSequence, editSequence, forceRawState))
+			committedParameterEditSequence, editSequence, forceRawState && !refused))
 			return false;
 
+		refused = false;
+		rawBaselineAvailable = false;
 		currentChunkData = std::move(newChunkData);
 		currentParamMap = std::move(newParamMap);
 		committedWritableParameters = std::move(writableParameters);
@@ -94,6 +110,10 @@ struct VstPanelReadback
 	}
 
 private:
+	bool refused = false;
+	bool rawBaselineAvailable = false;
+	std::wstring openingChunk;
+	std::unordered_map<std::wstring, float> openingParams;
 	VSTPluginInstance::WritableParameterValues committedWritableParameters;
 	uint64_t committedParameterEditSequence = 0;
 	bool semanticStateAvailable = false;

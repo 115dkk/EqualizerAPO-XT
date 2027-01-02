@@ -2881,7 +2881,7 @@ TEST_CASE(Vst3HostTests, testPanelPreparesVst3BeforeRestoringAndResuming)
 	harness.require(readCalls != nullptr, "VST3 panel call observations are available");
 	VSTPluginInstance::ProcessingLease lease;
 	const auto result = vst::openPanel(*instance, {}, {
-		[&] { instance->writeToEffect(encodeState({testvst3::stateMagic, 0.25}), {}); },
+		[&] { return instance->writeToEffect(encodeState({testvst3::stateMagic, 0.25}), {}); },
 		[&] {
 			testvst3::PanelCalls calls;
 			readCalls(&calls);
@@ -2917,7 +2917,8 @@ TEST_CASE(Vst3HostTests, testPanelStillOpensWhenThePluginRefusesPreparation)
 	bool restored = false;
 	bool editorCalled = false;
 	const auto result = vst::openPanel(*instance, {}, {
-		[&] { restored = true; }, [&] { editorCalled = true; return true; }}, lease);
+		[&] { restored = true; return VSTPluginInstance::StateRestoreResult{}; },
+		[&] { editorCalled = true; return true; }}, lease);
 	harness.expectTrue(result.ending == vst::PanelOpenResult::Ending::Opened, "prepare refusal: the panel still opens");
 	harness.expectFalse(result.prepared, "prepare refusal: audio feeding is not permitted");
 	harness.expectTrue(restored && editorCalled, "prepare refusal: restore and editor steps both ran");
