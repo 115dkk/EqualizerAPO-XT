@@ -199,10 +199,18 @@ namespace eapo::asio
 		for (unsigned i = 0; i < RingEvents::count; i++)
 		{
 			const RingEvents::Entry& entry = RingEvents::table[i];
-			objects_.events[i].reset(CreateEventW(nullptr, entry.manualReset ? TRUE : FALSE, FALSE, HostNames::event(ringName, entry.suffix).c_str()));
+			const std::wstring name = HostNames::event(ringName, entry.suffix);
+			const HANDLE event = CreateEventW(nullptr, entry.manualReset ? TRUE : FALSE, FALSE, name.c_str());
+			const DWORD eventError = GetLastError();
+			objects_.events[i].reset(event);
 			if (!objects_.events[i])
 			{
-				error = describe("the stream events could not be created", GetLastError());
+				error = describe("the stream events could not be created", eventError);
+				return fail();
+			}
+			if (eventError == ERROR_ALREADY_EXISTS)
+			{
+				error = "the stream event name is already in use";
 				return fail();
 			}
 		}
