@@ -43,6 +43,7 @@
 #include "asio/WasapiExclusiveTarget.h"
 #include "asio/WaveFormat.h"
 #include "asio/WrapperRecord.h"
+#include "runtime/lifetime/ScopeExit.h"
 #include "services/logging/Logging.h"
 #include "Tests/AlignedMemoryGate.h"
 #include "Tests/LowIntegrityPipeClient.h"
@@ -1104,7 +1105,10 @@ namespace
 		// Health: a vanished device from either device call, or four silent waits.
 		wasapi::StreamHealthJudge judge;
 		harness.expectTrue(judge.judgeWait(false, S_OK) == wasapi::StreamHealth::Continue, "an event with good calls continues");
-		harness.expectTrue(judge.judgeWait(false, AUDCLNT_E_BUFFER_TOO_LARGE) == wasapi::StreamHealth::Continue, "another failure is a miss, not a lost device");
+		harness.expectTrue(judge.judgeWait(false, AUDCLNT_E_BUFFER_TOO_LARGE) == wasapi::StreamHealth::Retry, "a failed period counts like a timeout");
+		judge.judgeWait(true, S_OK);
+		judge.judgeWait(false, E_FAIL);
+		harness.expectTrue(judge.judgeWait(true, S_OK) == wasapi::StreamHealth::DeviceLost, "timeouts and failed periods add up");
 		harness.expectTrue(judge.judgeWait(false, AUDCLNT_E_DEVICE_INVALIDATED) == wasapi::StreamHealth::DeviceLost, "an invalidated device from GetBuffer or ReleaseBuffer is lost");
 		wasapi::StreamHealthJudge waits;
 		for (unsigned i = 1; i < wasapi::deviceLostTimeouts; i++)
@@ -2139,28 +2143,42 @@ namespace
 
 	TEST_CASE(AsioTests, testWasapiEndpointClientDeviceLost)
 	{
-		auto endpoint = std::make_unique<asiotest::FakeEndpointClient>(2, 4);
-		asiotest::FakeEndpointClient* observed = endpoint.get();
-		eapo::asio::WasapiExclusiveTarget target(fakeRenderSetup(std::move(endpoint), 64), {});
-		asiotest::HostStub::Options hostOptions;
-		hostOptions.sampleType = ASIOSTFloat32LSB;
-		hostOptions.outputSeed = 0;
-		asiotest::HostStub host(hostOptions);
-		host.openChannels(0, 2);
-		harness.requireEqual(target.init(nullptr), ASIOTrue, "the device-loss endpoint initializes");
-		harness.requireEqual(host.createBuffers(&target, 64), ASE_OK, "its stream buffers open");
-		harness.requireEqual(target.start(), ASE_OK, "its stream starts");
-		const bool resetRequested = waitUntil([observed, &host] {
-			return observed->releaseCalls() >= 4 && host.resetRequests() >= 1;
-		}, 5000);
-		target.stop();
-		harness.expect(resetRequested, "device loss requests a reset before the deadline");
-		harness.expect(observed->releaseCalls() >= 4, "the fake invalidated a render release");
-		harness.expectEqual(host.resetRequests(), 1ul, "device loss asks the ASIO host to reset once");
-		char message[eapo::asio::errorMessageBytes] = {};
-		target.getErrorMessage(message);
-		harness.expect(std::strstr(message, "went away") != nullptr, std::string("the failure names the lost device: ") + message);
-		host.disposeBuffers();
+		for (HRESULT failure : {AUDCLNT_E_DEVICE_INVALIDATED, AUDCLNT_E_RESOURCES_INVALIDATED, AUDCLNT_E_SERVICE_NOT_RUNNING, E_FAIL})
+		{
+			auto endpoint = std::make_unique<asiotest::FakeEndpointClient>(5);
+			auto* observed = endpoint.get();
+			std::vector<HRESULT> results{S_OK, E_FAIL, E_FAIL, E_FAIL, S_OK}; // silent prime, three misses, recovery
+			results.insert(results.end(), failure == E_FAIL ? 4 : 1, failure);
+			endpoint->setReleaseResults(results);
+			eapo::asio::WasapiExclusiveTarget target(fakeRenderSetup(std::move(endpoint), 256), {});
+			asiotest::HostStub::Options hostOptions;
+			hostOptions.sampleType = ASIOSTFloat32LSB;
+			asiotest::HostStub host(hostOptions);
+			host.openChannels(0, 2);
+			harness.requireEqual(target.init(nullptr), ASIOTrue, "the device-loss endpoint initializes");
+			harness.requireEqual(host.createBuffers(&target, 256), ASE_OK, "its stream buffers open");
+			FILE* log = nullptr;
+			harness.require(tmpfile_s(&log) == 0 && log != nullptr, "device loss log opens");
+			Logging::useStream(log, false, true, false);
+			SCOPE_EXIT {Logging::useStream(stderr, false, false, false); std::fclose(log);};
+			harness.requireEqual(target.start(), ASE_OK, "its stream starts");
+			waitUntil([&] {return observed->stopped() || observed->releaseCalls() > results.size();}, 5000);
+			target.stop();
+			harness.expectEqual(observed->releaseCalls(), static_cast<unsigned>(results.size()), "device loss stops at the failing period");
+			harness.expectEqual(host.resetRequests(), 1ul, "device loss asks the ASIO host to reset once");
+			char message[eapo::asio::errorMessageBytes] = {};
+			target.getErrorMessage(message);
+			if (failure == AUDCLNT_E_DEVICE_INVALIDATED)
+				harness.expect(std::strstr(message, "went away") != nullptr, "the failure names the lost device");
+			std::rewind(log);
+			wchar_t line[1024] = {};
+			unsigned reports = 0;
+			while (std::fgetws(line, 1024, log) != nullptr)
+				if (*message && std::wstring(line).find(std::wstring(message, message + std::strlen(message))) != std::wstring::npos)
+					reports++;
+			harness.expectEqual(reports, 1u, "the stop reason reaches the log once");
+			host.disposeBuffers();
+		}
 	}
 
 	// Audit #348 TD-10: a Korean endpoint name, narrowed with the ANSI code
@@ -2171,7 +2189,7 @@ namespace
 	{
 		if (!IsValidCodePage(949))
 		{
-			std::printf("DriverNameText: code page 949 not installed, skipped\n");
+			harness.skip("DriverNameText requires code page 949");
 			return;
 		}
 		// "AB" + U+C2A4 U+D53C U+CEE4 in code page 949.

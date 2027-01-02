@@ -33,6 +33,12 @@ namespace eapo::asio
 	{
 		namespace
 		{
+			bool deviceLost(HRESULT hr) noexcept
+			{
+				return hr == AUDCLNT_E_DEVICE_INVALIDATED || hr == AUDCLNT_E_RESOURCES_INVALIDATED
+					|| hr == AUDCLNT_E_SERVICE_NOT_RUNNING;
+			}
+
 			const Container float32Container = {ASIOSTFloat32LSB, 32, 32, true};
 			const Container int32Container = {ASIOSTInt32LSB, 32, 32, false};
 			const Container int24Container = {ASIOSTInt24LSB, 24, 24, false};
@@ -488,9 +494,9 @@ namespace eapo::asio
 
 		StreamHealth StreamHealthJudge::judgeWait(bool timedOut, HRESULT deviceResult) noexcept
 		{
-			if (deviceResult == AUDCLNT_E_DEVICE_INVALIDATED)
+			if (deviceLost(deviceResult))
 				return StreamHealth::DeviceLost;
-			if (!timedOut)
+			if (!timedOut && SUCCEEDED(deviceResult))
 			{
 				timeouts_ = 0;
 				return StreamHealth::Continue;
@@ -775,7 +781,7 @@ namespace eapo::asio
 				if (frames == nullptr || qpcNanos == nullptr)
 					return E_POINTER;
 				if (clock_ == nullptr || frequency_ == 0)
-					return E_NOINTERFACE;
+					return S_FALSE; // No optional clock: the follower can still follow the queue.
 				UINT64 position = 0, qpc = 0;
 				const HRESULT hr = clock_->GetPosition(&position, &qpc);
 				if (hr == S_OK)
@@ -1781,7 +1787,7 @@ namespace eapo::asio
 	// went away outranks any other failure of the same event.
 	void WasapiExclusiveTarget::noteDeviceResult(HRESULT hr) noexcept
 	{
-		if (FAILED(hr) && deviceResult_ != AUDCLNT_E_DEVICE_INVALIDATED)
+		if (FAILED(hr) && !wasapi::deviceLost(deviceResult_))
 			deviceResult_ = hr;
 	}
 
@@ -2111,40 +2117,32 @@ namespace eapo::asio
 			DWORD waited = WaitForMultipleObjects(recorder != nullptr ? 3 : 2, waits, FALSE, wasapi::eventWaitMs);
 			if (waited == WAIT_OBJECT_0)
 				break;
+			deviceResult_ = S_OK;
 			if (waited == WAIT_OBJECT_0 + 2)
 			{
-				deviceResult_ = S_OK;
 				drainCapture(in);
-				// A recorder that went away ends the stream here as it does
-				// at a playback event.
-				if (deviceResult_ == AUDCLNT_E_DEVICE_INVALIDATED)
-				{
-					setError("The device went away; it may have been unplugged");
-					break;
-				}
 				// The recorder's events must not hide a playback device that
 				// stopped signalling: every `eventWaitMs` without a playback
 				// event still counts as one timeout, whichever wait noticed.
 				const uint64_t drained = Clock::nanoseconds();
-				if (drained - lastClockNanos < static_cast<uint64_t>(wasapi::eventWaitMs) * 1000000ull)
+				if (drained - lastClockNanos >= static_cast<uint64_t>(wasapi::eventWaitMs) * 1000000ull)
+					waited = WAIT_TIMEOUT;
+				else if (SUCCEEDED(deviceResult_))
 					continue;
-				waited = WAIT_TIMEOUT;
 			}
-			if (waited == WAIT_TIMEOUT)
+			if (waited == WAIT_TIMEOUT || FAILED(deviceResult_))
 			{
-				lastClockNanos = Clock::nanoseconds();
-				// A device that was unplugged stops signalling; after a
-				// few silent waits the stream ends and the host is asked
-				// for a reset below, as for any other device failure.
-				if (health.judgeWait(true, S_OK) == wasapi::StreamHealth::DeviceLost)
-				{
-					setError("The device stopped signalling; it may have been unplugged");
+				if (waited == WAIT_TIMEOUT)
+					lastClockNanos = Clock::nanoseconds();
+				if (health.judgeWait(waited == WAIT_TIMEOUT, deviceResult_) == wasapi::StreamHealth::DeviceLost)
 					break;
-				}
 				continue;
 			}
 			if (waited != WAIT_OBJECT_0 + 1)
+			{
+				setError("Waiting for the endpoint event failed");
 				break;
+			}
 			const uint64_t now = Clock::nanoseconds();
 			lastClockNanos = now;
 			bool calibrationDue = false;
@@ -2160,7 +2158,6 @@ namespace eapo::asio
 				calibrationDue = calibrator.addSpacing(interval);
 			}
 			previousEvent = now;
-			deviceResult_ = S_OK;
 			eventNanos_ = now;
 			if (inputReserve_ && followerMode_ && !follower_.clockless())
 			{
@@ -2169,8 +2166,7 @@ namespace eapo::asio
 				// S_FALSE is a delayed, inaccurate reading. Initial zeroes
 				// can also precede the first sample reaching the DAC.
 				follower_.playbackClock(played, hr == S_OK && (played != 0 || follower_.settled()) ? nanos : 0, submittedFrames_, outputLead_);
-				if (hr == AUDCLNT_E_DEVICE_INVALIDATED)
-					noteDeviceResult(hr);
+				noteDeviceResult(hr);
 			}
 			const unsigned bridge = bridge_.load(std::memory_order_acquire);
 			for (unsigned k = 0; k < bridge; k++)
@@ -2182,10 +2178,7 @@ namespace eapo::asio
 			if (served > serviceMax)
 				serviceMax = served;
 			if (health.judgeWait(false, deviceResult_) == wasapi::StreamHealth::DeviceLost)
-			{
-				setError("The device went away; it may have been unplugged");
 				break;
-			}
 			if (followerMode_)
 			{
 				// Settling on packets coarser than the period raises the
@@ -2222,10 +2215,18 @@ namespace eapo::asio
 		counters_.eventIntervalMaxUs = intervalMax / 1000;
 		counters_.serviceMaxUs = serviceMax / 1000;
 		counters_.bridge = bridge_.load(std::memory_order_acquire);
-		if (followerMode_ && enteredLoop)
-			closeFollowerRun(countersAtStart, captureAtStart, queueDiscardedAtStart);
-		if (enteredLoop && !stopRequested_.load(std::memory_order_acquire) && host_.supportsResetRequest)
-			host_.calls.asioMessage(kAsioResetRequest, 0, nullptr, nullptr);
+		const bool lost = enteredLoop && !stopRequested_.load(std::memory_order_acquire);
+		if (lost)
+		{
+			if (deviceResult_ == AUDCLNT_E_DEVICE_INVALIDATED)
+				setError("The device went away; it may have been unplugged");
+			else if (FAILED(deviceResult_))
+				std::snprintf(errorMessage_, sizeof(errorMessage_), "WASAPI endpoint failure (0x%08lx)", static_cast<unsigned long>(deviceResult_));
+			else if (health.consecutiveTimeouts() >= wasapi::deviceLostTimeouts)
+				setError("The device stopped signalling; it may have been unplugged");
+			if (host_.supportsResetRequest)
+				host_.calls.asioMessage(kAsioResetRequest, 0, nullptr, nullptr);
+		}
 
 		if (out.endpoint != nullptr)
 			out.endpoint->stop();
@@ -2238,6 +2239,10 @@ namespace eapo::asio
 		threadId_.store(0, std::memory_order_release);
 		if (SUCCEEDED(com))
 			CoUninitialize();
+		if (lost)
+			LogF(L"WASAPI exclusive: stream ended: %S", errorMessage_);
+		if (followerMode_ && enteredLoop)
+			closeFollowerRun(countersAtStart, captureAtStart, queueDiscardedAtStart);
 		threadAlive_.store(false, std::memory_order_release);
 	}
 }

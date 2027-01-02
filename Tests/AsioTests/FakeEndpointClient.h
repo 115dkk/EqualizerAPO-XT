@@ -20,8 +20,8 @@ namespace asiotest
 	class FakeEndpointClient final : public eapo::asio::wasapi::IEndpointClient
 	{
 	public:
-		explicit FakeEndpointClient(DWORD cadenceMs, unsigned invalidateAfterReleases = 0)
-			: cadenceMs_(cadenceMs), invalidateAfterReleases_(invalidateAfterReleases),
+		explicit FakeEndpointClient(DWORD cadenceMs)
+			: cadenceMs_(cadenceMs),
 			event_(CreateEventW(nullptr, FALSE, FALSE, nullptr)), stop_(CreateEventW(nullptr, TRUE, FALSE, nullptr)),
 			timer_(CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS))
 		{
@@ -152,11 +152,12 @@ namespace asiotest
 			return S_OK;
 		}
 
+		void setReleaseResults(std::vector<HRESULT> results) {releaseResults_ = std::move(results);}
+
 		HRESULT releaseRenderBuffer(UINT32, DWORD) noexcept override
 		{
-			const unsigned count = releaseCalls_.fetch_add(1, std::memory_order_relaxed) + 1;
-			return invalidateAfterReleases_ != 0 && count >= invalidateAfterReleases_
-				? AUDCLNT_E_DEVICE_INVALIDATED : S_OK;
+			const unsigned index = releaseCalls_.fetch_add(1, std::memory_order_relaxed);
+			return index < releaseResults_.size() ? releaseResults_[index] : S_OK;
 		}
 
 		void invalidateRecorder() noexcept {recorderInvalidated_.store(true, std::memory_order_relaxed);}
@@ -399,7 +400,7 @@ namespace asiotest
 		unsigned rate_ = 0;
 		uint64_t epoch_ = 0;
 		DWORD cadenceMs_;
-		unsigned invalidateAfterReleases_;
+		std::vector<HRESULT> releaseResults_;
 		winutil::UniqueHandle event_;
 		winutil::UniqueHandle stop_;
 		winutil::UniqueHandle timer_;

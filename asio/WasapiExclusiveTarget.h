@@ -333,16 +333,14 @@ namespace eapo::asio
 			unsigned staged_ = 0;
 		};
 
-		// A device that went away: AUDCLNT_E_DEVICE_INVALIDATED from a
-		// GetBuffer or ReleaseBuffer, or this many event waits of
-		// `eventWaitMs` in a row without an event.
+		// Count failed periods and timed-out waits together.
 		constexpr unsigned long eventWaitMs = 500;
 		constexpr unsigned deviceLostTimeouts = 4;
 
 		enum class StreamHealth
 		{
 			Continue,       // an event came; serve on
-			Retry,          // the wait timed out; wait again
+			Retry,          // failed period or timeout; wait again
 			DeviceLost,     // end the stream and ask the host for a reset
 		};
 
@@ -350,8 +348,7 @@ namespace eapo::asio
 		{
 		public:
 			// After each wait: whether it timed out, and the worst HRESULT the
-			// device calls of that event returned (S_OK after a timeout). An
-			// event resets the timeout count.
+			// device calls of that event returned. Only a good period resets the count.
 			StreamHealth judgeWait(bool timedOut, HRESULT deviceResult) noexcept;
 			unsigned consecutiveTimeouts() const noexcept {return timeouts_;}
 
