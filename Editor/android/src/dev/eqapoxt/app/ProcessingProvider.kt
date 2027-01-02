@@ -65,7 +65,7 @@ class ProcessingProvider : ContentProvider() {
     private fun edit(method: String, extras: Bundle?): Bundle {
         val context = requireNotNull(context)
         return try {
-            VstEditSessions.call(context) { transferReply(context, dispatchEdit(context, method, extras)) }
+            VstEditSessions.call(context, method) { transferReply(context, dispatchEdit(context, method, extras)) }
         } catch (_: Throwable) {
             Bundle().apply { putByteArray("reply", VstEditTransfer.failure(
                 VstEditTransfer.pluginFailed, "The plug-in edit request failed",

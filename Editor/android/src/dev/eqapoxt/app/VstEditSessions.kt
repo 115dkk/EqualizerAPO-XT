@@ -6,26 +6,36 @@ import android.os.SharedMemory
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
-/** Owns native edit clients in :processing and serializes every call into the Wine runtime. */
+/** Open has no handle until it returns. Calls naming a handle always share the same FIFO. */
+internal class VstEditQueue(private val opens: ExecutorService, private val edits: ExecutorService) {
+    fun <T> submit(method: String, action: () -> T): Future<T> =
+        (if (method == "vstEditOpen") opens else edits).submit<T> { action() }
+}
+
+/** Owns native edit clients in :processing. */
 internal object VstEditSessions {
     private val work: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { task ->
         Thread(task, "vst-edit")
     }
-    private var prepared = false // Executor thread only.
-    private var sweep: ScheduledFuture<*>? = null // Executor thread only.
-    // Executor thread only, so nothing unmaps a picture while the native side copies into it.
+    private val queue = VstEditQueue(Executors.newSingleThreadExecutor { Thread(it, "vst-open") }, work)
+    private var prepared = false
+    private var sweep: ScheduledFuture<*>? = null // Edit thread only.
+    // Edit thread only, so nothing unmaps a picture while the native side copies into it.
     private val pictures = VstPanelPictures<ByteBuffer> { SharedMemory.unmap(it) }
 
-    fun <T> call(context: Context, action: () -> T): T = work.submit<T> {
+    fun <T> call(context: Context, method: String, action: () -> T): T = submit(context, method, action).get()
+
+    private fun <T> submit(context: Context, method: String, action: () -> T) = queue.submit(method) {
         prepare(context)
-        try { action() } finally { scheduleSweep() }
-    }.get()
+        try { action() } finally { work.execute { scheduleSweep() } }
+    }
 
     /** For use inside [call]. Takes over [picture], a mapping of the Editor's shared memory. */
     fun openPanel(handle: Long, scale: Double, picture: ByteBuffer): ByteArray {
@@ -52,11 +62,10 @@ internal object VstEditSessions {
         return NativeVstEdit.nativePanelExchange(handle, request, picture)
     }
 
-    fun submitSelfTest(context: Context, library: String): Future<String> = work.submit<String> {
-        prepare(context)
-        try { NativeVstEdit.nativeSelfTest(library) } finally { scheduleSweep() }
-    }
+    fun submitSelfTest(context: Context, library: String): Future<String> =
+        submit(context, "vstEditOpen") { NativeVstEdit.nativeSelfTest(library) }
 
+    @Synchronized
     private fun prepare(context: Context) {
         if (prepared) return
         VstEditFiles(context).deleteOld()
