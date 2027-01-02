@@ -40,6 +40,7 @@ public:
 
 	void store(QString& command, QString& parameters) override;
 	void setChannelFlow(const ChannelFlowAtLine& flow) override;
+	void setDeviceSampleRate(unsigned sampleRate) override;
 	// A routing section the user folded stays folded when the row is rebuilt
 	// and when the file is opened again. Nothing is stored for a section the
 	// user never touched; it is open.

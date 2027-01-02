@@ -76,6 +76,9 @@ variants are packaged or how each one updates itself.
 5. **Run the verified `Setup.exe`.** By default Velopack shows its normal
    install UI for the auto-selected variant. Passing `--silent` to the detector
    forwards `-s/--silent` to that `Setup.exe` for fully unattended installs.
+   Without administrator rights such an install registers nothing with Windows
+   audio; run `Editor.exe --eapo-finish-install` from the installed `current`
+   folder afterwards (see [VelopackUpdates.md](VelopackUpdates.md)).
    Before the launch the verified file is tagged with a browser-style
    `Zone.Identifier` stream (Mark of the Web), so the child runs with its true
    internet origin recorded instead of executing as an unmarked dropped binary.

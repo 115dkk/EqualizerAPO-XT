@@ -80,6 +80,12 @@ public:
     static std::wstring prepareHookStep(const std::wstring& exeDir, const IRegistry& registry,
         Handoff* details = nullptr);
     static std::wstring prepareHookStep(const std::wstring& exeDir, Handoff* details = nullptr);
+    // prepareHookStep only copies a configuration. This removes the originals it
+    // copied, once HKLM names the folder they were copied to.
+    static void removeMigratedOriginals(const std::wstring& exeDir, const Handoff& details, const IRegistry& registry);
+    // The child's exit code. When there is none: ERROR_CANCELLED for a declined
+    // approval, otherwise Windows' error as an HRESULT, which no exit code of
+    // the hook can be mistaken for.
 	static int launchHookAndWait(winutil::ElevatedLauncher& launcher, const std::wstring& executable,
 		std::vector<std::wstring> arguments, const Handoff& details);
     static Handoff parseHandoff(const std::vector<std::wstring>& arguments);

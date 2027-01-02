@@ -87,20 +87,27 @@ DeviceSelector::DeviceSelector(QWidget* parent)
 
 	finishSetup();
 
-	const auto verification = ApoRegistration::verify(systemRegistry(), true);
-	switch (ApoRegistration::repairNotice(verification))
+	try
 	{
-	case ApoRegistration::RepairNotice::Repaired:
-		QMessageBox::information(this, tr("Info"), tr("A registry value that is required for the operation of Equalizer APO was not set correctly. "
-			"This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect."));
-		askForReboot = true;
-		break;
-	case ApoRegistration::RepairNotice::Failed:
-		QMessageBox::warning(this, tr("Error while accessing the registry"),
-			tr("The registry repair did not finish. Reinstall Equalizer APO or see DeviceSelector.log for details."));
-		break;
-	case ApoRegistration::RepairNotice::None:
-		break;
+		const auto verification = ApoRegistration::verify(systemRegistry(), true);
+		switch (ApoRegistration::repairNotice(verification))
+		{
+		case ApoRegistration::RepairNotice::Repaired:
+			QMessageBox::information(this, tr("Info"), tr("A registry value that is required for the operation of Equalizer APO was not set correctly. "
+				"This might have been caused by a driver installation or uninstallation. The value has been corrected. A reboot may be required so that the changes can take effect."));
+			askForReboot = true;
+			break;
+		case ApoRegistration::RepairNotice::Failed:
+			QMessageBox::warning(this, tr("Error while accessing the registry"),
+				tr("The registry repair did not finish. Reinstall Equalizer APO or see DeviceSelector.log for details."));
+			break;
+		case ApoRegistration::RepairNotice::None:
+			break;
+		}
+	}
+	catch (const RegistryError& e)
+	{
+		QMessageBox::critical(this, tr("Error while accessing the registry"), QString::fromStdWString(e.getMessage()));
 	}
 }
 
@@ -518,7 +525,7 @@ void DeviceSelector::onDialogAccepted()
 			const DevicePlan plan = planFor(checked, deviceFactsOf(*info));
 			auto reportFailure = [&](const std::wstring& error, const DeviceInstallReport& report) {
 				DeviceTestDialog::InstallFailure failure;
-				failure.guid = QString::fromStdWString(info->getDeviceGuid());
+				failure.guid = DeviceTestDialog::keyOf(*info);
 				failure.connection = QString::fromStdWString(info->getConnectionName());
 				failure.device = QString::fromStdWString(info->getDeviceName());
 				failure.input = info->isInput();
@@ -554,7 +561,7 @@ void DeviceSelector::onDialogAccepted()
 				// Stopping the check that follows stops this install: the
 				// dialog takes the APO off again, and Reinstall puts it back.
 				DeviceTestDialog::NewInstall change;
-				change.guid = QString::fromStdWString(info->getDeviceGuid());
+				change.guid = DeviceTestDialog::keyOf(*info);
 				change.connection = QString::fromStdWString(info->getConnectionName());
 				change.device = QString::fromStdWString(info->getDeviceName());
 				change.input = info->isInput();
@@ -567,6 +574,10 @@ void DeviceSelector::onDialogAccepted()
 				change.redo = [run]() {return run(DeviceAction::Install);};
 				newInstalls.append(change);
 			}
+			if (result.devices.front().error.empty() && plan.changesSomething() && info->kind() == AbstractAPOInfo::Kind::Asio)
+				asioChanges.append({DeviceTestDialog::keyOf(*info), QString::fromStdWString(info->getConnectionName()),
+					QString::fromStdWString(info->getDeviceName()), info->isInput(),
+					QString::fromStdWString(result.devices.front().report.asioEntry)});
 		}
 	}
 
@@ -603,11 +614,11 @@ void DeviceSelector::finish(bool deviceUpdated)
 	int dialogResult = 0;
 	const bool runCheck = QCoreApplication::instance()->arguments().contains("/i")
 		|| deviceUpdated || askForReboot;
-	// A change that was refused is reported even when nothing else changed
-	// and there is nothing for the check to ask.
-	if (runCheck || !installFailures.isEmpty())
+	// A change that was refused, and one on an ASIO driver, is reported even
+	// when nothing else changed and there is nothing for the check to ask.
+	if (runCheck || !installFailures.isEmpty() || !asioChanges.isEmpty())
 	{
-		DeviceTestDialog testDialog(installFailures, newInstalls, runCheck);
+		DeviceTestDialog testDialog(installFailures, newInstalls, asioChanges, runCheck);
 		dialogResult = testDialog.exec();
 	}
 

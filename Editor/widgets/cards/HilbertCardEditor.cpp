@@ -32,10 +32,9 @@
 
 namespace
 {
-unsigned tableSampleRate(FilterTable* table)
+unsigned readoutSampleRate(unsigned deviceRate)
 {
-	const unsigned value = table == nullptr ? 0 : table->deviceSampleRate();
-	return value == 0 ? 48000 : value;
+	return deviceRate == 0 ? 48000 : deviceRate;
 }
 
 std::vector<std::wstring> tableDeviceChannels(FilterTable* table)
@@ -340,6 +339,12 @@ void HilbertCardEditor::setChannelFlow(const ChannelFlowAtLine& flow)
 	alignedSelector->configure(deviceChannels);
 }
 
+void HilbertCardEditor::setDeviceSampleRate(unsigned deviceRate)
+{
+	sampleRate = readoutSampleRate(deviceRate);
+	refreshReadouts();
+}
+
 void HilbertCardEditor::changed()
 {
 	HilbertCommand candidate = current;
@@ -375,7 +380,7 @@ IFilterGUI* CardEditors::createHilbert(FilterTable* table, const QString& comman
 		parameters.toStdWString(), parsed, &error);
 	if (command != QStringLiteral("Hilbert"))
 		return nullptr;
-	return new HilbertCardEditor(parsed, tableSampleRate(table),
+	return new HilbertCardEditor(parsed, readoutSampleRate(table == nullptr ? 0 : table->deviceSampleRate()),
 		tableDeviceChannels(table),
 		valid ? QString() : QString::fromStdWString(error));
 }

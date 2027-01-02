@@ -305,6 +305,12 @@ void SubwooferRoutingCardEditor::store(
 		+ fromUtf8(*encoded.text);
 }
 
+void SubwooferRoutingCardEditor::setDeviceSampleRate(unsigned sampleRate)
+{
+	deviceSampleRate = sampleRate;
+	refreshCard();
+}
+
 void SubwooferRoutingCardEditor::openFullEditor()
 {
 	if (!currentState.has_value())

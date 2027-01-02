@@ -220,6 +220,26 @@ void ApoRegistration::cleanupAppRegistry(const std::wstring& installDir, IRegist
 	}
 }
 
+bool ApoRegistration::installUnfinished(const std::wstring& installDir, const IRegistry& registry)
+{
+	try
+	{
+		const std::optional<std::wstring> registered = installedDirectory(registry);
+		if (!registered || !registry.valueExists(kRegPath, configPathValueName))
+			return true;
+		const std::wstring dllPath = joinPath(*registered, L"EqualizerAPO.dll");
+		if (!fileExists(dllPath))
+			return true;
+		const bool thisCopy = isPathUnderDirectory(*registered, installDir) && isPathUnderDirectory(installDir, *registered);
+		return thisCopy && !AudioEngineAccess::isReadableByAudioEngine(dllPath);
+	}
+	catch (const RegistryError& e)
+	{
+		logLine(L"ERR", L"Could not check the installation: %s", e.getMessage().c_str());
+		return false;
+	}
+}
+
 ApoRegistration::Result ApoRegistration::finishInstallWithAccess(const std::function<bool()>& grantAccess,
 	const std::function<Result()>& finish)
 {
@@ -235,7 +255,7 @@ bool ApoRegistration::hookCanComplete(Result result)
 }
 
 ApoRegistration::Result ApoRegistration::install(const std::wstring& installDir, const std::wstring& configDir,
-	IRegistry& registry, bool installGrantsPrepared)
+	IRegistry& registry, bool installGrantsPrepared, long* registrationError)
 {
 	// Both hooks write HKLM and rewrite ACLs on the install tree, so they only
 	// work elevated. That was an assumption nothing checked: an unelevated run
@@ -282,6 +302,8 @@ ApoRegistration::Result ApoRegistration::install(const std::wstring& installDir,
 		// Refresh even an existing registration: a new DLL may publish new COM
 		// metadata while keeping the same file path and CLSIDs.
 		const auto verification = verify(registry, true, true);
+		if (registrationError != nullptr)
+			*registrationError = verification.registrationError;
 		if (verification.repairResult != Result::Success)
 			return verification.repairResult;
 
@@ -569,8 +591,12 @@ ApoRegistration::Verification ApoRegistration::verify(IRegistry& registry, bool 
 			logLine(L"ERR", L"Could not resolve the APO installation directory");
 			result.repairResult = Result::DllNotFound;
 		}
-		else if (registerComServer(joinPath(directory, L"EqualizerAPO.dll"), false) != 0)
-			result.repairResult = Result::RegistrationFailed;
+		else
+		{
+			result.registrationError = registerComServer(joinPath(directory, L"EqualizerAPO.dll"), false);
+			if (result.registrationError != 0)
+				result.repairResult = Result::RegistrationFailed;
+		}
 	}
 	// The flags describe the state found, so recovery callers retain their
 	// existing notification behavior. repairResult records a failed repair.

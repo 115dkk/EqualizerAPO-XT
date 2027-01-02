@@ -25,8 +25,8 @@ DeviceFormatBadgeState DeviceFormatBadgeState::describe(const DeviceFormatFacts&
 		{
 			state.text = QCoreApplication::translate("MainWindow", "ASIO \xC2\xB7 %0 Hz \xC2\xB7 %1 ch")
 				.arg(facts.asioSampleRate).arg(facts.asioChannelCount);
-			state.toolTip = QCoreApplication::translate("MainWindow", "The last ASIO stream on this interface ran at %0 Hz with %1 channels in this direction; "
-				"the engine host processes it in a separate process.")
+			state.toolTip = QCoreApplication::translate("MainWindow", "The last ASIO stream on this interface ran at %0 Hz with %1 channels in this direction. "
+				"If you have changed the interface since, the next playback through its EQ APO XT entry updates this.")
 				.arg(facts.asioSampleRate).arg(facts.asioChannelCount);
 		}
 		else

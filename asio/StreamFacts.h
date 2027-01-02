@@ -32,6 +32,10 @@ namespace eapo::asio
 
 	namespace StreamFacts
 	{
+		// HKEY_CURRENT_USER\SOFTWARE\EqualizerAPO\ASIO, the key every target's
+		// own key lies under; the Editor watches it.
+		std::wstring rootKey();
+
 		// HKEY_CURRENT_USER\SOFTWARE\EqualizerAPO\ASIO\{targetClsid}
 		std::wstring key(const std::wstring& targetClsid);
 

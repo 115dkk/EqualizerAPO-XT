@@ -51,6 +51,7 @@ public:
 	void store(QString& command, QString& parameters) override;
 	// The channels that exist at this row seed the routing view's output side.
 	void setChannelFlow(const ChannelFlowAtLine& flow) override;
+	void setDeviceSampleRate(unsigned sampleRate) override;
 	// A mapping section the user folded stays folded when the row is rebuilt
 	// and when the file is opened again. Nothing is stored for a section the
 	// user never touched; it is open.

@@ -48,6 +48,12 @@ void ConvolutionCardEditor::store(QString& command, QString& parameters)
 	parameters = QString::fromStdWString(cmd.serialize());
 }
 
+void ConvolutionCardEditor::setDeviceSampleRate(unsigned)
+{
+	// The readout asks the table for the rate.
+	updateConvolutionReadout(impulse);
+}
+
 #include "CardCreators.h"
 #include "filters/ConvolutionCommand.h"
 

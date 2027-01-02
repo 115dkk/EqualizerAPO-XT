@@ -27,7 +27,11 @@ class DeviceTestDialog : public DeviceTestView
 	Q_OBJECT
 
 public:
-	// A device the install step could not change.
+	// The key a device has in this dialog: its GUID, and for an ASIO driver the
+	// side as well, because its playback and capture records share the GUID.
+	static QString keyOf(const AbstractAPOInfo& info);
+
+	// A device the install step could not change. guid holds keyOf().
 	struct InstallFailure
 	{
 		QString guid;
@@ -47,7 +51,7 @@ public:
 
 	// A device this OK installed the APO on. Stopping the check stops the
 	// install, so these are taken off again; Reinstall puts them back. Both
-	// answer what went wrong, or nothing when it worked.
+	// answer what went wrong, or nothing when it worked. guid holds keyOf().
 	struct NewInstall
 	{
 		QString guid;
@@ -59,10 +63,22 @@ public:
 		std::function<QString()> redo;
 	};
 
+	// An ASIO driver this OK changed. Nothing is checked on it: only an ASIO
+	// application opens the driver. It is listed so that OK has an answer
+	// when nothing else changed (#696), and to name the entry to choose.
+	struct AsioChange
+	{
+		QString key; // keyOf()
+		QString connection;
+		QString device;
+		bool input = false;
+		QString entryName; // in an application's driver list; empty once removed
+	};
+
 	// runCheck is false when nothing changed that Windows audio has to pick
-	// up: the dialog then only reports the failures.
-	DeviceTestDialog(const QVector<InstallFailure>& failures, const QVector<NewInstall>& installed, bool runCheck,
-		QWidget* parent = nullptr);
+	// up: the dialog then only reports the failures and the ASIO changes.
+	DeviceTestDialog(const QVector<InstallFailure>& failures, const QVector<NewInstall>& installed,
+		const QVector<AsioChange>& asioChanges, bool runCheck, QWidget* parent = nullptr);
 	void reject() override;
 	void done(int result) override;
 
@@ -83,10 +99,12 @@ private:
 		QString problemDetail;
 		QStringList problemSystem;
 		std::optional<Note> installNote;
+		std::optional<Note> asioNote;
 	};
 
 	void addDevices(const std::vector<std::shared_ptr<AbstractAPOInfo>>& infos, QVector<std::shared_ptr<DeviceAPOInfo>>& devices);
 	void begin(const QSet<QString>& reinstall);
+	void addAsioChanges();
 	void addFailures();
 	Entry* entryFor(const QString& guid);
 	void settle(Entry& entry, Problem problem, DeviceReport report, const QString& detail = QString(),
@@ -113,6 +131,7 @@ private:
 	QVector<InstallFailure> failures;
 	QVector<NewInstall> installed; // on the devices now
 	QVector<NewInstall> removed;   // taken off again after a stop
+	QVector<AsioChange> asioChanges;
 	QThread* undoThread = nullptr;
 	QVector<Entry> entries;
 	QHash<QString, int> entryIndex;

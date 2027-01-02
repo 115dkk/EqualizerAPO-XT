@@ -1108,6 +1108,37 @@ ATTENTION: Certains pilotes de carte son peuvent produire des sons indésirables
         <source>Whether the APO works is not known.</source>
         <translation>Le fonctionnement de l&apos;APO n&apos;a pas pu être confirmé.</translation>
     </message>
+    <message>
+        <location filename="../DeviceTestView.cpp" line="311"/>
+        <source>The APO is installed</source>
+        <translation>L&apos;APO est installé</translation>
+    </message>
+    <message>
+        <location filename="../DeviceTestView.cpp" line="313"/>
+        <source>Choose &quot;%1&quot; as the ASIO driver in your audio application. The EQ is applied only through this entry.</source>
+        <extracomment>%1 is the name the entry has in an application&apos;s list of ASIO drivers, for example &quot;ASIO Fireface USB (EQ APO XT)&quot;.</extracomment>
+        <translation>Choisissez &quot;%1&quot; comme pilote ASIO dans votre application audio. L&apos;égaliseur n&apos;est appliqué que par cette entrée.</translation>
+    </message>
+    <message>
+        <location filename="../DeviceTestView.cpp" line="314"/>
+        <source>If the application is already running, restart it.</source>
+        <translation>Si l&apos;application est déjà ouverte, redémarrez-la.</translation>
+    </message>
+    <message>
+        <location filename="../DeviceTestView.cpp" line="433"/>
+        <source>The APO is installed on the ASIO driver.</source>
+        <translation>L&apos;APO est installé sur le pilote ASIO.</translation>
+    </message>
+    <message>
+        <location filename="../DeviceTestView.cpp" line="438"/>
+        <source>The APO was removed from the ASIO driver.</source>
+        <translation>L&apos;APO a été retiré du pilote ASIO.</translation>
+    </message>
+    <message>
+        <location filename="../DeviceTestDialog.cpp" line="181"/>
+        <source>The APO was removed</source>
+        <translation>L&apos;APO a été retiré</translation>
+    </message>
 </context>
 <context>
     <name>TitleBar</name>

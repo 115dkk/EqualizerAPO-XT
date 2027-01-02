@@ -631,6 +631,54 @@ TEST_CASE(EngineOrchestrationTests, testMissingMigrationRootGetsOnePackagedDefau
 	RemoveDirectoryW(directory.c_str());
 }
 
+// #716: when the administrator's half of an installation never ran, the whole
+// app key is missing, not only its values.
+TEST_CASE(EngineOrchestrationTests, testAnUnregisteredInstallIsAnAnswerAndNotAnError)
+{
+	FakeRegistry registry;
+	harness.expectFalse(installedDirectory(registry).has_value(), "a machine without the app key has no installed folder");
+	harness.expect(ApoRegistration::installUnfinished(L"C:\\Install\\current", registry), "nothing registered: the installation is unfinished");
+}
+
+TEST_CASE(EngineOrchestrationTests, testInstallIsUnfinishedUntilEveryPartIsRegistered)
+{
+	const std::wstring installed = testDirectory() + L"\\unfinished-install";
+	const std::wstring dll = installed + L"\\EqualizerAPO.dll";
+	harness.require(CreateDirectoryW(installed.c_str(), nullptr) != FALSE, "install folder created");
+	const auto createDll = [&](const wchar_t* descriptorText) {
+		winutil::UniqueLocalPtr<void> descriptor;
+		harness.require(ConvertStringSecurityDescriptorToSecurityDescriptorW(descriptorText, SDDL_REVISION_1,
+			descriptor.put(), nullptr) != FALSE, "file descriptor built");
+		SECURITY_ATTRIBUTES attributes = {sizeof(attributes), descriptor.get(), FALSE};
+		const winutil::UniqueHandle file(CreateFileW(dll.c_str(), GENERIC_WRITE, 0, &attributes, CREATE_NEW,
+			FILE_ATTRIBUTE_NORMAL, nullptr));
+		harness.require(static_cast<bool>(file), "engine file created");
+	};
+	createDll(L"D:P(A;;FA;;;OW)(A;;FRFX;;;LS)");
+
+	FakeRegistry registry;
+	registry.seedKey(appKey);
+	harness.expect(ApoRegistration::installUnfinished(installed, registry), "an app key without values is unfinished");
+	registry.seedString(appKey, L"InstallPath", installed);
+	harness.expect(ApoRegistration::installUnfinished(installed, registry), "without ConfigPath the engine reads no configuration");
+	registry.seedString(appKey, L"ConfigPath", L"C:\\Configs");
+	harness.expectFalse(ApoRegistration::installUnfinished(installed, registry), "both values and a readable engine are a finished installation");
+	harness.expectFalse(ApoRegistration::installUnfinished(L"C:\\Another\\current", registry),
+		"another copy's working registration is left alone");
+
+	harness.require(DeleteFileW(dll.c_str()) != FALSE, "engine file removed");
+	harness.expect(ApoRegistration::installUnfinished(L"C:\\Another\\current", registry), "a registration whose engine is gone serves nobody");
+	createDll(L"D:P(A;;FA;;;OW)");
+	harness.expect(ApoRegistration::installUnfinished(installed, registry), "Windows audio cannot load an engine it may not read");
+	DeleteFileW(dll.c_str());
+	RemoveDirectoryW(installed.c_str());
+
+	FakeRegistry unreadable;
+	unreadable.seedString(appKey, L"InstallPath", installed);
+	unreadable.denyRead(appKey);
+	harness.expectFalse(ApoRegistration::installUnfinished(installed, unreadable), "a refused read is not evidence of a missing part");
+}
+
 TEST_CASE(EngineOrchestrationTests, runApoRegistrationTests)
 {
 	harness.expect(ApoRegistration::shouldGrantInstallAccess(),

@@ -177,12 +177,14 @@ int ScreenshotHarness::runSkinShots(QApplication& app)
 			QApplication::processEvents();
 			save(QStringLiteral("receive"));
 
-			// The installation check in its four states.
+			// The installation check in its four states, and the answer to an
+			// OK that changed only an ASIO driver.
 			const std::pair<DeviceTestView::Preview, const char*> previews[] = {
 				{DeviceTestView::Preview::Running, "running"},
 				{DeviceTestView::Preview::Passed, "passed"},
 				{DeviceTestView::Preview::Problem, "problem"},
-				{DeviceTestView::Preview::Stopped, "stopped"}};
+				{DeviceTestView::Preview::Stopped, "stopped"},
+				{DeviceTestView::Preview::AsioInstalled, "asio"}};
 			for (const auto& preview : previews)
 			{
 				DeviceTestView view;
@@ -211,7 +213,7 @@ int ScreenshotHarness::runSkinShots(QApplication& app)
 				partial.device = QStringLiteral("USB Audio Device");
 				partial.input = true;
 				partial.leftPartial = true;
-				DeviceTestDialog dialog({refused, partial}, {}, false);
+				DeviceTestDialog dialog({refused, partial}, {}, {}, false);
 				dialog.resize(620, 760);
 				dialog.show();
 				QApplication::processEvents();

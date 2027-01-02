@@ -47,8 +47,9 @@ public:
 	// two functions below and the device sweep, not the whole hook.
 	// Empty configDir defers ConfigPath to the migration step; do not publish
 	// a disposable packaged root before the caller's trusted root is chosen.
+	// RegistrationFailed leaves Windows' HRESULT for it in registrationError.
 	static Result install(const std::wstring& installDir, const std::wstring& configDir,
-		IRegistry& registry = systemRegistry(), bool installGrantsPrepared = false);
+		IRegistry& registry = systemRegistry(), bool installGrantsPrepared = false, long* registrationError = nullptr);
 	// A prepared hand-off only removes privileged work; it grants no authority.
 	static constexpr bool shouldGrantInstallAccess(bool installGrantsPrepared = false)
 	{
@@ -74,12 +75,20 @@ public:
 		IRegistry& registry = systemRegistry());
 	static void cleanupAppRegistry(const std::wstring& installDir,
 		IRegistry& registry = systemRegistry());
+	// Whether the part of the installation in installDir that only an
+	// administrator can do is missing: a value install() writes, the engine a
+	// registration points at, or Windows audio's access to this copy of it.
+	// A working registration of another copy is that copy's. A registry that
+	// cannot be read answers false: it is not evidence of a missing part.
+	static bool installUnfinished(const std::wstring& installDir,
+		const IRegistry& registry = systemRegistry());
 
 	struct Verification
 	{
 		bool protectedAudioDG = false;
 		bool registration = false;
 		Result repairResult = Result::Success;
+		long registrationError = 0;   // the HRESULT behind RegistrationFailed
 		bool valid() const {return protectedAudioDG && registration;}
 	};
 	enum class RepairNotice

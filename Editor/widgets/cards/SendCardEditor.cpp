@@ -299,6 +299,12 @@ void SendCardEditor::setChannelFlow(const ChannelFlowAtLine& flow)
 	updateWarning();
 }
 
+void SendCardEditor::setDeviceSampleRate(unsigned sampleRate)
+{
+	ownSampleRate = sampleRate;
+	showLatency();
+}
+
 void SendCardEditor::loadPreferences(const QVariantMap& prefs)
 {
 	const QString key = QStringLiteral("routingFolded");

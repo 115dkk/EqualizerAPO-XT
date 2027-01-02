@@ -2584,6 +2584,57 @@ Change the file permissions or copy the file to the config directory.</source>
     </message>
 </context>
 <context>
+    <name>InstallCompletion</name>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="68"/>
+        <source>EqualizerAPO.dll is missing from the installation folder. Run Setup again to restore it.</source>
+        <translation>安装文件夹中缺少 EqualizerAPO.dll。请重新运行安装程序以恢复该文件。</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="70"/>
+        <source>The settings of Equalizer APO could not be written to the registry.</source>
+        <translation>无法将 Equalizer APO 的设置写入注册表。</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="73"/>
+        <source>An unexpected error occurred (0x%1).</source>
+        <translation>发生意外错误 (0x%1)。</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="147"/>
+        <source>Finish the installation</source>
+        <translation>完成安装</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="148"/>
+        <source>Equalizer APO still has to be registered with Windows audio. Press OK, then choose Yes when Windows asks whether to allow changes to your device.</source>
+        <translation>Equalizer APO 还需要注册到 Windows 音频。请点击“确定”，然后在 Windows 询问是否允许更改设备时选择“是”。</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="168"/>
+        <source>The installation is not finished</source>
+        <translation>安装尚未完成</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="172"/>
+        <source>Windows did not get your approval, so Equalizer APO is not applied to any sound yet. Open the Configuration Editor again to finish the installation.</source>
+        <translation>Windows 未获得您的许可，因此 Equalizer APO 尚未应用于任何声音。请重新打开配置编辑器以完成安装。</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="182"/>
+        <source>Equalizer APO could not be registered with Windows audio, so it is not applied to any sound yet.
+
+Reason: %1
+
+Open the Configuration Editor again to retry. Details are in %2.</source>
+        <translation>无法将 Equalizer APO 注册到 Windows 音频，因此它尚未应用于任何声音。
+
+原因：%1
+
+请重新打开配置编辑器重试。详细信息见 %2。</translation>
+    </message>
+</context>
+<context>
     <name>LegacyMigration</name>
     <message>
         <location filename="../import/LegacyMigration.cpp" line="637"/>
@@ -3152,8 +3203,8 @@ Each reload leaves the crashed copy&apos;s memory in the audio service until the
     </message>
     <message>
         <location filename="../widgets/DeviceFormatBadgeState.cpp" line="28"/>
-        <source>The last ASIO stream on this interface ran at %0 Hz with %1 channels in this direction; the engine host processes it in a separate process.</source>
-        <translation>此接口上次的 ASIO 流在此方向使用 %0 Hz、%1 个声道；引擎宿主在独立进程中处理该流。</translation>
+        <source>The last ASIO stream on this interface ran at %0 Hz with %1 channels in this direction. If you have changed the interface since, the next playback through its EQ APO XT entry updates this.</source>
+        <translation>此接口上次的 ASIO 流在此方向使用 %0 Hz、%1 个声道。如果此后更改了接口设置，下次通过其 EQ APO XT 条目播放时会更新此信息。</translation>
     </message>
     <message>
         <location filename="../widgets/DeviceFormatBadgeState.cpp" line="34"/>

@@ -389,7 +389,7 @@ TEST_CASE(EditorLogicTests, testDeviceFormatBadgeCoversEveryRow)
 		expectTrue(badge.visible, "an ASIO interface shows its last stream");
 		expectEqual(badge.text, QStringLiteral("ASIO %1 48000 Hz %1 2 ch").arg(dot), "the ASIO stream format");
 		expectEqual(badge.toolTip, QStringLiteral("The last ASIO stream on this interface ran at 48000 Hz with 2 channels "
-			"in this direction; the engine host processes it in a separate process."), "the ASIO tooltip");
+			"in this direction. If you have changed the interface since, the next playback through its EQ APO XT entry updates this."), "the ASIO tooltip");
 		expectEqual(badge.severity, QStringLiteral("normal"), "an ASIO stream is normal");
 
 		facts.asioSampleRate = 0;

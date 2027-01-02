@@ -1100,6 +1100,37 @@ CAUTION: Some sound card drivers can produce unwanted sounds when this is enable
         <source>Whether the APO works is not known.</source>
         <translation>尚不清楚 APO 是否正常工作。</translation>
     </message>
+    <message>
+        <location filename="../DeviceTestView.cpp" line="311"/>
+        <source>The APO is installed</source>
+        <translation>APO 已安装</translation>
+    </message>
+    <message>
+        <location filename="../DeviceTestView.cpp" line="313"/>
+        <source>Choose &quot;%1&quot; as the ASIO driver in your audio application. The EQ is applied only through this entry.</source>
+        <extracomment>%1 is the name the entry has in an application&apos;s list of ASIO drivers, for example &quot;ASIO Fireface USB (EQ APO XT)&quot;.</extracomment>
+        <translation>请在音频应用程序中选择 &quot;%1&quot; 作为 ASIO 驱动程序。只有通过此条目的声音才会应用均衡器。</translation>
+    </message>
+    <message>
+        <location filename="../DeviceTestView.cpp" line="314"/>
+        <source>If the application is already running, restart it.</source>
+        <translation>如果应用程序已在运行，请重新启动它。</translation>
+    </message>
+    <message>
+        <location filename="../DeviceTestView.cpp" line="433"/>
+        <source>The APO is installed on the ASIO driver.</source>
+        <translation>APO 已安装到 ASIO 驱动程序。</translation>
+    </message>
+    <message>
+        <location filename="../DeviceTestView.cpp" line="438"/>
+        <source>The APO was removed from the ASIO driver.</source>
+        <translation>已从 ASIO 驱动程序移除 APO。</translation>
+    </message>
+    <message>
+        <location filename="../DeviceTestDialog.cpp" line="181"/>
+        <source>The APO was removed</source>
+        <translation>APO 已移除</translation>
+    </message>
 </context>
 <context>
     <name>TitleBar</name>

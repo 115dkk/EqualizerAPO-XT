@@ -2606,6 +2606,57 @@ Change the file permissions or copy the file to the config directory.</source>
     </message>
 </context>
 <context>
+    <name>InstallCompletion</name>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="68"/>
+        <source>EqualizerAPO.dll is missing from the installation folder. Run Setup again to restore it.</source>
+        <translation>설치 폴더에 EqualizerAPO.dll이 없습니다. 설치 파일을 다시 실행하면 복구됩니다.</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="70"/>
+        <source>The settings of Equalizer APO could not be written to the registry.</source>
+        <translation>Equalizer APO의 설정을 레지스트리에 저장하지 못했습니다.</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="73"/>
+        <source>An unexpected error occurred (0x%1).</source>
+        <translation>예기치 않은 오류가 발생했습니다(0x%1).</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="147"/>
+        <source>Finish the installation</source>
+        <translation>설치 마무리</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="148"/>
+        <source>Equalizer APO still has to be registered with Windows audio. Press OK, then choose Yes when Windows asks whether to allow changes to your device.</source>
+        <translation>Equalizer APO를 아직 Windows 오디오에 등록하지 않았습니다. 확인을 누른 뒤, 이 앱이 디바이스를 변경하도록 허용할지 Windows가 물으면 &apos;예&apos;를 선택하세요.</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="168"/>
+        <source>The installation is not finished</source>
+        <translation>설치가 끝나지 않았습니다</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="172"/>
+        <source>Windows did not get your approval, so Equalizer APO is not applied to any sound yet. Open the Configuration Editor again to finish the installation.</source>
+        <translation>관리자 승인을 받지 못해 아직 어떤 소리에도 Equalizer APO가 적용되지 않습니다. 설치를 마치려면 구성 편집기를 다시 여세요.</translation>
+    </message>
+    <message>
+        <location filename="../InstallCompletion.cpp" line="182"/>
+        <source>Equalizer APO could not be registered with Windows audio, so it is not applied to any sound yet.
+
+Reason: %1
+
+Open the Configuration Editor again to retry. Details are in %2.</source>
+        <translation>Equalizer APO를 Windows 오디오에 등록하지 못해 아직 어떤 소리에도 적용되지 않습니다.
+
+이유: %1
+
+다시 시도하려면 구성 편집기를 다시 여세요. 자세한 정보는 %2에 있습니다.</translation>
+    </message>
+</context>
+<context>
     <name>LegacyMigration</name>
     <message>
         <location filename="../import/LegacyMigration.cpp" line="637"/>
@@ -3586,8 +3637,8 @@ Do you want to run the Device Selector application to fix the problem?</source>
     </message>
     <message>
         <location filename="../widgets/DeviceFormatBadgeState.cpp" line="28"/>
-        <source>The last ASIO stream on this interface ran at %0 Hz with %1 channels in this direction; the engine host processes it in a separate process.</source>
-        <translation>이 인터페이스의 마지막 ASIO 스트림은 이 방향에서 %0 Hz, %1채널로 돌았습니다. 엔진 호스트가 별도 프로세스에서 처리합니다.</translation>
+        <source>The last ASIO stream on this interface ran at %0 Hz with %1 channels in this direction. If you have changed the interface since, the next playback through its EQ APO XT entry updates this.</source>
+        <translation>이 인터페이스의 마지막 ASIO 스트림은 이 방향에서 %0 Hz, %1채널로 돌았습니다. 그 뒤에 인터페이스 설정을 바꿨다면, EQ APO XT 항목으로 다음에 재생할 때 이 값이 갱신됩니다.</translation>
     </message>
     <message>
         <location filename="../widgets/DeviceFormatBadgeState.cpp" line="34"/>

@@ -49,6 +49,7 @@
 #include "CustomStyle.h"
 #include "EditorGateArguments.h"
 #include "EditorGates.h"
+#include "InstallCompletion.h"
 #include "MainWindow.h"
 #include "import/LegacyMigration.h"
 #include "vst/PluginResidency.h"
@@ -149,35 +150,9 @@ std::vector<std::wstring> wideArgumentsAfterProgramName()
 	return arguments;
 }
 
-// Re-launches this exe elevated with the same arguments, waits, and returns
-// the child's exit code. Per-user setup/uninstall can invoke hooks in the
-// user's security context, while APO registration needs HKLM access. The
-// Editor's in-app update path elevates Update.exe once before either update
-// hook, so this per-hook fallback is not reached during that flow.
-int relaunchElevatedAndWait()
-{
-	std::wstring exePath = pathutil::exePath();
-	if (exePath.empty())
-	{
-		logLine(L"ERR", L"GetModuleFileName failed (gle=%lu)", GetLastError());
-		return 1;
-	}
-
-	auto arguments = wideArgumentsAfterProgramName();
-	using Migration = EqAPO::Import::LegacyMigration;
-	Migration::Handoff details;
-	if (std::find(arguments.begin(), arguments.end(), L"--veloapp-install") != arguments.end()
-		|| std::find(arguments.begin(), arguments.end(), L"--veloapp-updated") != arguments.end())
-	{
-		details.outcome = Migration::prepareHookStep(pathutil::exeDirectory(), &details);
-		logLine(L"INFO", L"Unelevated migration preparation: %s", details.outcome.c_str());
-		details.localAppData = pathutil::environmentVariable(L"LOCALAPPDATA");
-	}
-	winutil::ElevatedLauncher launcher;
-	return Migration::launchHookAndWait(launcher, exePath, std::move(arguments), details);
-}
-
-int handleVelopackHook(int argc, char* argv[])
+// The hook's exit code, or nothing when this start is not one of Velopack's
+// hooks. The code may be negative: an HRESULT is.
+std::optional<int> handleVelopackHook(int argc, char* argv[])
 {
 	bool hookSeen = false;
 	for (int i = 1; i < argc; i++)
@@ -189,14 +164,19 @@ int handleVelopackHook(int argc, char* argv[])
 		}
 	}
 	if (!hookSeen)
-		return -1;
+		return std::nullopt;
 
 	// Only the elevated child spends the 12 s service/ACL budget. Time the
 	// user takes to answer UAC must not exhaust it (audit #467 TD-64).
 	const bool elevated = AudioEngineAccess::isElevated();
 	installwait::Budget waitBudget(12000, elevated);
 	if (!elevated)
-		return relaunchElevatedAndWait();
+	{
+		// The approval does not fit into this hook; see InstallCompletion.h.
+		if (hasArgument(argc, argv, "--veloapp-install"))
+			return 0;
+		return InstallCompletion::runHookElevated(wideArgumentsAfterProgramName());
+	}
 
 	const auto callerLocalAppData = EqAPO::Import::LegacyMigration::parseHandoff(wideArgumentsAfterProgramName());
 
@@ -211,13 +191,17 @@ int handleVelopackHook(int argc, char* argv[])
 			vcruntime::ensureInstalled(exeDir);
 		if (matchesHook(arg, "--veloapp-install"))
 		{
-			auto rc = ApoRegistration::install(exeDir, L"", systemRegistry(), callerLocalAppData.installGrantsPrepared);
+			long registrationError = 0;
+			auto rc = ApoRegistration::install(exeDir, L"", systemRegistry(), callerLocalAppData.installGrantsPrepared, &registrationError);
 			// The trusted config root: adopt the stable folder, or migrate a
 			// legacy Equalizer APO / volatile current\config tree into it.
 			if (rc == ApoRegistration::Result::AclFailed)
 				logLine(L"WARN", L"Install completed with an access grant failure");
 			if (ApoRegistration::hookCanComplete(rc))
 				EqAPO::Import::LegacyMigration::runElevatedHookStep(exeDir, callerLocalAppData);
+			// InstallCompletion tells the user the reason from this code.
+			if (rc == ApoRegistration::Result::RegistrationFailed)
+				return registrationError;
 			return ApoRegistration::hookCanComplete(rc) ? 0 : static_cast<int>(rc);
 		}
 		if (matchesHook(arg, "--veloapp-updated"))
@@ -288,7 +272,7 @@ int handleVelopackHook(int argc, char* argv[])
 			return static_cast<int>(ApoRegistration::Result::DeviceUninstallFailed);
 		}
 	}
-	return -1;
+	return std::nullopt;
 }
 
 int shutdownEditor(UpdateSession* updateSession, bool headlessGateRan, int result)
@@ -372,9 +356,8 @@ int main(int argc, char* argv[])
 	// %TEMP% belong to the elevated account.
 	QtAppBootstrap::startLogging(L"Editor.log", Logging::Rotation::AtStartup, true);
 
-	int hookResult = handleVelopackHook(argc, argv);
-	if (hookResult >= 0)
-		return hookResult;
+	if (const std::optional<int> hookResult = handleVelopackHook(argc, argv))
+		return *hookResult;
 
 	// Every full row rebuild (skin or dark switch, undo, device change, paste)
 	// destroys the rows that held a plugin, and a plugin that does seconds of
@@ -420,6 +403,9 @@ int main(int argc, char* argv[])
 			logLine(L"ERR", L"%s", message.c_str());
 		});
 	}
+
+	if (std::find(restartArguments.begin(), restartArguments.end(), InstallCompletion::kFinishArgument) != restartArguments.end())
+		return InstallCompletion::finish();
 
 	if (hasArgument(argc, argv, VelopackBootstrap::kElevatedCoordinatorArgument))
 	{
@@ -506,6 +492,7 @@ int main(int argc, char* argv[])
 	// restart (language or interface-mode switch) of the first session used
 	// to open Device Selector a second time (audit #348).
 	bool firstRunHandled = false;
+	std::optional<InstallCompletion::Outcome> installation;
 	do
 	{
 		ProcessShutdown::exitCode.store(1, std::memory_order_relaxed);
@@ -581,6 +568,12 @@ int main(int argc, char* argv[])
 		QTranslator editorTranslator;
 		QtAppBootstrap::startEditor(application, settings, legacyEditorMode, qtTranslator, editorTranslator);
 
+		// Before the configuration folder is asked for: finishing the
+		// installation decides it.
+		if (!installation)
+			installation = hasEditorGateArgument(argc, argv) ? InstallCompletion::Outcome::NotNeeded
+				: InstallCompletion::offer(VelopackBootstrap::isFirstRun());
+
 		// HKLM ConfigPath, else the stable XT config root, else the working
 		// directory: the same rule the file dialog's sidebar uses.
 		QDir configDir(EqAPO::Import::LegacyMigration::configRoot(systemRegistry()));
@@ -624,11 +617,17 @@ int main(int argc, char* argv[])
 		for (const QString& arg : args)
 			w.load(configDir.absoluteFilePath(arg));
 
-		const bool firstRun = !firstRunHandled && VelopackBootstrap::isFirstRun();
+		const bool firstRun = !firstRunHandled
+			&& (VelopackBootstrap::isFirstRun() || installation == InstallCompletion::Outcome::Finished);
 		if (probeArmed)
 		{
 			// Probe sessions skip doChecks: a modal warning would stall their
 			// timers.
+		}
+		else if (installation == InstallCompletion::Outcome::Unfinished)
+		{
+			// The user has just been told. Every check would say the same again,
+			// and there is nothing a device could be set up with yet.
 		}
 		else if (firstRun)
 		{

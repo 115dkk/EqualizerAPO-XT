@@ -64,10 +64,10 @@ std::optional<QString> readRegistryString(const IRegistry& registry, const wchar
     }
 }
 
-// Move every file below sourceDir into targetDir, keeping the relative
+// Copy or move every file below sourceDir into targetDir, keeping the relative
 // layout. ImportExecutor commits each replacement before it removes the
 // source, so a failed rescue leaves both the old target and source intact.
-ExecutionResult moveTreeOverwriting(const QString& sourceDir, const QString& targetDir)
+ExecutionResult transferTreeOverwriting(const QString& sourceDir, const QString& targetDir, Disposition originals)
 {
     ImportManifest manifest;
     manifest.rootSourceDir = QDir::cleanPath(QFileInfo(sourceDir).absoluteFilePath());
@@ -83,7 +83,7 @@ ExecutionResult moveTreeOverwriting(const QString& sourceDir, const QString& tar
         manifest.totalBytes += item.sizeBytes;
         manifest.items.append(item);
     }
-    return ImportExecutor::execute(manifest, targetDir, Disposition::RemoveSourcesAfterCopy);
+    return ImportExecutor::execute(manifest, targetDir, originals);
 }
 
 // Ship the sample configs into the root without ever touching a file the
@@ -119,7 +119,7 @@ struct MigrationOutcome
 // File work shared by the elevated fallback and the unelevated preparation.
 // Permission checks and registry publication remain the caller's responsibility.
 MigrationOutcome performMigration(LegacyMigrationPolicy::Action action, const QString& from,
-    const QString& root, const std::wstring& exeDir)
+    const QString& root, const std::wstring& exeDir, Disposition originals)
 {
     MigrationOutcome outcome;
     auto recordExecution = [&outcome](const ExecutionResult& result) {
@@ -150,7 +150,7 @@ MigrationOutcome performMigration(LegacyMigrationPolicy::Action action, const QS
     {
         outcome.action = L"volatile";
         if (QDir(from).exists())
-            recordExecution(moveTreeOverwriting(from, root));
+            recordExecution(transferTreeOverwriting(from, root, originals));
     }
     else if (action == LegacyMigrationPolicy::Action::MigrateLegacy)
     {
@@ -161,9 +161,7 @@ MigrationOutcome performMigration(LegacyMigrationPolicy::Action action, const QS
             const auto manifest = ConfigDependencyScanner::scan(config, root, DestLayout::SourceFolderIsRoot);
             for (const QString& warning : manifest.warnings)
                 LogFStatic(L"Migration: %s", reinterpret_cast<const wchar_t*>(warning.utf16()));
-            const auto result = ImportExecutor::execute(
-                manifest, root, Disposition::RemoveSourcesAfterCopy);
-            recordExecution(result);
+            recordExecution(ImportExecutor::execute(manifest, root, originals));
         }
     }
     // Do not short-circuit: the fallback has always seeded missing samples
@@ -271,7 +269,7 @@ void LegacyMigration::runElevatedHookStep(const std::wstring& exeDir, IRegistry&
     // packaged config dir.
     ApoRegistration::secureConfigDir(QDir::toNativeSeparators(stableRoot).toStdWString());
 
-    const auto outcome = performMigration(action, existing, stableRoot, exeDir);
+    const auto outcome = performMigration(action, existing, stableRoot, exeDir, Disposition::RemoveSourcesAfterCopy);
     if (!outcome.complete)
         LogFStatic(L"Migration: some files could not be copied or seeded");
     try
@@ -326,7 +324,9 @@ std::wstring LegacyMigration::prepareHookStep(const std::wstring& exeDir, const 
             != AudioEngineAccess::Grant::Applied)
         return L"failed";
 
-    const auto outcome = performMigration(action, *configured, root, exeDir);
+    // The originals stay until HKLM names the new root: without the approval
+    // that follows, Windows audio keeps reading them (#716).
+    const auto outcome = performMigration(action, *configured, root, exeDir, Disposition::KeepSources);
     if (!outcome.complete)
         return L"failed";
     if (details && (outcome.action == L"legacy" || outcome.action == L"volatile"))
@@ -337,10 +337,28 @@ std::wstring LegacyMigration::prepareHookStep(const std::wstring& exeDir, const 
     return outcome.action;
 }
 
+void LegacyMigration::removeMigratedOriginals(const std::wstring& exeDir, const Handoff& details, const IRegistry& registry)
+{
+    const bool legacy = details.outcome == L"legacy";
+    if (!legacy && details.outcome != L"volatile")
+        return;
+    const QString root = stableConfigRoot();
+    const auto configured = readRegistryString(registry, configPathValueName);
+    if (root.isEmpty() || !configured || LegacyMigrationPolicy::classify(*configured, root, false, false, true)
+        != LegacyMigrationPolicy::Action::AlreadyOurs)
+    {
+        LogFStatic(L"Migration: the new configuration folder is not in use, so the original files stay");
+        return;
+    }
+    performMigration(legacy ? LegacyMigrationPolicy::Action::MigrateLegacy : LegacyMigrationPolicy::Action::MigrateVolatileXt,
+        QString::fromStdWString(details.migratedFrom), root, exeDir, Disposition::RemoveSourcesAfterCopy);
+}
+
 int LegacyMigration::launchHookAndWait(winutil::ElevatedLauncher& launcher, const std::wstring& executable,
 	std::vector<std::wstring> arguments, const Handoff& details)
 {
 	constexpr logging::TaggedLogger logLine(L"Editor");
+	const auto failureCode = [](DWORD error) -> int { return error == ERROR_SUCCESS ? E_FAIL : HRESULT_FROM_WIN32(error); };
 	// Last occurrence wins on the elevated side, so an incoming value cannot
 	// override the environment of the process actually requesting elevation.
 	if (details.localAppData)
@@ -362,14 +380,16 @@ int LegacyMigration::launchHookAndWait(winutil::ElevatedLauncher& launcher, cons
 	if (!launch.started)
 	{
 		logLine(L"ERR", L"ShellExecuteEx(runas) failed (gle=%lu)", launch.error);
-		return launch.error == ERROR_CANCELLED ? 1223 : 1;
+		return launch.error == ERROR_CANCELLED ? 1223 : failureCode(launch.error);
 	}
 	if (!launch.process)
-		return 1;
-	if (launcher.wait(launch.process.get(), installwait::remaining(INFINITE)) != WAIT_OBJECT_0)
+		return E_FAIL;
+	const DWORD waited = launcher.wait(launch.process.get(), installwait::remaining(INFINITE));
+	if (waited != WAIT_OBJECT_0)
 	{
-		logLine(L"ERR", L"Elevated install hook wait reached its deadline or failed");
-		return 1;
+		const DWORD error = waited == WAIT_FAILED ? GetLastError() : ERROR_TIMEOUT;
+		logLine(L"ERR", L"Elevated install hook wait reached its deadline or failed (gle=%lu)", error);
+		return failureCode(error);
 	}
 	DWORD exitCode = 1;
 	launcher.readExitCode(launch.process.get(), &exitCode);
@@ -468,19 +488,8 @@ bool LegacyMigration::recordPreparedHookStep(const Handoff& handoff, IRegistry& 
     if (action == LegacyMigrationPolicy::Action::RespectCustom
         || action == LegacyMigrationPolicy::Action::AlreadyOurs)
         return true;
-    // A successful prepared move may have removed the source root before this
-    // elevated recorder reclassifies HKLM. Accept that missing-root state only
-    // when the unchanged registry path still has the expected migration shape
-    // (audit #467 TD-01); the hint alone remains insufficient authority.
-    const bool preparedLegacyMove = action == LegacyMigrationPolicy::Action::AdoptStableRoot
-        && handoff.outcome == L"legacy"
-        && LegacyMigrationPolicy::hasLegacyApoFolderName(*configured);
-    const bool preparedVolatileMove = action == LegacyMigrationPolicy::Action::AdoptStableRoot
-        && handoff.outcome == L"volatile"
-        && LegacyMigrationPolicy::isVolatileXtConfigDir(*configured);
     const bool migrated = (action == LegacyMigrationPolicy::Action::MigrateLegacy && handoff.outcome == L"legacy")
-        || (action == LegacyMigrationPolicy::Action::MigrateVolatileXt && handoff.outcome == L"volatile")
-        || preparedLegacyMove || preparedVolatileMove;
+        || (action == LegacyMigrationPolicy::Action::MigrateVolatileXt && handoff.outcome == L"volatile");
     const auto files = breadcrumbCount(handoff.migratedFiles);
     if (migrated && (handoff.migratedFrom.empty() || !files
         || QString::compare(QString::fromStdWString(handoff.migratedFrom), *configured, Qt::CaseInsensitive) != 0))

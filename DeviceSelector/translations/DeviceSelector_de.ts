@@ -1107,6 +1107,37 @@ ACHTUNG: Einige Soundkartentreiber erzeugen unerwünschte Geräusche, wenn diese
         <source>Whether the APO works is not known.</source>
         <translation>Ob das APO funktioniert, ist nicht bekannt.</translation>
     </message>
+    <message>
+        <location filename="../DeviceTestView.cpp" line="311"/>
+        <source>The APO is installed</source>
+        <translation>APO ist installiert</translation>
+    </message>
+    <message>
+        <location filename="../DeviceTestView.cpp" line="313"/>
+        <source>Choose &quot;%1&quot; as the ASIO driver in your audio application. The EQ is applied only through this entry.</source>
+        <extracomment>%1 is the name the entry has in an application&apos;s list of ASIO drivers, for example &quot;ASIO Fireface USB (EQ APO XT)&quot;.</extracomment>
+        <translation>Wählen Sie in Ihrer Audioanwendung &quot;%1&quot; als ASIO-Treiber. Der EQ wird nur über diesen Eintrag angewendet.</translation>
+    </message>
+    <message>
+        <location filename="../DeviceTestView.cpp" line="314"/>
+        <source>If the application is already running, restart it.</source>
+        <translation>Falls die Anwendung bereits läuft, starten Sie sie neu.</translation>
+    </message>
+    <message>
+        <location filename="../DeviceTestView.cpp" line="433"/>
+        <source>The APO is installed on the ASIO driver.</source>
+        <translation>Das APO ist auf dem ASIO-Treiber installiert.</translation>
+    </message>
+    <message>
+        <location filename="../DeviceTestView.cpp" line="438"/>
+        <source>The APO was removed from the ASIO driver.</source>
+        <translation>Das APO wurde vom ASIO-Treiber entfernt.</translation>
+    </message>
+    <message>
+        <location filename="../DeviceTestDialog.cpp" line="181"/>
+        <source>The APO was removed</source>
+        <translation>APO wurde entfernt</translation>
+    </message>
 </context>
 <context>
     <name>TitleBar</name>

@@ -111,6 +111,12 @@ void MultiConvolutionCardEditor::setChannelFlow(const ChannelFlowAtLine& flow)
 	rebuildRoutingView();
 }
 
+void MultiConvolutionCardEditor::setDeviceSampleRate(unsigned)
+{
+	// The readout asks the table for the rate.
+	updateFileInfo();
+}
+
 void MultiConvolutionCardEditor::loadPreferences(const QVariantMap& prefs)
 {
 	const QString key = QStringLiteral("routingFolded");

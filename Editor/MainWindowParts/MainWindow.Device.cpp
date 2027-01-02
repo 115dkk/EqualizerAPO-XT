@@ -6,6 +6,7 @@
 */
 
 #include <sstream>
+#include <QApplication>
 #include <QDrag>
 #include <QElapsedTimer>
 #include <QLabel>
@@ -42,6 +43,11 @@
 #include "Editor/MainWindowParts/OpenDocument.h"
 #include "ui_MainWindow.h"
 #include "devices/AbstractAPOInfo.h"
+#ifdef Q_OS_WIN
+#include "Editor/devices/AsioStreamWatch.h"
+#include "devices/AsioAPOInfo.h"
+#endif
+#include <algorithm>
 #include <bit>
 #include <memory>
 
@@ -215,6 +221,92 @@ FilterTable* MainWindow::addTab(QString title, QString tooltip, QString configPa
 
 	return filterTable;
 }
+
+#ifdef Q_OS_WIN
+void MainWindow::watchAsioStreams()
+{
+	const auto isAsio = [](const shared_ptr<AbstractAPOInfo>& info) { return info->kind() == AbstractAPOInfo::Kind::Asio; };
+	if (analysisLayoutTestMode || std::none_of(outputDevices.begin(), outputDevices.end(), isAsio))
+		return;
+	connect(new AsioStreamWatch(this), &AsioStreamWatch::streamRecorded, this, &MainWindow::refreshAsioDevices);
+	// A stream recorded between reading the devices and watching them.
+	refreshAsioDevices();
+}
+
+void MainWindow::refreshAsioDevices()
+{
+	// Another channel count rebuilds the rows, which would delete the parent of
+	// a dialog, menu or drag that is open on one. It is looked at again after.
+	if (QApplication::activeModalWidget() != nullptr || QApplication::activePopupWidget() != nullptr
+		|| QApplication::mouseButtons() != Qt::NoButton)
+	{
+		QTimer::singleShot(500, this, &MainWindow::refreshAsioDevices);
+		return;
+	}
+
+	shared_ptr<AbstractAPOInfo> selected;
+	int channelMask = 0;
+	getDeviceAndChannelMask(&selected, &channelMask);
+	const shared_ptr<AbstractAPOInfo> before = selected;
+
+	// A new object takes the old one's place instead of being changed: the
+	// analysis thread may be reading the old one.
+	for (QList<shared_ptr<AbstractAPOInfo>>* devices : { &outputDevices, &inputDevices })
+	{
+		for (shared_ptr<AbstractAPOInfo>& device : *devices)
+		{
+			const AsioAPOInfo* asio = dynamic_cast<const AsioAPOInfo*>(device.get());
+			if (asio == nullptr)
+				continue;
+			shared_ptr<AbstractAPOInfo> current;
+			try
+			{
+				current = std::make_shared<AsioAPOInfo>(asio->getTarget(), asio->isInput());
+			}
+			catch (const RegistryError& e)
+			{
+				LogF(L"Could not read an ASIO stream's format: %s", e.getMessage().c_str());
+				continue;
+			}
+			if (current->getSampleRate() == device->getSampleRate() && current->getChannelCount() == device->getChannelCount())
+				continue;
+			for (int i = 0; i < deviceComboBox->count(); i++)
+			{
+				if (deviceComboBox->itemData(i).value<shared_ptr<AbstractAPOInfo>>() == device)
+					deviceComboBox->setItemData(i, QVariant::fromValue(current));
+			}
+			if (device == before)
+				selected = current;
+			device = current;
+		}
+	}
+	if (selected == before)
+		return;
+
+	if (selected->getChannelCount() == before->getChannelCount())
+	{
+		updateDeviceFormatBadge(selected);
+		forEachFilterTable([&selected](int, FilterTable* filterTable) { filterTable->updateDeviceSampleRate(selected); });
+		startAnalysis();
+		return;
+	}
+
+	// The entry's first stream, or a driver with another number of channels:
+	// the channel names change, and the rows are built for them as after
+	// choosing a device.
+	commitPendingEdits();
+	const QVariant configuration = channelConfigurationComboBox->currentData();
+	const QString analysisChannel = ui->analysisChannelComboBox->currentText();
+	deviceSelected(deviceComboBox->currentIndex());
+	const int kept = channelConfigurationComboBox->findData(configuration);
+	if (kept > 0)
+	{
+		channelConfigurationComboBox->setCurrentIndex(kept);
+		channelConfigurationSelected(kept);
+	}
+	ui->analysisChannelComboBox->setCurrentText(analysisChannel);
+}
+#endif
 
 void MainWindow::updateDeviceFormatBadge(const shared_ptr<AbstractAPOInfo>& apoInfo)
 {

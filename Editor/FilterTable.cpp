@@ -131,6 +131,16 @@ void FilterTable::updateDeviceAndChannelMask(shared_ptr<AbstractAPOInfo> selecte
 		updateGuis();
 }
 
+void FilterTable::updateDeviceSampleRate(shared_ptr<AbstractAPOInfo> sameDevice)
+{
+	selectedDevice = std::move(sameDevice);
+	for (const Item* item : model.items())
+	{
+		if (item->gui != nullptr)
+			item->gui->setDeviceSampleRate(deviceSampleRate());
+	}
+}
+
 void FilterTable::releaseRowFocus(QWidget* row)
 {
 	QWidget* focused = QApplication::focusWidget();

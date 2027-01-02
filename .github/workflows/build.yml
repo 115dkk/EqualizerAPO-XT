@@ -1158,7 +1158,8 @@ jobs:
   # applied over it (--veloapp-obsolete, --veloapp-updated), the installed
   # Editor self-tests from the packed layout, the app is uninstalled
   # (--veloapp-uninstall), and the new Setup.exe is installed fresh
-  # (--veloapp-install) and removed again. Details and checks:
+  # (--veloapp-install) and removed again, once with administrator rights and
+  # once as an ordinary user starts it. Details and checks:
   # .github/scripts/Invoke-InstallerGate.ps1.
   # It runs on pull requests too, with the next revision as the package
   # version so the update applies. create-release waits for it and repeats
