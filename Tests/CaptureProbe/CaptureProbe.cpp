@@ -459,7 +459,7 @@ int watchRenderOpens(IMMDevice* device, const std::wstring& label, double second
 	std::vector<double> durations;
 	durations.reserve(cycles.size());
 	int failed = 0;
-	const OpenCycle* worst = &cycles[0];
+	const OpenCycle* worst = cycles.data();
 	for (const OpenCycle& cycle : cycles)
 	{
 		durations.push_back(cycle.elapsedMs);
@@ -1896,11 +1896,11 @@ private:
 		for (UINT32 frame = 0; frame < frames; frame++)
 		{
 			const uint64_t timelineFrame = submittedFrames + frame;
-			float* const destination = output + static_cast<size_t>(frame) * channels;
+			const size_t offset = static_cast<size_t>(frame) * channels;
 			if (!rawSamples.empty() && timelineFrame >= leadFrames && timelineFrame < leadFrames + burstFrames)
 			{
 				const size_t first = static_cast<size_t>(timelineFrame - leadFrames) * channels;
-				std::copy_n(rawSamples.begin() + static_cast<std::ptrdiff_t>(first), channels, destination);
+				std::copy_n(rawSamples.begin() + static_cast<std::ptrdiff_t>(first), channels, &output[offset]);
 				continue;
 			}
 			float value = 0.0f;
@@ -1917,7 +1917,7 @@ private:
 					* std::sin(2.0 * pi * tone * burstFrame / rate));
 			}
 			for (unsigned channel = 0; channel < channels; channel++)
-				destination[channel] = value;
+				output[offset + channel] = value;
 		}
 		hr = render->ReleaseBuffer(frames, 0);
 		if (FAILED(hr))
@@ -1953,18 +1953,18 @@ private:
 
 HRESULT writeAll(HANDLE file, const void* data, size_t bytes)
 {
-	const unsigned char* next = static_cast<const unsigned char*>(data);
-	while (bytes > 0)
+	const auto* source = static_cast<const unsigned char*>(data);
+	size_t offset = 0;
+	while (offset < bytes)
 	{
-		const DWORD chunk = static_cast<DWORD>((std::min)(bytes,
+		const DWORD chunk = static_cast<DWORD>((std::min)(bytes - offset,
 			static_cast<size_t>((std::numeric_limits<DWORD>::max)())));
 		DWORD written = 0;
-		if (!WriteFile(file, next, chunk, &written, nullptr))
+		if (!WriteFile(file, &source[offset], chunk, &written, nullptr))
 			return HRESULT_FROM_WIN32(GetLastError());
 		if (written == 0)
 			return HRESULT_FROM_WIN32(ERROR_WRITE_FAULT);
-		next += written;
-		bytes -= written;
+		offset += written;
 	}
 	return S_OK;
 }

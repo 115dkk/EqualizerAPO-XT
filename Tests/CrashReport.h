@@ -28,71 +28,74 @@ namespace test
 {
 namespace crash_report
 {
-inline char* appendText(char* out, char* end, const char* text)
+struct Message
 {
-	while (*text != '\0' && out < end)
-		*out++ = *text++;
-	return out;
-}
+	char (&text)[4096];
+	DWORD size = 0;
 
-inline char* appendHex(char* out, char* end, unsigned long long value)
-{
-	static const char digits[] = "0123456789abcdef";
-	char buffer[16];
-	int count = 0;
-	do
+	void appendText(const char* source)
 	{
-		buffer[count++] = digits[value & 0xf];
-		value >>= 4;
+		for (size_t i = 0; size < sizeof(text) - 2 && source[i] != '\0'; ++i)
+			text[size++] = source[i];
 	}
-	while (value != 0);
-	out = appendText(out, end, "0x");
-	while (count > 0 && out < end)
-		*out++ = buffer[--count];
-	return out;
-}
 
-inline char* appendAddress(char* out, char* end, const void* address)
-{
-	static char modulePath[MAX_PATH];
-	HMODULE module = nullptr;
-	if (address != nullptr && GetModuleHandleExA(
-		GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-		static_cast<LPCSTR>(address), &module) && module != nullptr)
+	void appendHex(unsigned long long value)
 	{
-		const DWORD length = GetModuleFileNameA(module, modulePath, MAX_PATH);
-		const char* name = modulePath;
-		for (DWORD i = 0; i < length; i++)
+		static const char digits[] = "0123456789abcdef";
+		char buffer[16];
+		int count = 0;
+		do
 		{
-			if (modulePath[i] == '\\' || modulePath[i] == '/')
-				name = modulePath + i + 1;
+			buffer[count++] = digits[value & 0xf];
+			value >>= 4;
 		}
-		out = appendText(out, end, length != 0 ? name : "?");
-		out = appendText(out, end, "+");
-		return appendHex(out, end, static_cast<unsigned long long>(
-			static_cast<const char*>(address) - reinterpret_cast<const char*>(module)));
+		while (value != 0);
+		appendText("0x");
+		while (count > 0 && size < sizeof(text) - 2)
+			text[size++] = buffer[--count];
 	}
-	return appendHex(out, end, reinterpret_cast<unsigned long long>(address));
-}
+
+	void appendAddress(const void* address)
+	{
+		static char modulePath[MAX_PATH];
+		HMODULE module = nullptr;
+		if (address != nullptr && GetModuleHandleExA(
+			GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+			static_cast<LPCSTR>(address), &module) && module != nullptr)
+		{
+			const DWORD length = GetModuleFileNameA(module, modulePath, MAX_PATH);
+			DWORD name = 0;
+			for (DWORD i = 0; i < length; i++)
+			{
+				if (modulePath[i] == '\\' || modulePath[i] == '/')
+					name = i + 1;
+			}
+			appendText(length != 0 ? &modulePath[name] : "?");
+			appendText("+");
+			appendHex(reinterpret_cast<ULONG_PTR>(address) - reinterpret_cast<ULONG_PTR>(module));
+			return;
+		}
+		appendHex(reinterpret_cast<unsigned long long>(address));
+	}
+};
 
 inline LONG WINAPI report(EXCEPTION_POINTERS* info)
 {
 	static char text[4096];
 	static void* frames[32];
-	char* out = text;
-	char* end = text + sizeof(text) - 2;
+	Message out{text};
 	const EXCEPTION_RECORD* record = info->ExceptionRecord;
 
-	out = appendText(out, end, "\nUNHANDLED EXCEPTION ");
-	out = appendHex(out, end, record->ExceptionCode);
-	out = appendText(out, end, " at ");
-	out = appendAddress(out, end, record->ExceptionAddress);
+	out.appendText("\nUNHANDLED EXCEPTION ");
+	out.appendHex(record->ExceptionCode);
+	out.appendText(" at ");
+	out.appendAddress(record->ExceptionAddress);
 	if ((record->ExceptionCode == EXCEPTION_ACCESS_VIOLATION || record->ExceptionCode == EXCEPTION_IN_PAGE_ERROR)
 		&& record->NumberParameters >= 2)
 	{
-		out = appendText(out, end, record->ExceptionInformation[0] == 0 ? ", reading "
+		out.appendText(record->ExceptionInformation[0] == 0 ? ", reading "
 			: record->ExceptionInformation[0] == 1 ? ", writing " : ", executing ");
-		out = appendHex(out, end, record->ExceptionInformation[1]);
+		out.appendHex(record->ExceptionInformation[1]);
 	}
 
 	ULONG_PTR stackLow = 0, stackHigh = 0;
@@ -104,32 +107,32 @@ inline LONG WINAPI report(EXCEPTION_POINTERS* info)
 #else
 	const ULONG_PTR stackPointer = info->ContextRecord->Esp;
 #endif
-	out = appendText(out, end, "\n  thread ");
-	out = appendHex(out, end, GetCurrentThreadId());
-	out = appendText(out, end, ", stack pointer ");
-	out = appendHex(out, end, stackPointer);
-	out = appendText(out, end, ", stack ");
-	out = appendHex(out, end, stackLow);
-	out = appendText(out, end, "..");
-	out = appendHex(out, end, stackHigh);
-	out = appendText(out, end, " (");
-	out = appendHex(out, end, stackPointer - stackLow);
-	out = appendText(out, end, " bytes above the lowest address)");
+	out.appendText("\n  thread ");
+	out.appendHex(GetCurrentThreadId());
+	out.appendText(", stack pointer ");
+	out.appendHex(stackPointer);
+	out.appendText(", stack ");
+	out.appendHex(stackLow);
+	out.appendText("..");
+	out.appendHex(stackHigh);
+	out.appendText(" (");
+	out.appendHex(stackPointer - stackLow);
+	out.appendText(" bytes above the lowest address)");
 
 	// The frames of the filter itself come first; the faulting frames follow
 	// the exception dispatcher's.
 	const USHORT count = RtlCaptureStackBackTrace(0, 32, frames, nullptr);
 	for (USHORT i = 0; i < count; i++)
 	{
-		out = appendText(out, end, "\n  [");
-		out = appendHex(out, end, i);
-		out = appendText(out, end, "] ");
-		out = appendAddress(out, end, frames[i]);
+		out.appendText("\n  [");
+		out.appendHex(i);
+		out.appendText("] ");
+		out.appendAddress(frames[i]);
 	}
-	out = appendText(out, end, "\n");
+	out.appendText("\n");
 
 	DWORD written = 0;
-	WriteFile(GetStdHandle(STD_ERROR_HANDLE), text, static_cast<DWORD>(out - text), &written, nullptr);
+	WriteFile(GetStdHandle(STD_ERROR_HANDLE), out.text, out.size, &written, nullptr);
 	return EXCEPTION_EXECUTE_HANDLER;
 }
 
