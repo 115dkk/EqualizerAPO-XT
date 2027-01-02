@@ -300,8 +300,7 @@ namespace
 				panelFault.store(true, std::memory_order_release);
 			}
 			// audit #669 TD-119: never re-enter a faulted instance, even to
-			// destroy it. A fault during a parameter flush can leave its mutex
-			// locked. Reclaim the host's conversion buffers independently.
+			// destroy it. Reclaim the host's conversion buffers independently.
 			leaveInstance();
 		}
 
@@ -463,19 +462,28 @@ namespace
 			}
 			catch (const std::exception& error)
 			{
-				LogFStatic(L"VST edit host: plug-in %s threw a C++ exception: %S",
-					pluginFileName.empty() ? L"(not open)" : pluginFileName.c_str(), error.what());
-				sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in call failed.", options_.frameTimeoutMs);
+				hostFailed(kind, error.what());
 			}
 			catch (...)
 			{
-				LogFStatic(L"VST edit host: plug-in %s threw an exception of unknown type",
-					pluginFileName.empty() ? L"(not open)" : pluginFileName.c_str());
-				sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in call failed.", options_.frameTimeoutMs);
+				hostFailed(kind, "unknown exception");
 			}
 		}
 
 	private:
+		static bool closePlugin(const std::shared_ptr<EditPlugin>& target)
+		{
+			return !target || target->close();
+		}
+
+		void hostFailed(RequestKind kind, const char* reason)
+		{
+			LogFStatic(L"VST edit host: the host failed while handling request %u: %S",
+				static_cast<unsigned>(kind), reason);
+			sendFailure(pipe, extendedStatus ? ReplyStatus::HostFailed : ReplyStatus::PluginFailed,
+				L"The edit host could not process the request.", options_.frameTimeoutMs);
+		}
+
 		void callFailed()
 		{
 			sendFailure(pipe, ReplyStatus::PluginFailed, L"The plug-in call failed.", options_.frameTimeoutMs);
@@ -514,14 +522,14 @@ namespace
 			}
 
 			VSTPluginCommand candidateCommand = VSTPluginCommand::parse(fromWireText(request->parameters));
-			pluginFileName = fileNameOnly(candidateCommand.libraryPath);
+			const auto pluginFileName = fileNameOnly(candidateCommand.libraryPath);
 			if (!candidateCommand.valid || candidateCommand.libraryPath.empty())
 			{
 				sendFailure(pipe, ReplyStatus::BadRequest, L"The VSTPlugin command is invalid.", options_.frameTimeoutMs);
 				return;
 			}
 			auto opening = std::make_shared<EditPlugin>(pluginFileName, options_.uiThread, frameDeadline);
-			SCOPE_EXIT { if (opening) opening->close(); };
+			SCOPE_EXIT { closePlugin(opening); };
 			opening->command = std::move(candidateCommand);
 			const auto& command = opening->command;
 			const auto file = std::make_shared<ConfigFileReference::Target>(
@@ -754,7 +762,7 @@ namespace
 				sendFailure(pipe, ReplyStatus::BadRequest, L"The Close request is malformed.", options_.frameTimeoutMs);
 			else
 			{
-				if (plugin && !plugin->close())
+				if (!closePlugin(plugin))
 				{
 					callFailed();
 					closeRequested = true;
@@ -918,7 +926,6 @@ namespace
 		bool extendedStatus = false;
 		bool closeRequested = false;
 		bool panelPainted = false;
-		std::wstring pluginFileName;
 		std::shared_ptr<EditPlugin> plugin;
 	};
 

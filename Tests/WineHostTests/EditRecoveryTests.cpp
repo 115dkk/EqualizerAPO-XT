@@ -55,17 +55,18 @@ TEST_CASE(WineHostTests, editRecoveryReplaysOnlyUnstoredValuesAndResumesOnce)
 		"readback replaces the chunk with named values");
 	harness.expect(sets == std::vector<std::pair<uint32_t, double>>{{2, .25}, {2, .25}, {1, .5}, {1, .5}, {2, .25}},
 		"the lost set follows earlier edits; a lost read restores both pending values by id");
-	harness.expect(calls == std::vector<std::string>{"open", "list", "close", "open", "list", "set", "set",
-		"close", "open", "set", "set", "read", "close", "open", "set", "set", "read"},
+	std::vector<std::string> expected{"open", "list", "close", "open", "list", "set", "set",
+		"close", "open", "set", "set", "read", "close", "open", "set", "set", "read"};
+	harness.expect(calls == expected,
 		"the abandoned session closes before each replacement");
-	calls.clear();
 	double scale = 1;
 	PanelSize size;
 	const auto fit = [](PanelSize, double) -> std::optional<double> { return {}; };
 	harness.require(hasStatus(edit.showPanel(scale, fit, size), ReplyStatus::Ok), "the editor opens");
 	harness.require(hasStatus(edit.showPanel(scale, fit, size, lost), ReplyStatus::Ok), "the editor resumes");
 	harness.expect(sessionLost(edit.showPanel(scale, fit, size, lost)), "two losses without a picture stop recovery");
-	harness.expect(calls == std::vector<std::string>{"show", "hide", "close", "open", "show"},
+	expected.insert(expected.end(), {"show", "hide", "close", "open", "show"});
+	harness.expect(calls == expected,
 		"the previous editor closes and committed values are not replayed");
 	harness.expect(opened.front() == L" ChunkData \"YQ==\"" && opened.back() == L" \"Gain L\" 0.5",
 		"the replacement starts with the most recent saved body");

@@ -53,7 +53,8 @@ namespace eapo::vst::editwire
 		NotOpen = 2,
 		PluginFailed = 3,
 		Unsupported = 4,
-		EditorBusy = 5
+		EditorBusy = 5,
+		HostFailed = 6
 	};
 
 	inline constexpr uint32_t parameterFlagWritable = 1u << 0;

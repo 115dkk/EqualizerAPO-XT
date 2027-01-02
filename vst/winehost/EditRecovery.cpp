@@ -20,7 +20,8 @@ bool hasStatus(const BridgeReply& reply, ReplyStatus status)
 
 bool sessionLost(const BridgeReply& reply)
 {
-	return hasStatus(reply, ReplyStatus::NotOpen) || hasStatus(reply, ReplyStatus::PluginFailed);
+	return hasStatus(reply, ReplyStatus::NotOpen) || hasStatus(reply, ReplyStatus::PluginFailed)
+		|| hasStatus(reply, ReplyStatus::HostFailed);
 }
 
 BridgeReply windowsFailure(std::u16string_view message)

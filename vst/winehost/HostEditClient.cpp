@@ -401,7 +401,7 @@ private:
 			std::array<uint8_t, editwire::frameHeaderBytes> headerBytes{};
 			readExact(receive, headerBytes, deadline);
 			const auto header = editwire::decodeFrameHeader(headerBytes);
-			if (!header || header->kindOrStatus > static_cast<uint32_t>(editwire::ReplyStatus::EditorBusy))
+			if (!header || header->kindOrStatus > static_cast<uint32_t>(editwire::ReplyStatus::HostFailed))
 				throw TransportFailure("Wine edit host returned an invalid reply header");
 			std::vector<uint8_t> reply(header->bytes);
 			if (!reply.empty())
