@@ -42,7 +42,7 @@ struct Assignment
 // into '+' summands, every summand is split on '*' into an optional factor and a
 // channel, a lone token is treated as a factor only when it is "0" or contains a
 // '.', and the dB suffix sets isDecibel.
-std::vector<Assignment> parseCopyAssignments(const std::wstring& parameters);
+std::vector<Assignment> parseCopyAssignments(const std::wstring& parameters, bool logInvalidFactors = true);
 
 // Re-creates the canonical "target=source ..." parameter string for a set of
 // assignments. Summands with a single-space channel (the GUI's "not yet filled

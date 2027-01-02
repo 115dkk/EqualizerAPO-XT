@@ -27,7 +27,7 @@ struct ImpulseResponseFilterSetup
 };
 
 bool prepareImpulseResponseFilter(
-	FilterEngine* engine,
+	FilterEngine& engine,
 	const std::wstring& configPath,
 	const std::wstring& writtenPath,
 	const std::wstring& command,

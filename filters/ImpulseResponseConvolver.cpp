@@ -16,7 +16,7 @@
 #include "ImpulseResponseConvolver.h"
 
 bool prepareImpulseResponseFilter(
-	FilterEngine* engine,
+	FilterEngine& engine,
 	const std::wstring& configPath,
 	const std::wstring& writtenPath,
 	const std::wstring& command,
@@ -33,16 +33,12 @@ bool prepareImpulseResponseFilter(
 	if (!problem.empty())
 		return false;
 
-	if (engine != nullptr)
-	{
-		engine->watchRegistryKey(APP_REGPATH);
-		setup.ignoreTrailingSilence = readIgnoreConvolutionSilence(engine->registryAccess());
-		setup.parallelConvolution = readParallelConvolution(engine->registryAccess());
-	}
+	engine.watchRegistryKey(APP_REGPATH);
+	setup.ignoreTrailingSilence = readIgnoreConvolutionSilence(engine.registryAccess());
+	setup.parallelConvolution = readParallelConvolution(engine.registryAccess());
 	setup.file = std::move(file.path);
-	setup.reportLoadFailure = [engine, command](const std::wstring& reason) {
-		if (engine != nullptr)
-			engine->reportParseError(command, reason);
+	setup.reportLoadFailure = [&engine, command](const std::wstring& reason) {
+		engine.reportParseError(command, reason);
 	};
 	return true;
 }

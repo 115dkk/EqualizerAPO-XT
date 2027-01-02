@@ -32,10 +32,8 @@ using std::pow;
 using std::vector;
 using std::wstring;
 
-std::vector<Assignment> parseCopyAssignments(const wstring& parameters)
+std::vector<Assignment> parseCopyAssignments(const wstring& parameters, bool logInvalidFactors)
 {
-	// One parse shared by the engine reader and the Editor GUI factory; the
-	// copy_crossfeed regression reference pins this exact grammar.
 	vector<Assignment> assignments;
 
 	vector<wstring> assignmentStrings = text::split(parameters, L' ');
@@ -90,8 +88,9 @@ std::vector<Assignment> parseCopyAssignments(const wstring& parameters)
 						? pow(10.0, summand.factor / 20.0) : summand.factor;
 					if (number.length == 0 || !std::isfinite(linearFactor))
 					{
-						LogFStatic(L"Copy factor %s for target %s must be a finite number; ignoring assignment",
-							factor.c_str(), target.c_str());
+						if (logInvalidFactors)
+							LogFStatic(L"Copy factor %s for target %s must be a finite number; ignoring assignment",
+								factor.c_str(), target.c_str());
 						validAssignment = false;
 						break;
 					}

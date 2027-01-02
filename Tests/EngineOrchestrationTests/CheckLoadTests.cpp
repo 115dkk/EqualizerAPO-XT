@@ -12,6 +12,7 @@
 */
 
 #include <algorithm>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -21,6 +22,8 @@
 #include "engine/ConfigLoadTrace.h"
 #include "Editor/widgets/ChannelFlow.h"
 #include "runtime/ipc/SendRing.h"
+#include "runtime/lifetime/ScopeExit.h"
+#include "services/logging/Logging.h"
 
 #include "EngineOrchestrationTestSupport.h"
 
@@ -65,6 +68,16 @@ CheckCollector checkLoad(FilterEngine& engine, const std::wstring& path, const C
 	engine.initialize(setup);
 	engine.setLoadTraceSink(nullptr);
 	return collector;
+}
+
+std::vector<ChannelFlowAtLine> editorFlow(const CheckCollector& check)
+{
+	std::vector<ChannelFlowLine> lines;
+	for (const auto& facts : check.lines)
+		lines.push_back({facts.command, facts.parameters});
+	ChannelFlowContext context;
+	context.deviceChannels = {L"L", L"R"};
+	return computeChannelFlow(lines, context);
 }
 
 std::wstring besideThisProgram(const std::wstring& name)
@@ -264,13 +277,7 @@ TEST_CASE(CheckLoadTests, testEditorAndCheckLoadAgreeBeforeEveryLine)
 		const auto path = writeConfig(harness, L"flow.txt", config + "Preamp: -1 dB\n");
 		FilterEngine engine;
 		const auto check = checkLoad(engine, path);
-		std::vector<ChannelFlowLine> lines;
-		for (const auto& facts : check.lines)
-			lines.push_back({facts.command, facts.parameters});
-		ChannelFlowContext context;
-		context.deviceChannels = {L"L", L"R"};
-		context.configPath = path;
-		const auto flow = computeChannelFlow(lines, context);
+		const auto flow = editorFlow(check);
 		harness.require(flow.size() == check.lines.size() && flow.size() > 1, "each command has a following line");
 		for (size_t i = 0; i < flow.size(); ++i)
 		{
@@ -282,9 +289,37 @@ TEST_CASE(CheckLoadTests, testEditorAndCheckLoadAgreeBeforeEveryLine)
 	};
 	compare("Channel: R\nChannel:\n");
 	compare("Copy: V=L 3=R\n");
-	compare("MultiConvolution: Wet=0 flow-missing.wav\n");
 	compare("NewChannel: RL\nNewChannel: SL\n");
 	compare("Channel: R\nMultiConvolution: Wet=0 3=1 flow-present.wav\nSpatialObjects: Layout 7.1.4\nChannel: ALL\n");
+}
+
+TEST_CASE(CheckLoadTests, testEditorApproximatesMultiConvolutionWithoutCheckingItsFile)
+{
+	const auto path = writeConfig(harness, L"flow-missing.txt",
+		"MultiConvolution: Wet=0 flow-missing.wav\n"
+		"MultiConvolution: Echo=1 \"" + toNarrow(testFilePath(L"flow-missing.wav")) + "\"\n"
+		"Preamp: -1 dB\n");
+	FilterEngine engine;
+	const auto check = checkLoad(engine, path);
+	const auto flow = editorFlow(check);
+	harness.require(flow.size() == 3 && check.rejected(1) && check.rejected(2), "the engine refuses both missing files");
+	harness.expect(*check.lines.back().channelNames == std::vector<std::wstring>({L"L", L"R"}),
+		"the refused lines declare no channels in the engine");
+	harness.expect(flow.back().namesInScope == std::vector<std::wstring>({L"L", L"R", L"Wet", L"Echo"}),
+		"the Editor declares both targets without checking either the relative or the absolute path");
+}
+
+TEST_CASE(CheckLoadTests, testEditorChannelFlowDoesNotWriteToTheLog)
+{
+	ChannelFlowContext context;
+	context.deviceChannels = {L"L", L"R"};
+	FILE* stream = nullptr;
+	harness.require(tmpfile_s(&stream) == 0 && stream != nullptr, "the log capture is available");
+	const std::unique_ptr<FILE, decltype(&std::fclose)> log(stream, std::fclose);
+	Logging::useStream(log.get(), true, true, false);
+	SCOPE_EXIT {Logging::useStream(stderr, false, false, false);};
+	computeChannelFlow({{L"Copy", L"V=1.0e999*R"}, {L"Channel", L"Missing"}}, context);
+	harness.expect(std::ftell(log.get()) == 0, "editing a bad Copy factor or unknown channel never writes to the log");
 }
 
 TEST_CASE(CheckLoadTests, testRefusalsAreIdentifiedWithoutReadingTheSentence)

@@ -44,7 +44,7 @@ LineOutcome config::readConvolution(ConfigLine& line)
 
 	ImpulseResponseFilterSetup setup;
 	wstring problem;
-	if (!prepareImpulseResponseFilter(&engine, configPath, cmd.path, command, setup, problem))
+	if (!prepareImpulseResponseFilter(engine, configPath, cmd.path, command, setup, problem))
 		return LineOutcome::malformed(problem);
 
 	return LineOutcome::produced(singleFilter(makeFilter<ConvolutionFilter>(

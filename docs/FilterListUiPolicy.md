@@ -128,15 +128,15 @@ three render modes use the same flow. A card's inherited channel badges come fro
 selection in this result, while a Channel card's own badges show that line's
 selectors through `ChannelCommand`.
 
-The flow follows the engine: `Channel:` replaces the selection
-(`ChannelCommand::resolveSelection`), `Copy:` adds its targets to the names in
-scope (`propagateCopyChannels`), a switched-off line changes nothing, and lines
+The flow uses the engine's channel readers and `ChannelRoutingPlan`. `Channel:`
+replaces the selection and `Copy:` adds its targets to the names in scope.
+A switched-off line changes nothing, and lines
 the engine skips because a `Device:` pattern or a `Stage:` does not match the
 selected device change nothing (`DeviceCommand::matches`,
 `StageCommand::matches`). The Editor judges `Stage:` as the post-mix instance
 with a post-mix APO installed, like its analysis engine.
 
-Two things the Editor cannot know, so the flow approximates them:
+The flow approximates what the engine will do in these cases:
 
 - `If:`/`ElseIf:`/`Else:`/`EndIf:`: which branch runs depends on expressions
   over the live device. Each branch starts from the state at its `If:` line, and
@@ -147,3 +147,7 @@ Two things the Editor cannot know, so the flow approximates them:
   changes nothing either: the engine restores the selection after the included
   file, and the names a `Copy:` inside it creates are not visible to the Editor,
   which does not read the included file.
+- A `MultiConvolution:` line that parses declares its targets even if the engine
+  would refuse the impulse response file. The flow runs on the UI thread on
+  every edit and never opens or measures the file. The card reports file
+  problems separately.

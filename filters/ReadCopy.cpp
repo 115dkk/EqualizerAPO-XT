@@ -36,7 +36,7 @@ LineOutcome config::readCopy(ChannelLine& line)
 {
 	if (line.command == L"Copy")
 	{
-		vector<Assignment> assignments = parseCopyAssignments(line.parameters);
+		vector<Assignment> assignments = parseCopyAssignments(line.parameters, line.engine != nullptr);
 
 		if (assignments.empty())
 			return LineOutcome::malformed(L"expected at least one assignment, as in \"L=R\" or \"L=0.5*L+0.5*R\"");

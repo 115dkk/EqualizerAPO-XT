@@ -173,7 +173,7 @@ std::vector<ChannelFlowAtLine> computeChannelFlow(const std::vector<ChannelFlowL
 		{
 			if (!command.readChannels || command.keywords.front() != keyword)
 				continue;
-			ChannelLine input{context.configPath, keyword, line.parameters, context.deviceChannels,
+			ChannelLine input{L"", keyword, line.parameters, context.deviceChannels,
 				state.routing.allChannelNames()};
 			const auto outcome = command.readChannels(input);
 			for (const auto& filter : outcome.filters)

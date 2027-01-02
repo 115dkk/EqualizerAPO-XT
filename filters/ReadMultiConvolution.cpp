@@ -19,16 +19,11 @@
 #include "stdafx.h"
 
 #include "runtime/memory/AlignedMemory.h"
-#include "services/registry/RegistryPaths.h"
-#include "services/registry/RegistrySettings.h"
-#include "engine/FilterEngine.h"
 #include "MultiConvolutionCommand.h"
-#include "services/security/ConfigFileReference.h"
 #include "MultiConvolutionFilter.h"
 #include "ImpulseResponseConvolver.h"
 #include "filters/ConfigReaders.h"
 
-using std::vector;
 using std::wstring;
 
 LineOutcome config::readMultiConvolution(ChannelLine& line)
@@ -43,9 +38,8 @@ LineOutcome config::readMultiConvolution(ChannelLine& line)
 
 	ImpulseResponseFilterSetup setup;
 	wstring problem;
-	// An unsaved document has no base folder for a relative impulse response.
-	if ((line.engine || !line.file.empty())
-		&& !prepareImpulseResponseFilter(line.engine, line.file, cmd.path, line.command, setup, problem))
+	// The Editor walks the lines on every edit. The card checks the file separately.
+	if (line.engine && !prepareImpulseResponseFilter(*line.engine, line.file, cmd.path, line.command, setup, problem))
 		return LineOutcome::malformed(problem);
 
 	return LineOutcome::produced(singleFilter(makeFilter<MultiConvolutionFilter>(
