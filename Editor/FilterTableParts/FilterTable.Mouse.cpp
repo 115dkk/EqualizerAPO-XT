@@ -30,7 +30,6 @@
 #include "FilterTable.h"
 #include "FilterTemplate.h"
 #include "IFilterGUI.h"
-#include "IFilterGUIFactory.h"
 #ifdef Q_OS_WIN
 #include "devices/DeviceAPOInfo.h"
 #else

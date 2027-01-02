@@ -1,6 +1,7 @@
 /*
     This file is part of EqualizerAPO, a system-wide equalizer.
-    Copyright (C) 2015  Jonas Thedering
+    Copyright (C) 2014-2017  Jonas Thedering
+    Copyright (C) 2026 115dkk
 
     This program is free software; you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -19,12 +20,26 @@
 
 #pragma once
 
-#include "Editor/IFilterGUIFactory.h"
+#include <QtGlobal>
 
-class ExpressionFilterGUIFactory : public IFilterGUIFactory
+#ifdef Q_OS_WIN
+#include <QTimer>
+#include <memory>
+#include "filters/loudnessCorrection/VolumeController.h"
+
+class FilterTable;
+
+class VolumeWatcher
 {
-	Q_OBJECT
-
 public:
-	IFilterGUI* createFilterGUI(QString& command, QString& parameters) override;
+	explicit VolumeWatcher(FilterTable& table);
+
+private:
+	void checkVolume();
+
+	FilterTable& table;
+	std::unique_ptr<VolumeController> volumeController;
+	double lastVolume = -1;
+	QTimer timer;
 };
+#endif

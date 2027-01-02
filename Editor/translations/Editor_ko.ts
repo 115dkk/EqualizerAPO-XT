@@ -172,7 +172,7 @@
     </message>
 </context>
 <context>
-    <name>BiQuadFilterGUIFactory</name>
+    <name>BiQuadFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="245"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="248"/>
@@ -366,7 +366,7 @@
     </message>
 </context>
 <context>
-    <name>ChannelFilterGUIFactory</name>
+    <name>ChannelFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="346"/>
         <source>Channel (Select channels)</source>
@@ -404,7 +404,7 @@
     </message>
 </context>
 <context>
-    <name>CommentFilterGUIFactory</name>
+    <name>CommentFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="219"/>
         <source>Comment</source>
@@ -593,7 +593,7 @@ Select a different file or change the device configuration.</source>
     </message>
 </context>
 <context>
-    <name>ConvolutionFilterGUIFactory</name>
+    <name>ConvolutionFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="290"/>
         <source>Convolution (Convolution with impulse response)</source>
@@ -629,7 +629,7 @@ Select a different file or change the device configuration.</source>
     </message>
 </context>
 <context>
-    <name>CopyFilterGUIFactory</name>
+    <name>CopyFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="233"/>
         <source>Copy (Copy between channels)</source>
@@ -768,7 +768,7 @@ Select a different file or change the device configuration.</source>
     </message>
 </context>
 <context>
-    <name>DelayFilterGUIFactory</name>
+    <name>DelayFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="273"/>
         <source>Delay</source>
@@ -959,7 +959,7 @@ Select a different file or change the device configuration.</source>
     </message>
 </context>
 <context>
-    <name>DeviceFilterGUIFactory</name>
+    <name>DeviceFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="343"/>
         <source>Device (Select device)</source>
@@ -1286,7 +1286,7 @@ Select a different file or change the device configuration.</source>
     </message>
 </context>
 <context>
-    <name>ExpressionFilterGUIFactory</name>
+    <name>ExpressionFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="342"/>
         <source>Control</source>
@@ -2346,7 +2346,7 @@ Select a different file or change the device configuration.</source>
     </message>
 </context>
 <context>
-    <name>GraphicEQFilterGUIFactory</name>
+    <name>GraphicEQFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="282"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="285"/>
@@ -2594,7 +2594,7 @@ Change the file permissions or copy the file to the config directory.</source>
     </message>
 </context>
 <context>
-    <name>IncludeFilterGUIFactory</name>
+    <name>IncludeFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="221"/>
         <source>Include (Include configuration file)</source>
@@ -2734,7 +2734,7 @@ Alexander Walch</translation>
     </message>
 </context>
 <context>
-    <name>LoudnessCorrectionFilterGUIFactory</name>
+    <name>LoudnessCorrectionFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="296"/>
         <source>Loudness correction</source>
@@ -4024,7 +4024,7 @@ Do you want to run the Device Selector application to fix the problem?</source>
     </message>
 </context>
 <context>
-    <name>MultiConvolutionFilterGUIFactory</name>
+    <name>MultiConvolutionFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="293"/>
         <source>MultiConvolution (BRIR / multi-input synthesis convolution)</source>
@@ -4148,7 +4148,7 @@ Do you want to run the Device Selector application to fix the problem?</source>
     </message>
 </context>
 <context>
-    <name>PreampFilterGUIFactory</name>
+    <name>PreampFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="224"/>
         <source>Preamp (Preamplification)</source>
@@ -4464,7 +4464,7 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
     </message>
 </context>
 <context>
-    <name>SpatialFilterGUIFactory</name>
+    <name>SpatialFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="276"/>
         <source>Hilbert transform</source>
@@ -4661,7 +4661,7 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
     </message>
 </context>
 <context>
-    <name>StageFilterGUIFactory</name>
+    <name>StageFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="354"/>
         <source>Stage (Select processing stage)</source>
@@ -4992,7 +4992,7 @@ This folder is now the one the audio pipeline reads. The previous folder is no l
     </message>
 </context>
 <context>
-    <name>SubwooferRoutingFilterGUIFactory</name>
+    <name>SubwooferRoutingFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="332"/>
         <source>Subwoofer routing (crossover + LFE routing)</source>
@@ -5391,7 +5391,7 @@ Change the file permissions or copy the files to the config directory.</source>
     </message>
 </context>
 <context>
-    <name>VSTPluginFilterGUIFactory</name>
+    <name>VSTPluginFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="328"/>
         <source>VST plugin</source>

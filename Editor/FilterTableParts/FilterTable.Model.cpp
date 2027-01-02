@@ -52,7 +52,6 @@
 #include "FilterTable.h"
 #include "FilterTemplate.h"
 #include "IFilterGUI.h"
-#include "IFilterGUIFactory.h"
 #ifdef Q_OS_WIN
 #include "devices/DeviceAPOInfo.h"
 #else
@@ -469,14 +468,6 @@ QString resolveTemplateLine(const FilterCommandCatalog::TemplateEntry& entry,
 
 QList<FilterTemplate> FilterTable::pickerFilterTemplates() const
 {
-	// The catalog states the final display order outright: sections grouped
-	// in their intended sequence with Control and Branching closing the
-	// list. The grouped/demoted merge this function used to compute from the
-	// factory chain (registry order x sort-last flag x section first
-	// appearance, with the Convolution/MultiConvolution tie left to link
-	// order) is now simply the row order of one table, and the legacy GUI
-	// factories no longer supply templates - a new filter joins the picker
-	// by adding a catalog row instead of creating a frozen-policy factory.
 	QList<FilterTemplate> templates;
 	for (const FilterCommandCatalog::TemplateEntry& entry
 		: FilterCommandCatalog::pickerTemplates())

@@ -1,6 +1,7 @@
 /*
     This file is part of EqualizerAPO, a system-wide equalizer.
-    Copyright (C) 2015  Jonas Thedering
+    Copyright (C) 2014-2017  Jonas Thedering
+    Copyright (C) 2026 115dkk
 
     This program is free software; you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -17,19 +18,35 @@
     51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
-#include "ExpressionFilterGUIFactory.h"
-#include "../FilterGUIFactoryRegistry.h"
-#include "filters/ExpressionCommand.h"
+#include "VolumeWatcher.h"
 
-REGISTER_FILTER_GUI_FACTORY(FilterGUIFactoryOrder::Expression, ExpressionFilterGUIFactory)
+#ifdef Q_OS_WIN
+#include "Editor/FilterTable.h"
 
-IFilterGUI* ExpressionFilterGUIFactory::createFilterGUI(QString& command, QString& parameters)
+VolumeWatcher::VolumeWatcher(FilterTable& table)
+	: table(table)
 {
-	// A row is dynamic only when the engine's lexer finds an expression
-	// segment; escaped and unterminated backticks remain legacy-editable
-	// (audit #467 TD-49).
-	if (InlineExpression::containsExpression(parameters.toStdWString()))
-		command = "";
-
-	return nullptr;
+	QObject::connect(&timer, &QTimer::timeout, &timer, [this] { checkVolume(); });
+	timer.start(10);
 }
+
+void VolumeWatcher::checkVolume()
+{
+	if (volumeController == nullptr)
+	{
+		volumeController = std::make_unique<VolumeController>();
+		volumeController->getVolume(lastVolume);
+	}
+	else
+	{
+		double volume;
+		HRESULT res = volumeController->getVolume(volume);
+
+		if (SUCCEEDED(res) && volume != lastVolume)
+		{
+			table.updateAnalysis();
+			lastVolume = volume;
+		}
+	}
+}
+#endif

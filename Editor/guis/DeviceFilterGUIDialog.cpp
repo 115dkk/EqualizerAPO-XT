@@ -27,7 +27,7 @@
 
 using std::shared_ptr;
 
-DeviceFilterGUIDialog::DeviceFilterGUIDialog(DeviceFilterGUI* gui, const DeviceFilterGUIFactory* factory, const QString& pattern)
+DeviceFilterGUIDialog::DeviceFilterGUIDialog(DeviceFilterGUI* gui, const QList<std::shared_ptr<AbstractAPOInfo>>& devices, const QString& pattern)
 	: QDialog(gui),
 	ui(std::make_unique<Ui::DeviceFilterGUIDialog>())
 {
@@ -50,7 +50,6 @@ DeviceFilterGUIDialog::DeviceFilterGUIDialog(DeviceFilterGUI* gui, const DeviceF
 	outputNode->setExpanded(true);
 	QTreeWidgetItem* inputNode = new QTreeWidgetItem(ui->treeWidget, QStringList(tr("Capture devices")));
 	inputNode->setExpanded(true);
-	const QList<shared_ptr<AbstractAPOInfo>>& devices = factory->getDevices();
 	for (const shared_ptr<AbstractAPOInfo>& apoInfo : devices)
 	{
 		QStringList values;

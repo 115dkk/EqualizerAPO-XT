@@ -1,6 +1,7 @@
 /*
     This file is part of EqualizerAPO, a system-wide equalizer.
-    Copyright (C) 2015  Jonas Thedering
+    Copyright (C) 2014-2017  Jonas Thedering
+    Copyright (C) 2026 115dkk
 
     This program is free software; you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -19,26 +20,12 @@
 
 #pragma once
 
-#include "devices/AbstractAPOInfo.h"
-#ifdef _WIN32
-#include "devices/DeviceAPOInfo.h"
-#endif
-#include <memory>
-#include "Editor/IFilterGUIFactory.h"
+#include <QString>
 
-class DeviceFilterGUIFactory : public IFilterGUIFactory
+class FilterTable;
+class IFilterGUI;
+
+namespace LegacyRows
 {
-	Q_OBJECT
-
-public:
-	DeviceFilterGUIFactory();
-
-	void initialize(FilterTable* filterTable) override;
-
-	IFilterGUI* createFilterGUI(QString& command, QString& parameters) override;
-
-	const QList<std::shared_ptr<AbstractAPOInfo>>& getDevices() const;
-
-private:
-	QList<std::shared_ptr<AbstractAPOInfo>> devices;
-};
+IFilterGUI* create(FilterTable& table, const QString& line, bool decorate);
+}

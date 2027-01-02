@@ -22,7 +22,8 @@
 #include <memory>
 
 #include "Editor/IFilterGUI.h"
-#include "DeviceFilterGUIFactory.h"
+#include "devices/AbstractAPOInfo.h"
+#include <QList>
 
 namespace Ui {
 class DeviceFilterGUI;
@@ -33,7 +34,7 @@ class DeviceFilterGUI : public IFilterGUI
 	Q_OBJECT
 
 public:
-	explicit DeviceFilterGUI(DeviceFilterGUIFactory* factory);
+	explicit DeviceFilterGUI(const QList<std::shared_ptr<AbstractAPOInfo>>& devices);
 	~DeviceFilterGUI();
 	void load(const QString& parameters);
 	void store(QString& command, QString& parameters) override;
@@ -43,6 +44,6 @@ private slots:
 
 private:
 	std::unique_ptr<Ui::DeviceFilterGUI> ui;
-	DeviceFilterGUIFactory* factory;
+	QList<std::shared_ptr<AbstractAPOInfo>> devices;
 	QString pattern;
 };

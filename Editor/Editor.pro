@@ -66,12 +66,10 @@ SOURCES += main.cpp\
 	../services/update/VelopackBootstrap.cpp \
 	../services/update/UpdateLeftovers.cpp \
 	../parser/LogicalOperators.cpp \
-	IFilterGUIFactory.cpp \
-	FilterGUIFactoryRegistry.cpp \
+	guis/LegacyRows.cpp \
+	guis/VolumeWatcher.cpp \
 	IFilterGUI.cpp \
 	guis/PreampFilterGUI.cpp \
-	guis/PreampFilterGUIFactory.cpp \
-	guis/CommentFilterGUIFactory.cpp \
 	guis/CommentFilterGUI.cpp \
 	FilterTable.cpp \
 	FilterTableParts/FilterTable.Clipboard.cpp \
@@ -106,7 +104,6 @@ SOURCES += main.cpp\
 	FilterTableRow.cpp \
 	FilterTemplate.cpp \
 	guis/DeviceFilterGUI.cpp \
-	guis/DeviceFilterGUIFactory.cpp \
 	../devices/DeviceAPOInfo.cpp \
 	../devices/DeviceAPOInfo.Change.cpp \
 	../devices/DeviceUninstallSweep.cpp \
@@ -127,15 +124,12 @@ SOURCES += main.cpp\
 	../filters/ReadDevice.cpp \
 	guis/ChannelFilterGUIDialog.cpp \
 	guis/ChannelFilterGUI.cpp \
-	guis/ChannelFilterGUIFactory.cpp \
 	guis/BiQuadFilterGUI.cpp \
 	guis/BiQuadWidthConversion.cpp \
 	../filters/BiQuad.cpp \
 	../filters/BiQuadCommand.cpp \
 	../filters/BiQuadFilter.cpp \
 	../filters/ReadBiQuad.cpp \
-	guis/BiQuadFilterGUIFactory.cpp \
-	guis/CopyFilterGUIFactory.cpp \
 	guis/CopyFilterGUI.cpp \
 	guis/CopyFilterGUIConnectionItem.cpp \
 	guis/CopyFilterGUIChannelItem.cpp \
@@ -164,14 +158,11 @@ SOURCES += main.cpp\
 	../audio/ChannelPairs.cpp \
 	../audio/ChannelLayout.cpp \
 	guis/DelayFilterGUI.cpp \
-	guis/DelayFilterGUIFactory.cpp \
 	guis/DitherFilterGUI.cpp \
-	guis/DitherFilterGUIFactory.cpp \
 	../filters/DelayCommand.cpp \
 	../filters/DelayFilter.cpp \
 	../filters/ReadDelay.cpp \
 	guis/IncludeFilterGUI.cpp \
-	guis/IncludeFilterGUIFactory.cpp \
 	dialogs/FileDialogs.cpp \
 	ColorScheme.cpp \
 	InterfacePreferences.cpp \
@@ -194,7 +185,6 @@ SOURCES += main.cpp\
 	widgets/ChannelGraphItem.cpp \
 	guis/ChannelFilterGUIScene.cpp \
 	guis/ChannelFilterGUIChannelItem.cpp \
-	guis/GraphicEQFilterGUIFactory.cpp \
 	guis/GraphicEQFilterGUI.cpp \
 	../filters/GraphicEQCommand.cpp \
 	../filters/GraphicEQFilter.cpp \
@@ -216,12 +206,8 @@ SOURCES += main.cpp\
 	guis/GraphicEQFilterGUIView.cpp \
 	widgets/FrequencyPlotScene.cpp \
 	widgets/CompactToolBar.cpp \
-	guis/ConvolutionFilterGUIFactory.cpp \
 	guis/ConvolutionFilterGUI.cpp \
-	guis/MultiConvolutionFilterGUIFactory.cpp \
 	guis/MultiConvolutionFilterGUI.cpp \
-	guis/SpatialFilterGUIFactory.cpp \
-	guis/SubwooferRoutingFilterGUIFactory.cpp \
 	widgets/DisableWheelFilter.cpp \
 	widgets/EscapableLineEdit.cpp \
 	MainWindow.cpp \
@@ -252,8 +238,6 @@ SOURCES += main.cpp\
 	diagnostics/SkinSwitchStorm.cpp \
 	ConfigFileCodec.cpp \
 	guis/StageFilterGUI.cpp \
-	guis/StageFilterGUIFactory.cpp \
-	guis/ExpressionFilterGUIFactory.cpp \
 	widgets/ResizeCorner.cpp \
 	analysis/AnalysisRequestFence.cpp \
 	analysis/AnalysisResponse.cpp \
@@ -349,7 +333,6 @@ SOURCES += main.cpp\
 	../vst/VST3Lifecycle.cpp \
 	../vst/VST3SpeakerMapping.cpp \
 	guis/VSTPluginFilterGUI.cpp \
-	guis/VSTPluginFilterGUIFactory.cpp \
 	guis/VSTPluginFilterGUIDialog.cpp \
 	../filters/VSTPluginCommand.cpp \
 	../filters/VSTChannelPlan.cpp \
@@ -367,7 +350,6 @@ SOURCES += main.cpp\
 	../vst/VST3Instance.State.cpp \
 	../diagnostics/performance/PerfProfile.cpp \
 	guis/LoudnessCorrectionFilterGUI.cpp \
-	guis/LoudnessCorrectionFilterGUIFactory.cpp \
 	../filters/loudnessCorrection/LoudnessCorrectionCommand.cpp \
 	../filters/loudnessCorrection/LoudnessCorrectionFilter.cpp \
 	../filters/loudnessCorrection/ReadLoudnessCorrection.cpp \
@@ -552,8 +534,8 @@ HEADERS  += \
 	../services/update/VelopackBootstrap.h \
 	../services/update/UpdateLeftovers.h \
 	../parser/LogicalOperators.h \
-	IFilterGUIFactory.h \
-	FilterGUIFactoryRegistry.h \
+	guis/LegacyRows.h \
+	guis/VolumeWatcher.h \
 	../services/settings/EditorSettings.h \
 	dialogs/FileDialogs.h \
 	ColorScheme.h \
@@ -579,8 +561,6 @@ HEADERS  += \
 	stable.h \
 	IFilterGUI.h \
 	guis/PreampFilterGUI.h \
-	guis/PreampFilterGUIFactory.h \
-	guis/CommentFilterGUIFactory.h \
 	guis/CommentFilterGUI.h \
 	FilterTable.h \
 	../filters/PreampCommand.h \
@@ -607,7 +587,6 @@ HEADERS  += \
 	FilterTableRow.h \
 	FilterTemplate.h \
 	guis/DeviceFilterGUI.h \
-	guis/DeviceFilterGUIFactory.h \
 	../devices/ApoRuntimeFacts.h \
 	../devices/HostAutoStart.h \
 	../devices/ResidentHostLauncher.h \
@@ -626,14 +605,11 @@ HEADERS  += \
 	../filters/DeviceCommand.h \
 	guis/ChannelFilterGUIDialog.h \
 	guis/ChannelFilterGUI.h \
-	guis/ChannelFilterGUIFactory.h \
 	guis/BiQuadFilterGUI.h \
 	guis/BiQuadWidthConversion.h \
 	../filters/BiQuad.h \
 	../filters/BiQuadCommand.h \
 	../filters/BiQuadFilter.h \
-	guis/BiQuadFilterGUIFactory.h \
-	guis/CopyFilterGUIFactory.h \
 	guis/CopyFilterGUI.h \
 	guis/CopyFilterGUIConnectionItem.h \
 	guis/CopyFilterGUIChannelItem.h \
@@ -663,19 +639,15 @@ HEADERS  += \
 	../audio/SampleFormat.h \
 	../audio/SilenceLevel.h \
 	guis/DelayFilterGUI.h \
-	guis/DelayFilterGUIFactory.h \
 	guis/DitherFilterGUI.h \
-	guis/DitherFilterGUIFactory.h \
 	../filters/DelayCommand.h \
 	../filters/DelayFilter.h \
 	guis/IncludeFilterGUI.h \
-	guis/IncludeFilterGUIFactory.h \
 	widgets/ResizingLineEdit.h \
 	widgets/ChannelGraphScene.h \
 	widgets/ChannelGraphItem.h \
 	guis/ChannelFilterGUIScene.h \
 	guis/ChannelFilterGUIChannelItem.h \
-	guis/GraphicEQFilterGUIFactory.h \
 	guis/GraphicEQFilterGUI.h \
 	../filters/GraphicEQCommand.h \
 	../filters/GraphicEQFilter.h \
@@ -698,12 +670,8 @@ HEADERS  += \
 	guis/GraphicEQFilterGUIView.h \
 	widgets/FrequencyPlotScene.h \
 	widgets/CompactToolBar.h \
-	guis/ConvolutionFilterGUIFactory.h \
 	guis/ConvolutionFilterGUI.h \
-	guis/MultiConvolutionFilterGUIFactory.h \
 	guis/MultiConvolutionFilterGUI.h \
-	guis/SpatialFilterGUIFactory.h \
-	guis/SubwooferRoutingFilterGUIFactory.h \
 	analysis/AnalysisWorkerRecovery.h \
 	widgets/DisableWheelFilter.h \
 	widgets/EscapableLineEdit.h \
@@ -726,8 +694,6 @@ HEADERS  += \
 	MainWindowParts/OpenDocument.h \
 	ConfigFileCodec.h \
 	guis/StageFilterGUI.h \
-	guis/StageFilterGUIFactory.h \
-	guis/ExpressionFilterGUIFactory.h \
 	widgets/ResizeCorner.h \
 	analysis/AnalysisMetric.h \
 	analysis/AnalysisRequestFence.h \
@@ -805,7 +771,6 @@ HEADERS  += \
 	../vst/VSTPluginLibrary.h \
 	../vst/PluginResidency.h \
 	guis/VSTPluginFilterGUI.h \
-	guis/VSTPluginFilterGUIFactory.h \
 	guis/VSTPluginFilterGUIDialog.h \
 	../filters/VSTPluginCommand.h \
 	../filters/VSTChannelPlan.h \
@@ -825,7 +790,6 @@ HEADERS  += \
 	../vst/VST3Lifecycle.h \
 	../vst/VST3SpeakerMapping.h \
 	guis/LoudnessCorrectionFilterGUI.h \
-	guis/LoudnessCorrectionFilterGUIFactory.h \
 	../filters/loudnessCorrection/LoudnessCorrectionCommand.h \
 	../filters/loudnessCorrection/LoudnessCorrectionFilter.h \
 	../filters/loudnessCorrection/VolumeController.h \

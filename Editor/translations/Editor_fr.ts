@@ -164,7 +164,7 @@
     </message>
 </context>
 <context>
-    <name>BiQuadFilterGUIFactory</name>
+    <name>BiQuadFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="245"/>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="248"/>
@@ -359,7 +359,7 @@
     </message>
 </context>
 <context>
-    <name>ChannelFilterGUIFactory</name>
+    <name>ChannelFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="346"/>
         <source>Channel (Select channels)</source>
@@ -397,7 +397,7 @@
     </message>
 </context>
 <context>
-    <name>CommentFilterGUIFactory</name>
+    <name>CommentFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="219"/>
         <source>Comment</source>
@@ -586,7 +586,7 @@ Sélectionnez un autre fichier ou modifiez la configuration du périphérique.</
     </message>
 </context>
 <context>
-    <name>ConvolutionFilterGUIFactory</name>
+    <name>ConvolutionFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="290"/>
         <source>Convolution (Convolution with impulse response)</source>
@@ -622,7 +622,7 @@ Sélectionnez un autre fichier ou modifiez la configuration du périphérique.</
     </message>
 </context>
 <context>
-    <name>CopyFilterGUIFactory</name>
+    <name>CopyFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="233"/>
         <source>Copy (Copy between channels)</source>
@@ -765,7 +765,7 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
     </message>
 </context>
 <context>
-    <name>DelayFilterGUIFactory</name>
+    <name>DelayFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="273"/>
         <source>Delay</source>
@@ -956,7 +956,7 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
     </message>
 </context>
 <context>
-    <name>DeviceFilterGUIFactory</name>
+    <name>DeviceFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="343"/>
         <source>Device (Select device)</source>
@@ -1283,7 +1283,7 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
     </message>
 </context>
 <context>
-    <name>ExpressionFilterGUIFactory</name>
+    <name>ExpressionFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="342"/>
         <source>Control</source>
@@ -2344,7 +2344,7 @@ Supprimer un terme (d&apos;addition)</translatorcomment>
     </message>
 </context>
 <context>
-    <name>GraphicEQFilterGUIFactory</name>
+    <name>GraphicEQFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="280"/>
         <source>15-band graphic equalizer</source>
@@ -2588,7 +2588,7 @@ Modifiez les autorisations du fichier ou copiez le fichier dans le répertoire d
     </message>
 </context>
 <context>
-    <name>IncludeFilterGUIFactory</name>
+    <name>IncludeFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="221"/>
         <source>Include (Include configuration file)</source>
@@ -2729,7 +2729,7 @@ Alexander Walch</translation>
     </message>
 </context>
 <context>
-    <name>LoudnessCorrectionFilterGUIFactory</name>
+    <name>LoudnessCorrectionFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="296"/>
         <source>Loudness correction</source>
@@ -4019,7 +4019,7 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
     </message>
 </context>
 <context>
-    <name>MultiConvolutionFilterGUIFactory</name>
+    <name>MultiConvolutionFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="293"/>
         <source>MultiConvolution (BRIR / multi-input synthesis convolution)</source>
@@ -4143,7 +4143,7 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
     </message>
 </context>
 <context>
-    <name>PreampFilterGUIFactory</name>
+    <name>PreampFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="224"/>
         <source>Preamp (Preamplification)</source>
@@ -4439,7 +4439,7 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
     </message>
 </context>
 <context>
-    <name>SpatialFilterGUIFactory</name>
+    <name>SpatialFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="276"/>
         <source>Hilbert transform</source>
@@ -4637,7 +4637,7 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
     </message>
 </context>
 <context>
-    <name>StageFilterGUIFactory</name>
+    <name>StageFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="354"/>
         <source>Stage (Select processing stage)</source>
@@ -4968,7 +4968,7 @@ Voulez-vous exécuter l’application Device Selector (Sélecteur de périphéri
     </message>
 </context>
 <context>
-    <name>SubwooferRoutingFilterGUIFactory</name>
+    <name>SubwooferRoutingFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="332"/>
         <source>Subwoofer routing (crossover + LFE routing)</source>
@@ -5367,7 +5367,7 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
     </message>
 </context>
 <context>
-    <name>VSTPluginFilterGUIFactory</name>
+    <name>VSTPluginFilterTemplate</name>
     <message>
         <location filename="../widgets/FilterCommandCatalog.cpp" line="328"/>
         <source>VST plugin</source>

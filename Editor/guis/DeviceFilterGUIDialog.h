@@ -24,7 +24,6 @@
 #include <QDialog>
 
 #include "DeviceFilterGUI.h"
-#include "DeviceFilterGUIFactory.h"
 
 namespace Ui {
 class DeviceFilterGUIDialog;
@@ -35,7 +34,7 @@ class DeviceFilterGUIDialog : public QDialog
 	Q_OBJECT
 
 public:
-	explicit DeviceFilterGUIDialog(DeviceFilterGUI* gui, const DeviceFilterGUIFactory* factory, const QString& pattern);
+	explicit DeviceFilterGUIDialog(DeviceFilterGUI* gui, const QList<std::shared_ptr<AbstractAPOInfo>>& devices, const QString& pattern);
 	~DeviceFilterGUIDialog();
 
 	QString getPattern();
