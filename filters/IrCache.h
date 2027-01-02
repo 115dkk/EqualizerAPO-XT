@@ -39,6 +39,8 @@ struct IrCacheEntry
 	IrConversionKind conversion = IrConversionKind::None;
 	unsigned addedDelayFrames = 0;
 	int sourceSampleRate = 0;
+
+	std::wstring convertTo(double sampleRate, const JudgedPath& file);
 };
 
 // Checks dimensions declared by an impulse-response header without allocating

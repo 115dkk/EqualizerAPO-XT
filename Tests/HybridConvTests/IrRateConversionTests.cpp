@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "dsp/IrRateConversion.h"
+#include "filters/IrCache.h"
 #include "../TestHarness.h"
 
 namespace
@@ -60,6 +61,18 @@ namespace
 		harness.expect(converted.frames == 4 && converted.channels.size() == 1, "147/2560 converts a 768 kHz impulse");
 		harness.require(!irRateConversionSupported(4800012, 44100), "reject 525/57143 before building a kernel");
 		harness.expect(convertIrRate(input, 64, 4800012, 44100).channels.empty(), "unsupported downsampling produces no samples");
+	}
+
+	TEST_CASE(IrRateConversionTests, failedCacheConversionKeepsTheExceptionText)
+	{
+		IrCacheEntry entry;
+		entry.sourceSampleRate = 44100;
+		entry.channels = 1;
+		entry.frames = 2;
+		entry.buffers = {{1.0}};
+		const auto problem = entry.convertTo(48000, JudgedPath{});
+		harness.expect(problem.find(L"IR channel is shorter than declared") != std::wstring::npos,
+			"the cache reports why rate conversion failed");
 	}
 
 	TEST_CASE(IrRateConversionTests, onlyDifferingWholeRatesWithAtMost4096PhasesConvert)

@@ -254,7 +254,8 @@ TEST_CASE(ConfigCheckerTests, testDeviceAndStage)
 	clean(checkConfiguration(request));
 	request.deviceStrings = []() -> std::vector<std::wstring> { throw std::runtime_error("failed enumeration"); };
 	const auto failed = checkConfiguration(request);
-	harness.expectTrue(!failed.readProblem.empty() && failed.findings.empty(), "unexpected exceptions are reported without partial results");
+	harness.expectTrue(failed.readProblem.find(L"failed enumeration") != std::wstring::npos && failed.findings.empty(),
+		"the exception message is reported without partial results");
 }
 
 TEST_CASE(ConfigCheckerTests, testLegacyPlugin)

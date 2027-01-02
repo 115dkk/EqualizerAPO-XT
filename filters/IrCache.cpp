@@ -46,7 +46,7 @@ namespace
 {
 	constexpr unsigned kMaxIrChannels = 1024;
 	// libHybridConv accepts an int impulse length and has no smaller practical
-	// bound. Cap the decoded working set at the audit's fallback of 2^28 samples
+	// bound. Cap the decoded working set at 2^28 samples
 	// before IrCache makes its interleaved and channel-major copies.
 	constexpr uint64_t kMaxIrSamples = uint64_t{1} << 28;
 	constexpr size_t kIrReadChunkSamples = 1u << 18;
@@ -298,6 +298,39 @@ std::wstring validateIrSize(const JudgedPath& judged)
 	return L"";
 }
 
+std::wstring IrCacheEntry::convertTo(double sampleRate, const JudgedPath& file)
+{
+	if (!channels)
+		return L"Impulse response has no channels: " + file.path();
+	try
+	{
+		auto converted = convertIrRate(buffers, frames, sourceSampleRate, sampleRate,
+			static_cast<unsigned>(kMaxIrSamples / channels));
+		conversion = converted.verdict.kind;
+		addedDelayFrames = converted.verdict.addedDelayFrames;
+		frames = converted.frames;
+		buffers = std::move(converted.channels);
+		return {};
+	}
+	catch (const IrConversionTooLong& error)
+	{
+		if (error.frames > INT_MAX)
+		{
+			return L"Impulse response has no usable audio (frames="
+				+ std::to_wstring(error.frames) + L", channels="
+				+ std::to_wstring(channels) + L"); ignoring " + file.path();
+		}
+		const sf_count_t bytes = platform::fileSize(file.leaf());
+		return sampleLimitProblem(file.path(), error.frames * channels,
+			bytes > 0 ? static_cast<uint64_t>(bytes) : 0);
+	}
+	catch (const std::exception& error)
+	{
+		return L"Could not convert the sample rate of impulse response file " + file.path()
+			+ L": " + text::fromUtf8(error.what());
+	}
+}
+
 std::shared_ptr<const IrCacheEntry> loadIrCached(
 	const JudgedPath& judged, double sampleRate, bool ignoreTrailingSilence,
 	std::wstring* failureReason)
@@ -421,32 +454,8 @@ std::shared_ptr<const IrCacheEntry> loadIrCached(
 
 	if (convert)
 	{
-		try
-		{
-			auto converted = convertIrRate(entry->buffers, frames, info.samplerate, sampleRate,
-				static_cast<unsigned>(kMaxIrSamples / channels));
-			entry->conversion = converted.verdict.kind;
-			entry->addedDelayFrames = converted.verdict.addedDelayFrames;
-			entry->frames = converted.frames;
-			entry->buffers = std::move(converted.channels);
-		}
-		catch (const IrConversionTooLong& error)
-		{
-			if (error.frames > INT_MAX)
-			{
-				return rejectIr(L"Impulse response has no usable audio (frames="
-					+ std::to_wstring(error.frames) + L", channels="
-					+ std::to_wstring(channels) + L"); ignoring " + filename, failureReason);
-			}
-			const sf_count_t bytes = platform::fileSize(file);
-			return rejectIr(sampleLimitProblem(filename, error.frames * channels,
-				bytes > 0 ? static_cast<uint64_t>(bytes) : 0), failureReason);
-		}
-		catch (const std::exception&)
-		{
-			return rejectIr(L"Could not convert the sample rate of impulse response file "
-				+ filename, failureReason);
-		}
+		if (const auto problem = entry->convertTo(sampleRate, judged); !problem.empty())
+			return rejectIr(problem, failureReason);
 
 		if (entry->conversion == IrConversionKind::Padded)
 		{

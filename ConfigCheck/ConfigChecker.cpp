@@ -8,6 +8,7 @@
 #include "ReadBack.h"
 
 #include <algorithm>
+#include <exception>
 #include <cwctype>
 #include <filesystem>
 #include <iterator>
@@ -1107,6 +1108,12 @@ CheckReport checkConfiguration(const CheckRequest& request)
 	try
 	{
 		return check(request);
+	}
+	catch (const std::exception& error)
+	{
+		CheckReport report;
+		report.readProblem = L"The engine could not finish reading the configuration: " + text::fromUtf8(error.what());
+		return report;
 	}
 	catch (...)
 	{
