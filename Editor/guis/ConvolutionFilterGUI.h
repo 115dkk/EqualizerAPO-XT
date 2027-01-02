@@ -22,6 +22,7 @@
 #include <memory>
 
 #include "Editor/IFilterGUI.h"
+#include "Editor/widgets/cards/ReferenceProbeRequests.h"
 
 namespace Ui {
 class ConvolutionFilterGUI;
@@ -43,9 +44,21 @@ private slots:
 	void on_pathLineEdit_editingFinished();
 
 private:
+	struct FileState
+	{
+		bool exists = false;
+		bool readable = true;
+		bool supported = false;
+		int sampleRate = 0;
+		qint64 frames = 0;
+	};
+
+	QString impulseResponsePath() const;
 	void updateFileInfo();
+	void showFileInfo();
 
 	std::unique_ptr<Ui::ConvolutionFilterGUI> ui;
 	QString configPath;
 	unsigned deviceSampleRate;
+	FileAnswer<FileState> fileState;
 };

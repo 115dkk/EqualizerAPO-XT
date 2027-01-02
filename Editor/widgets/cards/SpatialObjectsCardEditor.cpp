@@ -43,6 +43,7 @@ SpatialObjectsCardEditor::SpatialObjectsCardEditor(FilterTable* table, const QSt
 	: IFilterGUI(parent)
 {
 	setObjectName(QStringLiteral("SpatialObjectsCardEditor"));
+	setProperty("cardRole", QStringLiteral("root"));
 	setAttribute(Qt::WA_StyledBackground, true);
 
 	model.load(parameters);
@@ -150,6 +151,7 @@ SpatialObjectsCardEditor::SpatialObjectsCardEditor(FilterTable* table, const QSt
 	grid->addWidget(status, rows.takeRow(), 0, 1, phone ? 1 : 2);
 
 	validation = makeCardValidationMessage(this);
+	rowBody.validationMessage = validation;
 	grid->addWidget(validation, rows.takeRow(), 0, 1, phone ? 1 : 2);
 
 	const int gridRow = rows.nextRow();

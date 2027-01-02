@@ -31,12 +31,13 @@ constexpr LogKnobScale QScale{0.3333, 33.3333};
 QWidget* buildKnobBlock(QWidget* parent, AudioKnob*& knob, const QString& knobObjectName,
 	QWidget* caption, EditableValue* value)
 {
-	// Named, because an unnamed QWidget is matched by whatever generic rule a
-	// sheet carries and comes out as an opaque rectangle behind the chrome -
-	// the speckling this card was reported for. Every container in a card body
-	// has to be a name the skin sheets know and set transparent.
+	// The role, because a QWidget without one is matched by whatever generic
+	// rule a sheet carries and comes out as an opaque rectangle behind the
+	// chrome - the speckling this card was reported for. Every container in a
+	// card body has to carry it; the skin sheets set the role transparent.
 	QWidget* block = new QWidget(parent);
 	block->setObjectName(QStringLiteral("AllPassCardParamBlock"));
+	block->setProperty("cardRole", QStringLiteral("block"));
 	QHBoxLayout* layout = new QHBoxLayout(block);
 	layout->setContentsMargins(0, 0, 0, 0);
 	layout->setSpacing(14);
@@ -50,6 +51,7 @@ QWidget* buildKnobBlock(QWidget* parent, AudioKnob*& knob, const QString& knobOb
 
 	QWidget* valueBlock = new QWidget(block);
 	valueBlock->setObjectName(QStringLiteral("AllPassCardValueBlock"));
+	valueBlock->setProperty("cardRole", QStringLiteral("block"));
 	QVBoxLayout* valueLayout = new QVBoxLayout(valueBlock);
 	valueLayout->setContentsMargins(0, 0, 0, 0);
 	valueLayout->setSpacing(6);
@@ -67,6 +69,7 @@ AllPassCardEditor::AllPassCardEditor(const BiQuadCommand& command, const QString
 	: IFilterGUI(parent), originalCommand(commandName)
 {
 	setObjectName(QStringLiteral("AllPassCardEditor"));
+	setProperty("cardRole", QStringLiteral("root"));
 	setAttribute(Qt::WA_StyledBackground, true);
 
 	QVBoxLayout* mainLayout = new QVBoxLayout(this);
@@ -86,6 +89,7 @@ AllPassCardEditor::AllPassCardEditor(const BiQuadCommand& command, const QString
 
 	QLabel* frequencyCaption = new QLabel(tr("Center frequency"), this);
 	frequencyCaption->setObjectName(QStringLiteral("AllPassCardCaption"));
+	frequencyCaption->setProperty("cardRole", QStringLiteral("valueCaption"));
 	frequencyValue = new EditableValue(this);
 	frequencyValue->setObjectName(QStringLiteral("AllPassCardFrequencyValue"));
 	frequencyValue->setUnit(QStringLiteral("Hz"));
@@ -130,10 +134,12 @@ AllPassCardEditor::AllPassCardEditor(const BiQuadCommand& command, const QString
 		const QString& caption, const QStringList& labels, SegmentedControl*& out) {
 		QWidget* block = new QWidget(this);
 		block->setObjectName(blockName);
+		block->setProperty("cardRole", QStringLiteral("block"));
 		QVBoxLayout* layout = new QVBoxLayout(block);
 		layout->setContentsMargins(0, 0, 0, 0);
 		QLabel* label = new QLabel(caption, block);
 		label->setObjectName(QStringLiteral("AllPassCardCaption"));
+		label->setProperty("cardRole", QStringLiteral("valueCaption"));
 		// Centred over the control it names. Left-aligned captions over compact
 		// controls leave a ragged left edge across the row, which is what the
 		// old footer was reported for; the knob blocks keep their left-aligned

@@ -23,10 +23,12 @@ const QList<CommandEntry>& commands()
 	static const QList<CommandEntry> entries = {
 		{ "#", "comment", "#", "#94a3b8", "comment-bubble", false, false,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Comment"),
-		  QT_TRANSLATE_NOOP("FilterPickerView", "A note EqualizerAPO skips while processing") },
+		  QT_TRANSLATE_NOOP("FilterPickerView", "A note EqualizerAPO skips while processing"),
+		  "# Living room preset - tuned by ear" },
 		{ "Preamp", "preamp", "PRE", "#f59e0b", "preamp-gain", false, true,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Preamp"),
-		  QT_TRANSLATE_NOOP("FilterPickerView", "Applies overall gain before the other filters") },
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Applies overall gain before the other filters"),
+		  "Preamp: -6 dB" },
 		// Dither changes no routing and is not a channel-selection target: the
 		// engine applies it on every output channel, after every other filter,
 		// wherever the line stands. The neutral is Include's (no new colours).
@@ -38,10 +40,12 @@ const QList<CommandEntry>& commands()
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Delays the signal by a time or distance") },
 		{ "Hilbert", "hilbert", "H90", "#6366f1", "eq-allpass", false, false,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Hilbert transform"),
-		  QT_TRANSLATE_NOOP("FilterPickerView", "Shifts phase by 90 degrees per channel, as in crossfeed synthesis") },
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Shifts phase by 90 degrees per channel, as in crossfeed synthesis"),
+		  "Hilbert: Shift=SL,SR Align=L,R Direction=-90" },
 		{ "Velvet", "velvet", "VEL", "#d946ef", "effect-velvet", false, true,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Velvet decorrelator"),
-		  QT_TRANSLATE_NOOP("FilterPickerView", "Decorrelates channels with sparse velvet noise for a wider image") },
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Decorrelates channels with sparse velvet noise for a wider image"),
+		  "Velvet: Mode=Dynamic Amount=85% Length=27.5625ms Density=1088.435/s Evolution=5s Transition=250ms Decay=-60dB Variation=2050083136" },
 		// The five tone and stereo effects of issue #674, one command each. They
 		// share Include's neutral (no new colours).
 		{ "Contour", "contour", "CTR", "#64748b", "effect-contour", false, true,
@@ -67,22 +71,29 @@ const QList<CommandEntry>& commands()
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Keeps peaks from going over a level you set") },
 		{ "Filter", "biquad", "BQUAD", "#22c55e", "eq-peaking", false, true,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Biquad"),
-		  nullptr },
+		  nullptr,
+		  "Filter 1: ON PK Fc 1000 Hz Gain 6 dB Q 0.71" },
 		{ "GraphicEQ", "graphiceq", "GEQ", "#8b5cf6", "graphic-eq", false, true,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Graphic EQ"),
-		  QT_TRANSLATE_NOOP("FilterPickerView", "Sets a gain for each graphic-EQ band") },
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Sets a gain for each graphic-EQ band"),
+		  "GraphicEQ: 25 -4.5; 100 -2; 1000 0; 8000 3.5; 16000 1" },
 		{ "Copy", "copy", "CPY", "#06b6d4", "route-channels", true, false,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Copy"),
-		  QT_TRANSLATE_NOOP("FilterPickerView", "Mixes and routes the signal between channels") },
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Mixes and routes the signal between channels"),
+		  "Copy: VC=0.5*L+0.5*R R=L" },
 		{ "Channel", "channel", "CH", "#3b82f6", "channel-select", true, false,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Channel"),
-		  QT_TRANSLATE_NOOP("FilterPickerView", "Selects which channels the following filters affect") },
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Selects which channels the following filters affect"),
+		  "Channel: L R" },
 		{ "NewChannel", "newchannel", "VCH", "#06b6d4", "channel-add", true, false,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "New channel"),
-		  QT_TRANSLATE_NOOP("FilterPickerView", "Creates silent virtual channels and adds them to the selection") },
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Creates silent virtual channels and adds them to the selection"),
+		  "NewChannel: VC VRL VRR" },
 		{ "Send", "send", "SEND", "#06b6d4", "send-endpoint", true, false,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Send"),
-		  QT_TRANSLATE_NOOP("FilterPickerView", "Hands channels to the equalizer of another playback endpoint") },
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Hands channels to the equalizer of another playback endpoint"),
+		  // The endpoint the gallery's synthetic devices receive on.
+		  "Send: {0d6a0000-0000-4000-8000-000000000002} L=L+0.5*R R=R Latency=20" },
 		{ "Include", "include", "INC", "#64748b", "file-include", true, true,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Include"),
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Loads another configuration file here") },
@@ -100,7 +111,8 @@ const QList<CommandEntry>& commands()
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Limits the following filters to one device") },
 		{ "Stage", "stage", "STG", "#f97316", "stage-chain", false, false,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Stage"),
-		  QT_TRANSLATE_NOOP("FilterPickerView", "Chooses the processing stage for the following filters") },
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Chooses the processing stage for the following filters"),
+		  "Stage: pre-mix post-mix" },
 		{ "LoudnessCorrection", "loudness", "LOUD", "#eab308", "loudness", false, true,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Loudness"),
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Compensates hearing at low listening levels") },
@@ -114,10 +126,12 @@ const QList<CommandEntry>& commands()
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Renders the spatial sound of games and apps to your own speaker layout") },
 		{ "If", "if", "IF", "#f43f5e", "logic-if", false, false,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "If"),
-		  QT_TRANSLATE_NOOP("FilterPickerView", "Applies the following filters only when a condition holds") },
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Applies the following filters only when a condition holds"),
+		  "If: inputChannelCount == 2" },
 		{ "ElseIf", "if", "ELIF", "#f43f5e", "logic-if", false, false,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Else if"),
-		  QT_TRANSLATE_NOOP("FilterPickerView", "Tries another condition when the previous one failed") },
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Tries another condition when the previous one failed"),
+		  "ElseIf: inputChannelCount == 6" },
 		{ "Else", "if", "ELSE", "#f43f5e", "logic-if", false, false,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Else"),
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Runs when none of the conditions above matched") },
@@ -126,7 +140,8 @@ const QList<CommandEntry>& commands()
 		  QT_TRANSLATE_NOOP("FilterPickerView", "Closes the conditional block") },
 		{ "Eval", "eval", "EVAL", "#0ea5e9", "logic-eval", false, false,
 		  QT_TRANSLATE_NOOP("FilterCardModel", "Eval"),
-		  QT_TRANSLATE_NOOP("FilterPickerView", "Computes a variable from an expression") }
+		  QT_TRANSLATE_NOOP("FilterPickerView", "Computes a variable from an expression"),
+		  "Eval: bass = 3" }
 	};
 	return entries;
 }
@@ -353,6 +368,23 @@ const QList<TemplateEntry>& pickerTemplates()
 		  QT_TRANSLATE_NOOP("ExpressionFilterTemplate", "Branching"), "ExpressionFilterTemplate" }
 	};
 	return entries;
+}
+
+QString insertedLine(const QString& keyword)
+{
+	const QString start = keyword == QLatin1String("#") ? keyword : keyword + QLatin1Char(':');
+	for (const TemplateEntry& entry : pickerTemplates())
+		if (entry.kind == TemplateKind::Literal && QLatin1String(entry.line).startsWith(start))
+			return QLatin1String(entry.line);
+	return QString();
+}
+
+QString sceneLine(const QString& keyword)
+{
+	const CommandEntry* entry = entryForKeyword(keyword);
+	if (entry == nullptr)
+		return QString();
+	return entry->sceneLine != nullptr ? QString(QLatin1String(entry->sceneLine)) : insertedLine(keyword);
 }
 
 QString iconResource(const char* baseName)

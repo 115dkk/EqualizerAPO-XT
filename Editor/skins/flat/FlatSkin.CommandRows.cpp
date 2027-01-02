@@ -228,11 +228,10 @@ void FlatSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, QWid
 	// message but Send's says why the line does nothing (the engine refuses
 	// it, or Windows keeps the spatial sound to itself). Send's line works,
 	// and its message asks for a look.
-	if (!info.legacyRow && card != nullptr && body != nullptr)
+	if (!info.legacyRow && card != nullptr && info.editor.validationMessage != nullptr)
 	{
 		const QColor lamp(info.kind() == FilterCardKind::Send ? tokens.warning : tokens.danger);
-		for (QLabel* message : body->findChildren<QLabel*>(QStringLiteral("CardValidationMessage")))
-			new FlatMessageLamp(message, lamp);
+		new FlatMessageLamp(info.editor.validationMessage, lamp);
 	}
 
 	if (info.legacyRow
@@ -243,11 +242,12 @@ void FlatSkin::prepareCommandRow(const CommandRowInfo& info, QWidget* card, QWid
 	// as a body-typeface sentence ("If device is Speakers", "Otherwise",
 	// "Set x to 5").
 	// The rewrite is queued because the row constructor
-	// calls rebuildSummary() right after this hook, which would restore
-	// the as-written summary immediately; the queued call lands once the
-	// row has settled (the gallery's processEvents() delivers it too).
-	// Known limit: a later rebuildSummary() on the same widgets
-	// restores the as-written text until the row is rebuilt.
+	// writes the as-written summary right after this hook; the queued call
+	// lands once the row has settled (the gallery's processEvents()
+	// delivers it too).
+	// Known limit: a row whose scope changes in place
+	// (FilterCardRow::updateRowPosition) shows the as-written text again
+	// until it is rebuilt.
 	// In a row the summary is a cell of the frame, not of the header.
 	const QWidget* summaryHost = info.inlineRow ? card : header;
 	if (summaryHost != nullptr && info.kind() != FilterCardKind::Text && !info.dynamicLine)

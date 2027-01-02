@@ -329,8 +329,9 @@ role: the untranslated token and the translated caption. The neutral
 default returns the caption as translated. Hardware Rack, Signal Matrix and
 Precision Minimal return the token; Studio Glass returns the caption in
 capitals, as its bus strip prints its role; Stock Flat keeps the default.
-The label's look stays the sheet's: `QLabel#DitherFieldCaption` sits in the
-same rule as `QLabel#SendFieldCaption` in all ten sheets.
+The label's look stays the sheet's: every such caption has the role
+`fieldCaption`, and each of the ten sheets has one rule for it
+(`QLabel[cardRole="fieldCaption"]`).
 
 ## VST channel-fill hooks
 
@@ -539,10 +540,10 @@ toggle by click). The MultiConvolution card
 (`Editor/widgets/cards/MultiConvolutionCardEditor`) hosts the view under its
 reference card with a `Channel mapping` section head
 (`Editor/widgets/routing/RoutingSectionHead`): the card header's fold button,
-the caption (`#MultiConvolutionMappingCaption` in every skin's QSS) and a `+`
+the caption (a `fieldCaption`, see [CodeRules.md](CodeRules.md)) and a `+`
 entry that adds output channels (a new name becomes a virtual channel, like
-Copy). The Send card puts the same head over its routing view, with
-`#SendFieldCaption` as the caption. Folded, the head hides the view and the
+Copy). The Send card puts the same head over its routing view.
+Folded, the head hides the view and the
 `+` and prints the routing as the line writes it (`#RoutingSectionSummary`,
 the one thing a skin's sheet adds for this head); the rules are in
 [skins/README.md](skins/README.md). Data

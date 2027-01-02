@@ -364,6 +364,7 @@ SOURCES += main.cpp\
 	gallery/GalleryKnobSpecimen.cpp \
 	gallery/GalleryOutlineCheck.cpp \
 	gallery/GalleryProbes.cpp \
+	gallery/GalleryRows.cpp \
 	gallery/GallerySelfTests.cpp \
 	gallery/GallerySkinShots.cpp \
 	gallery/GalleryStallWatch.cpp \
@@ -390,6 +391,7 @@ SOURCES += main.cpp\
 	widgets/cards/ChannelSelectionModel.cpp \
 	widgets/cards/ConvolutionFileInfo.cpp \
 	widgets/cards/ConvolutionCardEditor.cpp \
+	widgets/cards/ConvolutionReadout.cpp \
 	widgets/cards/SubwooferRoutingCardEditor.cpp \
 	widgets/subwooferrouting/SubwooferRoutingDefaults.cpp \
 	widgets/subwooferrouting/SubwooferRoutingEditorDialog.cpp \
@@ -808,6 +810,7 @@ HEADERS  += \
 	EditorGateArguments.h \
 	SkinGallery.h \
 	gallery/GalleryOutlineCheck.h \
+	gallery/GalleryRows.h \
 	gallery/GalleryStallWatch.h \
 	gallery/GallerySupport.h \
 	gallery/GalleryTabCheck.h \

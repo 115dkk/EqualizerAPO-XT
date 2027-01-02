@@ -4,78 +4,30 @@
 	SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#include "Editor/audio/SndfilePath.h"
 #include "ConvolutionCardEditor.h"
 
-#include <memory>
-
-#include <QDir>
-#include <QFileDialog>
-#include <QFileInfo>
 #include <QHBoxLayout>
-#include <QMessageBox>
-#include <QToolButton>
 
-#define WIN32_LEAN_AND_MEAN
-#include <QtGlobal>
-#ifdef Q_OS_WIN
-#include <windows.h>
-#endif
-
-#include "devices/AbstractAPOInfo.h"
 #include "Editor/FilterTable.h"
 #include "Editor/SkinManager.h"
 #include "Editor/skins/ISkin.h"
-#include "platform/qt/TintedIcon.h"
-#include "ConvolutionFileInfo.h"
-#include "ReferenceCardView.h"
 #include "FileReferenceController.h"
 #include "filters/ConvolutionCommand.h"
-#include "services/registry/IRegistry.h"
-#include "ConvolutionReadout.h"
 
 ConvolutionCardEditor::ConvolutionCardEditor(FilterTable* filterTable, const QString& path, QWidget* parent)
-	: IFilterGUI(parent), filterTable(filterTable),
-	  reference(new FileReferenceController(ReferenceCardKind::Convolution, path, this))
+	: IFilterGUI(parent)
 {
 	setObjectName(QStringLiteral("ConvolutionCardEditor"));
+	setProperty("cardRole", QStringLiteral("root"));
 	setAttribute(Qt::WA_StyledBackground, true);
-	reference->attach(filterTable != nullptr
-			? std::function<QString()>([filterTable]() { return filterTable->getConfigPath(); })
-			: std::function<QString()>(),
-		[this]() {
-			updateFileInfo();
-			emit updateModel();
-		});
+	buildConvolutionReadout(impulse, this, filterTable, ReferenceCardKind::Convolution, path,
+		[this]() { updateConvolutionReadout(impulse); });
+	rowBody.reference = impulse.view;
 
 	QHBoxLayout* layout = new QHBoxLayout(this);
 	layout->setContentsMargins(0, 0, 0, 0);
 	layout->setSpacing(0);
-
-	view = SkinManager::instance()->createReferenceCardView(ReferenceCardKind::Convolution, this);
-	rowBody.reference = view;
-	connect(view, &ReferenceCardView::pathCommitted, this, &ConvolutionCardEditor::pathCommitted);
-	layout->addWidget(view);
-
-	const SkinTokens& tokens = SkinManager::instance()->tokens();
-	const QColor actionColor(tokens.text);
-
-	chooseButton = new QToolButton(view);
-	chooseButton->setObjectName(QStringLiteral("FilterCardIconButton"));
-	chooseButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/folder-open.svg"), actionColor, 18));
-	connect(chooseButton, &QToolButton::clicked, this, &ConvolutionCardEditor::chooseFile);
-	view->addActionButton(ReferenceCardView::ActionRole::Browse, chooseButton);
-
-	importButton = new QToolButton(view);
-	importButton->setObjectName(QStringLiteral("FilterCardIconButton"));
-	importButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/import.svg"), actionColor, 18));
-	importButton->setToolTip(tr("Copy this file into the config directory"));
-	importButton->setVisible(false);
-	connect(importButton, &QToolButton::clicked, this, &ConvolutionCardEditor::importToConfig);
-	view->addActionButton(ReferenceCardView::ActionRole::Import, importButton);
-
-	// No in-body path pencil: it duplicated the header's raw-line editor and
-	// read as "edit this file". Browse is the path affordance here.
+	layout->addWidget(impulse.view);
 
 	// Let the active skin decorate this convolution body (the row is recreated on
 	// skin switches, so construction is the only moment needed).
@@ -84,7 +36,7 @@ ConvolutionCardEditor::ConvolutionCardEditor(FilterTable* filterTable, const QSt
 	rowInfo.command = QStringLiteral("convolution");
 	SkinManager::instance()->prepareCommandRow(rowInfo, nullptr, nullptr, this);
 
-	updateFileInfo();
+	updateConvolutionReadout(impulse);
 }
 
 void ConvolutionCardEditor::store(QString& command, QString& parameters)
@@ -92,40 +44,8 @@ void ConvolutionCardEditor::store(QString& command, QString& parameters)
 	command = QStringLiteral("Convolution");
 
 	ConvolutionCommand cmd;
-	cmd.path = reference->writtenPath().toStdWString();
+	cmd.path = impulse.reference->writtenPath().toStdWString();
 	parameters = QString::fromStdWString(cmd.serialize());
-}
-
-void ConvolutionCardEditor::chooseFile()
-{
-	reference->chooseFile(this, tr("Select impulse response file"),
-		tr("Impulse response (*.wav *.flac *.ogg)"));
-}
-
-void ConvolutionCardEditor::pathCommitted(const QString& text)
-{
-	reference->commitWrittenPath(text);
-}
-
-void ConvolutionCardEditor::importToConfig()
-{
-	reference->importIntoConfigDirectory(this);
-}
-
-// The selected device's rate (0 without one): the device the configuration is
-// edited for. MultiConvolutionCardEditor asks the same (audit #467 TD-79).
-unsigned ConvolutionCardEditor::currentDeviceSampleRate() const
-{
-	return filterTable == nullptr ? 0 : filterTable->deviceSampleRate();
-}
-
-void ConvolutionCardEditor::updateFileInfo()
-{
-	updateConvolutionReadout(reference, filterTable, view, shownState, chooseButton, importButton,
-		currentDeviceSampleRate(), {tr("No file selected"), tr("Unsupported file format"),
-			tr("%1 ms"), tr("%1 samples"), tr("%1 Hz"), tr("Sample rate does not match the device (%1 Hz)"),
-			tr("Locate..."), tr("Locate the missing file"), tr("Select impulse response file")},
-		[this]() { updateFileInfo(); });
 }
 
 #include "CardCreators.h"

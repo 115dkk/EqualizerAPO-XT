@@ -1128,22 +1128,15 @@ QCheckBox#FilterCardEnabled {
 }
 
 /* ===== Card Editors ===== */
-QWidget#PreampCardEditor, QWidget#DelayCardEditor,
-QWidget#IncludeCardEditor,
-QWidget#VSTCardEditor,
-QWidget#PreampCardValueBlock, QWidget#DelayCardValueBlock,
-QWidget#IIRCardEditor, QWidget#IIRCardOrderBlock, QWidget#IIRCardCoefficientBlock,
-QWidget#AllPassCardEditor, QWidget#AllPassCardParamBlock, QWidget#AllPassCardValueBlock,
-QWidget#AllPassCardOrderBlock,
-QWidget#EffectCardEditor, QWidget#EffectCardParamBlock, QWidget#EffectCardValueBlock,
-QLabel#IIRCardCaption, QLabel#IIRCardCoefficientCaption,
-QLabel#AllPassCardCaption, QLabel#EffectCardCaption,
-QLabel#PreampCardCaption {
+/* The parts every card is built from, by role (the cardRole property). A card
+   root paints its own ground (WA_StyledBackground) and a block is a plain
+   QWidget, so without this the global QWidget rule stamps a @BG@ patch under
+   them. A new card needs no rule here. */
+QWidget[cardRole="root"], QWidget[cardRole="block"] {
     background: transparent;
     border: 0;
 }
-QLabel#AllPassCardCaption, QLabel#EffectCardCaption,
-QLabel#PreampCardCaption {
+QLabel[cardRole="valueCaption"] {
     color: @MUTED@;
     font-weight: 600;
     text-transform: uppercase;
@@ -1305,12 +1298,8 @@ QToolButton#UpdateToastClose:pressed {
 /* ===== Reference cards: board feed lines =====
    Include / Convolution / MultiConvolution / VST bodies are built by
    MatrixReferenceCardView; the rules below dress its labels. */
-QWidget#ReferenceCardView,
-QWidget#RefCardContent,
-QWidget#MatrixRefFeedLine,
-QWidget#MatrixRefReadoutStrip,
-QWidget#ConvolutionCardEditor,
-QWidget#MultiConvolutionCardEditor {
+QWidget#ReferenceCardView, QWidget#RefCardContent, QWidget#MatrixRefFeedLine,
+QWidget#MatrixRefReadoutStrip {
     background: transparent;
     border: 0;
 }
@@ -1562,9 +1551,7 @@ QToolButton#TitleBarClose:pressed {
 
 /* MultiConvolution's channel-mapping strip: board-feed data ink over the
    crosspoint grid; the hint stays in the same mono register. */
-QLabel#MultiConvolutionMappingCaption,
-QLabel#SendFieldCaption,
-QLabel#DitherFieldCaption, QLabel#SpatialFieldCaption {
+QLabel[cardRole="fieldCaption"] {
     color: @MUTED@;
     font-family: @MONO_STACK@;
     font-size: 9pt; letter-spacing: 2px;
@@ -1589,18 +1576,6 @@ QLabel#RoutingSectionSummary, QLabel#SpatialStatus {
    destination cells, Channel = boxed mono coordinate cells, Stage =
    transparent uppercase function cells, Comment = the remark line.
    ==================================================================== */
-
-/* The four bodies sit directly on the row panel like every other card
-   editor (the reference-card precedent): without this the global
-   QWidget rule stamps a @BG@ patch under the chips. */
-QWidget#DeviceCardEditor,
-QWidget#ChannelCardEditor,
-QWidget#StageCardEditor,
-QWidget#DitherCardEditor, QWidget#SpatialObjectsCardEditor,
-QWidget#CommentCardEditor {
-    background: transparent;
-    border: 0;
-}
 
 /* ----- Device: endpoints as destination cells -----
    Direction (playback vs capture) is never a hue; the tooltip carries
@@ -1872,7 +1847,7 @@ QToolButton#StageChipUnknown:disabled {
 /* Lane captions: board section headings in the toolbar caption
    grammar (uppercase, tracked, muted); the chain arrow marks signal
    order between the playback cells. */
-QLabel#StageLaneCaption {
+QLabel[cardRole="laneCaption"] {
     background: transparent; color: @MUTED@;
     font-size: 9pt; font-weight: 600;
     text-transform: uppercase; letter-spacing: 1px;
@@ -1922,15 +1897,11 @@ QWidget#FilterCardHeader[filterKind="#"] QLabel#FilterCardSummary {
     color: @MUTED@;
 }
 /* Hilbert / Velvet cards: independent phase and sparse-FIR instruments. */
-QWidget#HilbertCardEditor, QWidget#HilbertModeBlock, QWidget#HilbertChannelRole,
-QWidget#HilbertChannelChips, QWidget#HilbertReadoutBlock,
-QWidget#VelvetCardEditor, QWidget#VelvetPrimaryRow, QWidget#VelvetValueBlock, QWidget#VelvetAdvancedPanel,
-QLabel#HilbertCaption, QLabel#HilbertReadout, QLabel#VelvetCaption,
-QLabel#CardValidationMessage {
+QLabel#HilbertReadout, QLabel#CardValidationMessage {
     background: transparent;
     border: 0;
 }
-QLabel#HilbertCaption, QLabel#VelvetCaption { color: @MUTED@; font-weight: 600; }
+QLabel[cardRole="plainCaption"] { color: @MUTED@; font-weight: 600; }
 QLabel#HilbertReadout {
     color: @TEXT@;
     font-family: @MONO_STACK@;

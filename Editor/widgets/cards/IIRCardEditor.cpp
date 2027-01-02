@@ -35,6 +35,7 @@ IIRCardEditor::IIRCardEditor(unsigned order, const std::vector<double>& coeffici
 	: IFilterGUI(parent), order(order), commandName(command)
 {
 	setObjectName(QStringLiteral("IIRCardEditor"));
+	setProperty("cardRole", QStringLiteral("root"));
 	setAttribute(Qt::WA_StyledBackground, true);
 
 	// IIRCommand::parse guarantees (order + 1) * 2 values: b0..bN, then a0..aN.
@@ -55,12 +56,14 @@ IIRCardEditor::IIRCardEditor(unsigned order, const std::vector<double>& coeffici
 
 	QWidget* orderBlock = new QWidget(this);
 	orderBlock->setObjectName(QStringLiteral("IIRCardOrderBlock"));
+	orderBlock->setProperty("cardRole", QStringLiteral("block"));
 	QVBoxLayout* orderBlockLayout = new QVBoxLayout(orderBlock);
 	orderBlockLayout->setContentsMargins(0, 0, 0, 0);
 	orderBlockLayout->setSpacing(6);
 
 	QLabel* orderCaption = new QLabel(tr("Order"), orderBlock);
 	orderCaption->setObjectName(QStringLiteral("IIRCardCaption"));
+	orderCaption->setProperty("cardRole", QStringLiteral("tableCaption"));
 	orderBlockLayout->addWidget(orderCaption);
 
 	orderBox = new ValueScrubIntBox(orderBlock);
@@ -84,6 +87,7 @@ IIRCardEditor::IIRCardEditor(unsigned order, const std::vector<double>& coeffici
 	// the config line spells them, so they stay untranslated data captions.
 	QLabel* feedforwardCaption = new QLabel(tr("Feedforward (b)"), this);
 	feedforwardCaption->setObjectName(QStringLiteral("IIRCardCaption"));
+	feedforwardCaption->setProperty("cardRole", QStringLiteral("tableCaption"));
 	mainLayout->addWidget(feedforwardCaption);
 
 	feedforwardFlow = new FlowLayout(0, 6, 6);
@@ -91,6 +95,7 @@ IIRCardEditor::IIRCardEditor(unsigned order, const std::vector<double>& coeffici
 
 	QLabel* feedbackCaption = new QLabel(tr("Feedback (a)"), this);
 	feedbackCaption->setObjectName(QStringLiteral("IIRCardCaption"));
+	feedbackCaption->setProperty("cardRole", QStringLiteral("tableCaption"));
 	mainLayout->addWidget(feedbackCaption);
 
 	feedbackFlow = new FlowLayout(0, 6, 6);
@@ -163,12 +168,14 @@ void IIRCardEditor::rebuildRow(FlowLayout* flow, QVector<ValueScrubBox*>& boxes,
 	{
 		QWidget* block = new QWidget(this);
 		block->setObjectName(QStringLiteral("IIRCardCoefficientBlock"));
+		block->setProperty("cardRole", QStringLiteral("block"));
 		QVBoxLayout* blockLayout = new QVBoxLayout(block);
 		blockLayout->setContentsMargins(0, 0, 0, 0);
 		blockLayout->setSpacing(2);
 
 		QLabel* caption = new QLabel(QStringLiteral("%1%2").arg(prefix).arg(int(i)), block);
 		caption->setObjectName(QStringLiteral("IIRCardCoefficientCaption"));
+		caption->setProperty("cardRole", QStringLiteral("tableCaption"));
 		blockLayout->addWidget(caption);
 
 		ValueScrubBox* box = new ValueScrubBox(block);

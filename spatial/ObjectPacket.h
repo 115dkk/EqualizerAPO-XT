@@ -35,6 +35,17 @@ namespace eapo::spatial
 		float gain = 1;
 	};
 
+	// The position an object last reported, for the records that leave it out.
+	struct ObjectPosition
+	{
+		uint32_t identity = 0;
+		uint32_t flags = 0; // PositionValid once it is known, with RoomPosition.
+		float x = 0, y = 0, z = 0;
+		// Counts the reports in this place of the list, whatever object made them,
+		// so that a mixer that missed a block notices.
+		uint32_t revision = 0;
+	};
+
 	constexpr size_t objectRecordBytes = 32;
 	constexpr uint32_t maxObjectsPerBlock = 160;
 	constexpr uint32_t maxFramesPerBlock = 4096;

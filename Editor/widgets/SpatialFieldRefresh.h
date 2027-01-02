@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include "Editor/skins/SpatialFieldState.h"
 #include "runtime/ipc/SpatialBeacon.h"
 
 namespace SpatialFieldRefresh
@@ -36,6 +37,8 @@ struct Decision
 	// When to read again.
 	int pollMs = idlePollMs;
 };
+
+SpatialFieldState::Object position(const eapo::ipc::spatial::ObjectView& object);
 
 // shown and shownPresent are what the view holds now (present: a
 // publication was found); read and readPresent what it has just read.

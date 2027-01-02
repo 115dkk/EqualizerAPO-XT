@@ -45,6 +45,7 @@ PreampCardEditor::PreampCardEditor(double dbGain, QWidget* parent)
 	connect(editableValue, &EditableValue::valueChanged, this, &PreampCardEditor::valueChanged);
 	QLabel* caption = new QLabel(tr("Gain"), this);
 	caption->setObjectName(QStringLiteral("PreampCardCaption"));
+	caption->setProperty("cardRole", QStringLiteral("valueCaption"));
 	const double knobRange = EditorSettings::knobGainRange();
 	initializeScalarCard(QStringLiteral("PreampCardEditor"), QStringLiteral("PreampCardKnob"),
 		QStringLiteral("PreampCardValueBlock"), caption, editableValue, QString(), true,
@@ -61,6 +62,7 @@ PreampCardEditor::PreampCardEditor(const QString& dynamicParameters, QWidget* pa
 {
 	QLabel* caption = new QLabel(tr("Gain"), this);
 	caption->setObjectName(QStringLiteral("PreampCardCaption"));
+	caption->setProperty("cardRole", QStringLiteral("valueCaption"));
 	const double knobRange = EditorSettings::knobGainRange();
 	initializeScalarCard(QStringLiteral("PreampCardEditor"), QStringLiteral("PreampCardKnob"),
 		QStringLiteral("PreampCardValueBlock"), caption, nullptr, dynamicParameters, true,

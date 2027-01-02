@@ -81,7 +81,7 @@ void StudioSkin::paintSpatialField(QPainter& painter, const SpatialFieldState& s
 		return;
 	for (const SpatialFieldState::Object& object : state.objects)
 	{
-		const QPointF at = spatialFieldPoint(square, object.plan, 8.0);
+		const QPointF at = spatialFieldPoint(square, object.plan);
 		// Three strokes of falling alpha stand in for the glow.
 		for (int layer = 3; layer >= 1; --layer)
 		{

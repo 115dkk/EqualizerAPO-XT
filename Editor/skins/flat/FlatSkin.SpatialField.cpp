@@ -62,7 +62,7 @@ void FlatSkin::paintSpatialField(QPainter& painter, const SpatialFieldState& sta
 		return;
 	for (const SpatialFieldState::Object& object : state.objects)
 	{
-		const QPointF at = spatialFieldPoint(square, object.plan, 6.0);
+		const QPointF at = spatialFieldPoint(square, object.plan);
 		const qreal radius = 3.0 + 3.0 * object.level;
 		if (qAbs(object.height) > 0.1)
 		{

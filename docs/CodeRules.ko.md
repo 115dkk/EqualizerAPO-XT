@@ -424,6 +424,12 @@ Editor에는 스킨이 다섯 개 있고, 스킨마다 라이트와 다크 시�
   `ChipRow`, `ScalarKnobCardEditor`, `ISkin::fieldCaption`). 그대로 놓은
   `QSpinBox`에는 시트의 일반 입력란 규칙만 적용되고, 스킨이 카드의 값에 주는
   모양은 적용되지 않습니다.
+- **카드가 직접 만든 부분에는 역할을 적으십시오.** 카드의 뿌리 위젯과 그 안의
+  컨테이너, 캡션에는 동적 속성 `cardRole`을 넣습니다(`root`, `block`, 노브의 값
+  위에 놓는 `valueCaption`, 한 줄의 앞에 놓는 `fieldCaption`). 모든 시트가 이
+  속성으로 모양을 정합니다. 객체 이름을 정하는 곳에서, Qt가 위젯에 시트를
+  적용하기 전에 넣으십시오. 그러면 새 카드를 추가할 때 이 부분들 때문에 시트를
+  고칠 일이 없습니다. 역할이 없는 컨테이너는 불투명한 사각형으로 나옵니다.
 - **시트에 쓰는 그림은 `Editor.qrc`와 `DeviceSelectorSkins.qrc` 양쪽에
   넣으십시오.** `Test-SkinModules.ps1`이 둘을 대조합니다.
 - **새 카드 종류는 스킨마다 넣어야 합니다.** Minimal과 Matrix에는

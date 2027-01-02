@@ -26,6 +26,7 @@ CommentCardEditor::CommentCardEditor(const QString& line, QWidget* parent)
 	: IFilterGUI(parent)
 {
 	setObjectName(QStringLiteral("CommentCardEditor"));
+	setProperty("cardRole", QStringLiteral("root"));
 	setAttribute(Qt::WA_StyledBackground, true);
 
 	QHBoxLayout* layout = new QHBoxLayout(this);

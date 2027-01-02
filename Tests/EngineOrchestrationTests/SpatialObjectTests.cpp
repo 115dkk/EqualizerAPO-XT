@@ -643,13 +643,14 @@ TEST_CASE(EngineOrchestrationTests, testSpatialRoomPanning)
 TEST_CASE(EngineOrchestrationTests, testSpatialRoomDirection)
 {
 	const auto centre = ObjectMixer::roomDirection(0.5, 0.5, 0, 30, 150);
-	harness.expect(centre == std::array{0.0, 1.0, 0.0}, "floor centre points forward");
+	harness.expect(centre == std::array{0.0, 0.0, 0.0}, "floor centre has no direction; VBAP supplies the front fallback");
 	for (double x : {0.0, 0.25, 0.5, 0.75, 1.0})
 		for (double y : {0.0, 0.25, 0.5, 0.75, 1.0})
 			for (double z : {0.0, 0.5, 1.0})
 			{
 				const auto d = ObjectMixer::roomDirection(x, y, z, 30, 110);
-				harness.expectNear(std::inner_product(d.begin(), d.end(), d.begin(), 0.0), 1.0, 1e-12,
+				harness.expectNear(std::inner_product(d.begin(), d.end(), d.begin(), 0.0),
+					x == 0.5 && y == 0.5 && z == 0 ? 0.0 : 1.0, 1e-12,
 					"room directions have unit length");
 			}
 	const auto halfway = ObjectMixer::roomDirection(1, 0, 0.5, 30, 150);

@@ -127,10 +127,9 @@ VSTPluginFilterGUI::VSTPluginFilterGUI(std::unique_ptr<VstCardBackend> backend,
 	connect(session.get(), &VstCardBackend::sizeRequested, this, [this](int w, int h) {
 		ui->frame->setFixedSize(w, h);
 	});
-	// The status label gives way to the embedded panel.
 	session->setEmbedHost(ui->frame, [this](bool shown) {
 		ui->frame->setVisible(shown);
-		ui->statusLabel->setVisible(!shown);
+		showStatus();
 	});
 }
 
@@ -374,6 +373,7 @@ void VSTPluginFilterGUI::showStatus()
 	palette.setColor(QPalette::Inactive, QPalette::WindowText, color);
 	ui->statusLabel->setPalette(palette);
 	ui->statusLabel->setText(status.loading ? tr("Loading plugin...") : status.text);
+	ui->statusLabel->setVisible(ui->frame->isHidden() || status.critical);
 	ui->openPanelButton->setEnabled(session->panelsAvailable() && !session->loading());
 	ui->embedAction->setEnabled(session->panelsAvailable());
 	updateBusControls();

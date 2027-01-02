@@ -20,6 +20,7 @@ ChannelCardEditor::ChannelCardEditor(const QString& parameters, QWidget* parent)
 	: IFilterGUI(parent), parameters(parameters)
 {
 	setObjectName(QStringLiteral("ChannelCardEditor"));
+	setProperty("cardRole", QStringLiteral("root"));
 	setAttribute(Qt::WA_StyledBackground, true);
 
 	// A phone keeps ALL beside a run of chips that wraps, and puts the add

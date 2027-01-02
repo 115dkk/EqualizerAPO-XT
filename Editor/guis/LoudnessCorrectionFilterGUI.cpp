@@ -54,6 +54,9 @@ LoudnessCorrectionFilterGUI::LoudnessCorrectionFilterGUI(double refLevel, double
 	ui->refLevelSpinBox->setValue(static_cast<int>(refLevel));
 	ui->refOffsetSpinBox->setValue(static_cast<int>(refOffset));
 	ui->attSpinBox->setValue(att);
+	previousRefLevel = ui->refLevelSpinBox->value();
+	previousRefOffset = ui->refOffsetSpinBox->value();
+	previousAttenuation = ui->attSpinBox->value();
 
 #ifdef Q_OS_WIN
 	connect(&timer, SIGNAL(timeout()), this, SLOT(updateVolume()));
@@ -79,11 +82,17 @@ void LoudnessCorrectionFilterGUI::store(QString& command, QString& parameters)
 
 void LoudnessCorrectionFilterGUI::on_refLevelSpinBox_valueChanged(int value)
 {
+	if (value == previousRefLevel)
+		return;
+	previousRefLevel = value;
 	emit updateModel();
 }
 
 void LoudnessCorrectionFilterGUI::on_refOffsetSpinBox_valueChanged(int value)
 {
+	if (value == previousRefOffset)
+		return;
+	previousRefOffset = value;
 	emit updateModel();
 }
 
@@ -94,6 +103,9 @@ void LoudnessCorrectionFilterGUI::on_attDial_valueChanged(int value)
 
 void LoudnessCorrectionFilterGUI::on_attSpinBox_valueChanged(double value)
 {
+	if (value == previousAttenuation)
+		return;
+	previousAttenuation = value;
 	bool previousValue = ui->attDial->blockSignals(true);
 	ui->attDial->setValue(round(value * 100.0));
 	ui->attDial->blockSignals(previousValue);

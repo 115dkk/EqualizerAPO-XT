@@ -2026,23 +2026,12 @@ QList<SkinGalleryDetail::GalleryRow> closeSaveSweepRows()
 {
 	const QList<SkinGalleryDetail::GalleryRow> originals = SkinGalleryDetail::galleryRows();
 	QList<SkinGalleryDetail::GalleryRow> rows = originals;
-	// These editors serialize their existing fixtures identically, hiding a
-	// needless store. Extra separator spaces are accepted by the parser but
-	// not reproduced by the serializer. Keep these cases out of screenshots.
-	// Biquad, IIR, AllPass, Send and SubwooferRouting already have fixtures
-	// whose spelling differs from their editor's serialization.
-	const QStringList spaced = {
-		QStringLiteral("preamp"), QStringLiteral("include"), QStringLiteral("vst"),
-		QStringLiteral("channel"), QStringLiteral("comment"), QStringLiteral("convolution"),
-		QStringLiteral("multiconvolution"), QStringLiteral("graphiceq"), QStringLiteral("hilbert"),
-		QStringLiteral("velvet_dynamic"), QStringLiteral("delay_zero"), QStringLiteral("newchannel"),
-		QStringLiteral("effect_contour"), QStringLiteral("effect_bassshape"), QStringLiteral("effect_treblelift"),
-		QStringLiteral("effect_harmonics"), QStringLiteral("effect_stereowidth"),
-		QStringLiteral("effect_compressor"), QStringLiteral("effect_limiter")
-	};
+	// Each command once more with extra spaces after the colon: the parsers
+	// accept them and no editor writes them, so a needless store shows, which
+	// a line spelled as its editor writes it would hide. Not for the pictures.
 	for (const SkinGalleryDetail::GalleryRow& source : originals)
 	{
-		if (!spaced.contains(source.name))
+		if (source.command.isEmpty())
 			continue;
 		SkinGalleryDetail::GalleryRow variant = source;
 		variant.name += QStringLiteral("_spacing");

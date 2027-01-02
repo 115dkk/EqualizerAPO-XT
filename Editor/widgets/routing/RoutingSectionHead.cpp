@@ -42,6 +42,7 @@ RoutingSectionHead::RoutingSectionHead(const QString& caption, const QString& ca
 	// thing the eye finds first.
 	captionLabel = new QLabel(caption, this);
 	captionLabel->setObjectName(captionObjectName);
+	captionLabel->setProperty("cardRole", QStringLiteral("fieldCaption"));
 	captionLabel->installEventFilter(this);
 	row->addWidget(captionLabel);
 

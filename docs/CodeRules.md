@@ -443,6 +443,12 @@ governed by its document under [docs/skins/](skins/README.md).
   `AudioKnob`, `ChipRow`, `ScalarKnobCardEditor`,
   `ISkin::fieldCaption`). A bare `QSpinBox` gets only the sheet's general
   input-field rule, not the look the skin gives a card's values.
+- **Give a card's own parts their role.** The card's root, the containers in
+  it and its captions carry the dynamic property `cardRole` (`root`, `block`,
+  `valueCaption` over a knob's value, `fieldCaption` in front of a row), and
+  every sheet dresses them by it. Set it where you set the object name, before
+  Qt polishes the widget. A card that does so needs no sheet change for them;
+  a container without a role comes out as an opaque rectangle.
 - **A sheet picture goes into both `Editor.qrc` and
   `DeviceSelectorSkins.qrc`.** `Test-SkinModules.ps1` compares them.
 - **A new card kind has to be placed in every skin.** Minimal and Matrix

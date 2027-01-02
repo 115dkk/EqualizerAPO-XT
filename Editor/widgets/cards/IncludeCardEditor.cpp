@@ -49,6 +49,7 @@ IncludeCardEditor::IncludeCardEditor(FilterTable* filterTable, const QString& pa
 	  reference(new FileReferenceController(ReferenceCardKind::Include, path, this))
 {
 	setObjectName(QStringLiteral("IncludeCardEditor"));
+	setProperty("cardRole", QStringLiteral("root"));
 	setAttribute(Qt::WA_StyledBackground, true);
 
 	QHBoxLayout* layout = new QHBoxLayout(this);

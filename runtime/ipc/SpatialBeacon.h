@@ -28,7 +28,7 @@ namespace eapo::ipc::spatial
 		uint32_t identity;
 		uint32_t type; // 1 for dynamic objects, otherwise an AudioObjectType mask.
 		uint32_t flags;
-		float x, y, z; // Right, up, back. Front is -z.
+		float x, y, z; // Rendered right, up, back. Zero if there is no direction.
 		float gain;
 		float peak; // Absolute peak before gain.
 	};

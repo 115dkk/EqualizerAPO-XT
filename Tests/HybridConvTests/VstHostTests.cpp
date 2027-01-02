@@ -1322,7 +1322,7 @@ TEST_CASE(VstHostTests, testPanelPreparesVst2BeforeRestoringAndResuming)
 	harness.require(readCalls != nullptr, "panel call observations are available");
 	VSTPluginInstance::ProcessingLease lease;
 	const auto result = vst::openPanel(*instance, {}, {
-		[&] { instance->writeToEffect(encodeChunk({kChunkMagic, kChunkVersion, 0.25f, 0.0f}), {}); },
+		[&] { return instance->writeToEffect(encodeChunk({kChunkMagic, kChunkVersion, 0.25f, 0.0f}), {}); },
 		[&] {
 			testvst2::PanelCalls calls;
 			readCalls(&calls);
@@ -1356,7 +1356,7 @@ TEST_CASE(VstHostTests, testPanelWithoutAFeedProcessesTheFullDefaultBlock)
 	harness.expectFalse(instance->processBlock(inputs, outputs, 8192), "the old no-feed session has no processing workspace");
 	lease.reset();
 	const auto result = vst::openPanel(*instance, {}, {
-		[&] { instance->writeToEffect(encodeChunk({kChunkMagic, kChunkVersion, 0.25f, 0.0f}), {}); },
+		[&] { return instance->writeToEffect(encodeChunk({kChunkMagic, kChunkVersion, 0.25f, 0.0f}), {}); },
 		[] { return true; }}, lease);
 	harness.expectTrue(result.prepared && result.processing, "no-feed panel: preparation and lease succeed without WASAPI");
 	harness.expectTrue(instance->processBlock(inputs, outputs, 8192), "no-feed panel: all 8192 frames process");
@@ -1378,7 +1378,7 @@ TEST_CASE(VstHostTests, testPanelRestoreFaultSkipsTheEditorAndLease)
 	VSTPluginInstance::ProcessingLease lease;
 	bool editorCalled = false;
 	const auto result = vst::openPanel(*instance, {}, {
-		[] { RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr); },
+		[] { RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr); return VSTPluginInstance::StateRestoreResult{}; },
 		[&] { editorCalled = true; return true; }}, lease);
 	harness.expectTrue(result.ending == vst::PanelOpenResult::Ending::RestoreFaulted, "restore fault: the ending identifies the fault");
 	harness.expectTrue(result.prepared, "restore fault: preparation precedes the faulting restore");
@@ -1396,7 +1396,7 @@ TEST_CASE(VstHostTests, testPanelEditorRefusalDoesNotTakeTheLease)
 	VSTPluginInstance::ProcessingLease lease;
 	bool restored = false;
 	const auto result = vst::openPanel(*instance, {}, {
-		[&] { restored = true; }, [] { return false; }}, lease);
+		[&] { restored = true; return VSTPluginInstance::StateRestoreResult{}; }, [] { return false; }}, lease);
 	harness.expectTrue(result.ending == vst::PanelOpenResult::Ending::EditorRefused, "editor refusal: the ending identifies refusal");
 	harness.expectTrue(restored && result.prepared, "editor refusal: preparation and restore ran first");
 	harness.expectFalse(result.processing || instance->canProcessNow(), "editor refusal: no processing lease is taken");

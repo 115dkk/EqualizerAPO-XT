@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <type_traits>
 #include <utility>
 
@@ -24,6 +25,7 @@
 #include "SubwooferRouting/Preset.h"
 #include "SubwooferRouting/StateCodec.h"
 #include "devices/AbstractAPOInfo.h"
+#include "engine/ConfigurationFileReader.h"
 #include "Editor/FilterTable.h"
 #include "platform/qt/TintedIcon.h"
 #include "Editor/SkinManager.h"
@@ -111,6 +113,7 @@ SubwooferRoutingCardEditor::SubwooferRoutingCardEditor(
 	  deviceSampleRate(sampleRate)
 {
 	setObjectName(QStringLiteral("SubwooferRoutingCardEditor"));
+	setProperty("cardRole", QStringLiteral("root"));
 	setAttribute(Qt::WA_StyledBackground, true);
 
 	QHBoxLayout* layout = new QHBoxLayout(this);
@@ -242,7 +245,10 @@ void SubwooferRoutingCardEditor::loadCommand(
 			.arg(QFileInfo(absolutePath).fileName());
 		return;
 	}
-	if (!file.open(QIODevice::ReadOnly))
+	// The engine reads a profile up to its limit for a configuration file and
+	// refuses a larger one as it refuses one it cannot read.
+	if (!file.open(QIODevice::ReadOnly)
+		|| static_cast<uint64_t>(file.size()) > configfile::kMaximumConfigurationBytes)
 	{
 		loadError = tr("Linked profile could not be read: %1")
 			.arg(QFileInfo(absolutePath).fileName());

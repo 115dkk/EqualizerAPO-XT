@@ -31,6 +31,7 @@ VelvetCardEditor::VelvetCardEditor(const VelvetCommand& command,
 	: IFilterGUI(parent), current(command)
 {
 	setObjectName(QStringLiteral("VelvetCardEditor"));
+	setProperty("cardRole", QStringLiteral("root"));
 	setAttribute(Qt::WA_StyledBackground, true);
 	setToolTip(tr("A sparse, unit-energy velvet-noise FIR. Each processed channel gets an independent kernel; Dynamic mode renews all kernels with an equal-power crossfade."));
 
@@ -39,19 +40,23 @@ VelvetCardEditor::VelvetCardEditor(const VelvetCommand& command,
 	root->setSpacing(8);
 
 	validation = makeCardValidationMessage(this, validationError);
+	rowBody.validationMessage = validation;
 	root->addWidget(validation);
 
 	QWidget* primaryWidget = new QWidget(this);
 	primaryWidget->setObjectName(QStringLiteral("VelvetPrimaryRow"));
+	primaryWidget->setProperty("cardRole", QStringLiteral("block"));
 	FlowLayout* primary = new FlowLayout(primaryWidget, 0, 18, 6);
 	QWidget* modeBlock = new QWidget(primaryWidget);
 	modeBlock->setObjectName(QStringLiteral("VelvetValueBlock"));
+	modeBlock->setProperty("cardRole", QStringLiteral("block"));
 	modeBlock->setMinimumWidth(150);
 	QVBoxLayout* modeLayout = new QVBoxLayout(modeBlock);
 	modeLayout->setContentsMargins(0, 0, 0, 0);
 	modeLayout->setSpacing(4);
 	QLabel* modeCaption = new QLabel(tr("Mode"), modeBlock);
 	modeCaption->setObjectName(QStringLiteral("VelvetCaption"));
+	modeCaption->setProperty("cardRole", QStringLiteral("plainCaption"));
 	modeCaption->setAlignment(Qt::AlignCenter);
 	modeLayout->addWidget(modeCaption);
 	mode = new SegmentedControl(modeBlock);
@@ -90,6 +95,7 @@ VelvetCardEditor::VelvetCardEditor(const VelvetCommand& command,
 
 	advancedPanel = new QWidget(this);
 	advancedPanel->setObjectName(QStringLiteral("VelvetAdvancedPanel"));
+	advancedPanel->setProperty("cardRole", QStringLiteral("block"));
 	QGridLayout* advanced = new QGridLayout(advancedPanel);
 	advanced->setContentsMargins(0, 0, 0, 0);
 	advanced->setHorizontalSpacing(18);
@@ -145,11 +151,13 @@ QWidget* VelvetCardEditor::valueBlock(const QString& caption, ValueScrubBox*& bo
 {
 	QWidget* block = new QWidget(this);
 	block->setObjectName(QStringLiteral("VelvetValueBlock"));
+	block->setProperty("cardRole", QStringLiteral("block"));
 	QVBoxLayout* layout = new QVBoxLayout(block);
 	layout->setContentsMargins(0, 0, 0, 0);
 	layout->setSpacing(4);
 	QLabel* label = new QLabel(caption, block);
 	label->setObjectName(QStringLiteral("VelvetCaption"));
+	label->setProperty("cardRole", QStringLiteral("plainCaption"));
 	// Centred over the box like the Mode caption beside it: a row that mixes
 	// centred and left-hung captions reads as misaligned, not as two styles.
 	label->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);

@@ -67,11 +67,13 @@ QWidget* readoutBlock(QWidget* parent, const QString& caption, QLabel*& value)
 {
 	QWidget* block = new QWidget(parent);
 	block->setObjectName(QStringLiteral("HilbertReadoutBlock"));
+	block->setProperty("cardRole", QStringLiteral("block"));
 	QVBoxLayout* layout = new QVBoxLayout(block);
 	layout->setContentsMargins(0, 0, 0, 0);
 	layout->setSpacing(4);
 	QLabel* label = new QLabel(caption, block);
 	label->setObjectName(QStringLiteral("HilbertCaption"));
+	label->setProperty("cardRole", QStringLiteral("plainCaption"));
 	label->setAlignment(Qt::AlignCenter);
 	layout->addWidget(label);
 	value = new QLabel(block);
@@ -94,14 +96,17 @@ public:
 		: QWidget(parent), text(initial), allowAll(allowAll)
 	{
 		setObjectName(QStringLiteral("HilbertChannelRole"));
+		setProperty("cardRole", QStringLiteral("block"));
 		QVBoxLayout* root = new QVBoxLayout(this);
 		root->setContentsMargins(0, 0, 0, 0);
 		root->setSpacing(6);
 		QLabel* label = new QLabel(caption, this);
 		label->setObjectName(QStringLiteral("HilbertCaption"));
+		label->setProperty("cardRole", QStringLiteral("plainCaption"));
 		root->addWidget(label);
 		container = new QWidget(this);
 		container->setObjectName(QStringLiteral("HilbertChannelChips"));
+		container->setProperty("cardRole", QStringLiteral("block"));
 		flow = new FlowLayout(container, 0, 6, 6);
 		root->addWidget(container);
 		model.load(text, deviceChannels);
@@ -233,6 +238,7 @@ HilbertCardEditor::HilbertCardEditor(const HilbertCommand& command,
 	  deviceChannels(deviceChannels)
 {
 	setObjectName(QStringLiteral("HilbertCardEditor"));
+	setProperty("cardRole", QStringLiteral("root"));
 	setAttribute(Qt::WA_StyledBackground, true);
 	setToolTip(tr("A fixed 1025-tap linear-phase Hilbert FIR. Shifted channels receive the selected ±90° transform; aligned channels receive only its 512-sample group delay."));
 
@@ -241,6 +247,7 @@ HilbertCardEditor::HilbertCardEditor(const HilbertCommand& command,
 	root->setSpacing(10);
 
 	validation = makeCardValidationMessage(this, validationError);
+	rowBody.validationMessage = validation;
 	root->addWidget(validation);
 
 	QHBoxLayout* modeRow = new QHBoxLayout();
@@ -248,11 +255,13 @@ HilbertCardEditor::HilbertCardEditor(const HilbertCommand& command,
 	modeRow->setSpacing(18);
 	QWidget* directionBlock = new QWidget(this);
 	directionBlock->setObjectName(QStringLiteral("HilbertModeBlock"));
+	directionBlock->setProperty("cardRole", QStringLiteral("block"));
 	QVBoxLayout* directionLayout = new QVBoxLayout(directionBlock);
 	directionLayout->setContentsMargins(0, 0, 0, 0);
 	directionLayout->setSpacing(6);
 	QLabel* directionCaption = new QLabel(tr("Direction"), directionBlock);
 	directionCaption->setObjectName(QStringLiteral("HilbertCaption"));
+	directionCaption->setProperty("cardRole", QStringLiteral("plainCaption"));
 	directionCaption->setAlignment(Qt::AlignCenter);
 	directionLayout->addWidget(directionCaption);
 	direction = new SegmentedControl(directionBlock);
@@ -317,6 +326,12 @@ void HilbertCardEditor::store(QString& command, QString& parameters)
 
 void HilbertCardEditor::setChannelFlow(const ChannelFlowAtLine& flow)
 {
+	// The first flow always builds the chips: only then does the card stand in
+	// the list, whose sheet decides their size. After that they stay, and with
+	// them the keyboard focus, while the names in scope are the same.
+	if (namesInScope == flow.namesInScope)
+		return;
+	namesInScope = flow.namesInScope;
 	for (const std::wstring& channel : flow.namesInScope)
 		if (std::find(deviceChannels.begin(), deviceChannels.end(), channel)
 			== deviceChannels.end())

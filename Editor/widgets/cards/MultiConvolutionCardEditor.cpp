@@ -16,89 +16,41 @@
     51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 */
 
-#include "Editor/audio/SndfilePath.h"
 #include "MultiConvolutionCardEditor.h"
 
 #include <algorithm>
-#include <memory>
 
-#include <QDir>
-#include <QFileDialog>
-#include <QFileInfo>
-#include <QHBoxLayout>
 #include <QInputDialog>
-#include <QLabel>
-#include <QMessageBox>
 #include <QToolButton>
 #include <QVBoxLayout>
 
-#define WIN32_LEAN_AND_MEAN
-#include <QtGlobal>
-#ifdef Q_OS_WIN
-#include <windows.h>
-#endif
-
-#include "devices/AbstractAPOInfo.h"
 #include "Editor/FilterTable.h"
 #include "Editor/SkinManager.h"
 #include "Editor/skins/ISkin.h"
-#include "platform/qt/TintedIcon.h"
 #include "Editor/widgets/ButtonName.h"
 #include "Editor/widgets/routing/CopyRoutingAdapter.h"
 #include "Editor/widgets/routing/IRoutingRenderer.h"
 #include "Editor/widgets/routing/MultiConvolutionRoutingAdapter.h"
 #include "Editor/widgets/routing/RoutingSectionHead.h"
 #include "Editor/widgets/routing/RoutingViewScroll.h"
-#include "ReferenceCardView.h"
 #include "FileReferenceController.h"
-#include "services/registry/IRegistry.h"
-#include "ConvolutionReadout.h"
 
 MultiConvolutionCardEditor::MultiConvolutionCardEditor(FilterTable* filterTable,
 	const std::vector<MultiConvolutionCommand::Mapping>& mappings,
 	const QString& path, QWidget* parent)
-	: IFilterGUI(parent), filterTable(filterTable),
-	  reference(new FileReferenceController(ReferenceCardKind::MultiConvolution, path, this)),
-	  mappings(mappings)
+	: IFilterGUI(parent), mappings(mappings)
 {
 	setObjectName(QStringLiteral("MultiConvolutionCardEditor"));
+	setProperty("cardRole", QStringLiteral("root"));
 	setAttribute(Qt::WA_StyledBackground, true);
-	reference->attach(filterTable != nullptr
-			? std::function<QString()>([filterTable]() { return filterTable->getConfigPath(); })
-			: std::function<QString()>(),
-		[this]() {
-			updateFileInfo();
-			emit updateModel();
-		});
+	buildConvolutionReadout(impulse, this, filterTable, ReferenceCardKind::MultiConvolution, path,
+		[this]() { updateFileInfo(); });
+	rowBody.reference = impulse.view;
 
 	QVBoxLayout* layout = new QVBoxLayout(this);
 	layout->setContentsMargins(0, 0, 0, 0);
 	layout->setSpacing(6);
-
-	view = SkinManager::instance()->createReferenceCardView(ReferenceCardKind::MultiConvolution, this);
-	rowBody.reference = view;
-	connect(view, &ReferenceCardView::pathCommitted, this, &MultiConvolutionCardEditor::pathCommitted);
-	layout->addWidget(view);
-
-	const SkinTokens& tokens = SkinManager::instance()->tokens();
-	const QColor actionColor(tokens.text);
-
-	chooseButton = new QToolButton(view);
-	chooseButton->setObjectName(QStringLiteral("FilterCardIconButton"));
-	chooseButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/folder-open.svg"), actionColor, 18));
-	connect(chooseButton, &QToolButton::clicked, this, &MultiConvolutionCardEditor::chooseFile);
-	view->addActionButton(ReferenceCardView::ActionRole::Browse, chooseButton);
-
-	importButton = new QToolButton(view);
-	importButton->setObjectName(QStringLiteral("FilterCardIconButton"));
-	importButton->setIcon(TintedIcon::make(QStringLiteral(":/icons/modern/import.svg"), actionColor, 18));
-	importButton->setToolTip(tr("Copy this file into the config directory"));
-	importButton->setVisible(false);
-	connect(importButton, &QToolButton::clicked, this, &MultiConvolutionCardEditor::importToConfig);
-	view->addActionButton(ReferenceCardView::ActionRole::Import, importButton);
-
-	// No in-body path pencil: it duplicated the header's raw-line editor and
-	// read as "edit this file". Browse is the path affordance here.
+	layout->addWidget(impulse.view);
 
 	// The channel mapping rides under the file reference: the section head
 	// with the fold toggle and the virtual-output entry point, then the
@@ -146,7 +98,7 @@ void MultiConvolutionCardEditor::store(QString& command, QString& parameters)
 
 	MultiConvolutionCommand cmd;
 	cmd.mappings = mappings;
-	cmd.path = reference->writtenPath().toStdWString();
+	cmd.path = impulse.reference->writtenPath().toStdWString();
 	parameters = QString::fromStdWString(cmd.serialize());
 }
 
@@ -265,8 +217,8 @@ void MultiConvolutionCardEditor::rebuildRoutingView()
 	portModel.fixedSources = MultiConvolutionRoutingAdapter::sourcePorts(fileChannelCount, mappings);
 	// The device's channels, not targets: the session's added outputs are
 	// exactly the virtual ones.
-	if (filterTable != nullptr)
-		portModel.deviceChannels = filterTable->getChannelNames();
+	if (impulse.filterTable != nullptr)
+		portModel.deviceChannels = impulse.filterTable->getChannelNames();
 
 	routingView = renderer->create(assignments, targets, portModel, this,
 		SkinManager::instance()->tokens());
@@ -281,38 +233,10 @@ void MultiConvolutionCardEditor::rebuildRoutingView()
 	updateRoutingSummary();
 }
 
-void MultiConvolutionCardEditor::chooseFile()
-{
-	reference->chooseFile(this, tr("Select impulse response file"),
-		tr("Impulse response (*.wav *.flac *.ogg)"));
-}
-
-void MultiConvolutionCardEditor::pathCommitted(const QString& text)
-{
-	reference->commitWrittenPath(text);
-}
-
-void MultiConvolutionCardEditor::importToConfig()
-{
-	reference->importIntoConfigDirectory(this);
-}
-
-// The selected device's rate, from the same call ConvolutionCardEditor makes
-// (audit #467 TD-79: this card read the device by hand, which gave the same
-// number by another route).
-unsigned MultiConvolutionCardEditor::currentDeviceSampleRate() const
-{
-	return filterTable == nullptr ? 0 : filterTable->deviceSampleRate();
-}
-
 void MultiConvolutionCardEditor::updateFileInfo()
 {
 	fileChannelCount = 0;
-	updateConvolutionReadout(reference, filterTable, view, shownState, chooseButton, importButton,
-		currentDeviceSampleRate(), {tr("No file selected"), tr("Unsupported file format"),
-			tr("%1 ms"), tr("%1 samples"), tr("%1 Hz"), tr("Sample rate does not match the device (%1 Hz)"),
-			tr("Locate..."), tr("Locate the missing file"), tr("Select impulse response file")},
-		[this]() { updateFileInfo(); },
+	updateConvolutionReadout(impulse,
 		[this](ReferenceCardState& state, int channels) {
 			// The channel count doubles as the routing view's source-port
 			// list: every file channel becomes a mappable input.

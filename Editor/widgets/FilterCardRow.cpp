@@ -104,6 +104,8 @@ FilterCardRow::FilterCardRow(FilterTable* table, int number, FilterTable::Item* 
 	// summary. The same test mountBody makes.
 	hasEditor = gui != nullptr || (FilterCardModel::opensRoutingView(descriptor)
 		&& SkinManager::instance()->routingRenderer() != nullptr);
+	if (descriptor.kind == FilterCardKind::Biquad)
+		filterCard = filterLineCard(descriptor.command, descriptor.parameters);
 
 	QVBoxLayout* cardLayout = buildCardFrame();
 
@@ -746,12 +748,9 @@ void FilterCardRow::updateRowPosition(int rowNumber, FilterCardRowScope scope)
 	this->rowNumber = rowNumber;
 	if (numberLabel != nullptr)
 	{
-		// A skin's prepareCommandRow may have rewritten the plain number into
-		// its own coordinate grammar at construction (MatrixSkin: "3" -> "B3",
-		// bus letter + line). The prefix only depends on the command type,
-		// which does not change for a shifted row, so keep any non-digit
-		// prefix and replace just the trailing line number - the same text a
-		// full rebuild would produce.
+		// The prefix a skin printed before the number (MatrixSkin's bus
+		// letter, "B3") depends on the command type alone, which a shifted
+		// row keeps.
 		numberLabel->setText(decorations.numberPrefix + QString::number(rowNumber));
 	}
 
@@ -1057,11 +1056,11 @@ bool FilterCardRow::centresRowMarkers() const
 	// (left column, title, channel badges) are centred on the whole row. The
 	// GraphicEQ row (its plot) and the IIR coefficient row (its table) are
 	// one body for the same reason. The IIR row shares the biquad kind with
-	// the one-line Filter and the all-pass rows, so its editor tells it.
+	// the one-line Filter and the all-pass rows, so filterCard tells it.
 	if (!inlineRow || !hasEditor)
 		return false;
 	return descriptor.kind == FilterCardKind::Copy || descriptor.kind == FilterCardKind::GraphicEq
-		|| (gui != nullptr && gui->inherits("IIRCardEditor"));
+		|| filterCard == FilterLineCard::IirCoefficients;
 }
 
 bool FilterCardRow::rowEditorNamesItself() const
@@ -1069,7 +1068,7 @@ bool FilterCardRow::rowEditorNamesItself() const
 	// The one-line biquad editor's type selector names the unit (Peaking,
 	// Low-shelf, ...). The VST unit's module readout says VST, and the
 	// subwoofer routing view prints its own vertical name.
-	if (gui != nullptr && gui->inherits("BiQuadFilterGUI"))
+	if (gui != nullptr && descriptor.kind == FilterCardKind::Biquad && filterCard == FilterLineCard::None)
 		return true;
 	return descriptor.kind == FilterCardKind::Vst || descriptor.kind == FilterCardKind::SubwooferRouting;
 }

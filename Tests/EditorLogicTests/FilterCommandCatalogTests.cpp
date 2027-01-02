@@ -14,9 +14,12 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QMap>
 #include <QRegularExpression>
 #include <QSet>
 
+#include "Editor/gallery/GalleryRows.h"
+#include "Editor/preview/PhoneShotLines.h"
 #include "Editor/widgets/FilterCardKind.h"
 #include "Editor/widgets/FilterCardModel.h"
 #include "Editor/widgets/FilterCommandCatalog.h"
@@ -219,6 +222,64 @@ TEST_CASE(EditorLogicTests, testFilterCommandCatalogTemplateRoster)
 	};
 	expectEqual(sectionOrder, expectedSections,
 		"sections appear grouped and in the intended order");
+}
+
+// A command without a scene is left out of the skin review, the close/save
+// sweep and the phone check, and until this test nothing said so (audit #711
+// TD-209): Loudness correction and Eval had no gallery row, Dither and Spatial
+// objects no line on the phone.
+TEST_CASE(EditorLogicTests, testEveryCommandHasItsScenes)
+{
+	const auto commandOf = [](const QString& line) {
+		return line.startsWith(QLatin1Char('#')) ? QStringLiteral("#")
+			: FilterCardModel::canonicalCommand(line.section(QLatin1Char(':'), 0, 0).trimmed());
+	};
+	const QString insideTheBlock = QStringLiteral(
+		"a branch reads as one only inside its If block, which the gallery's logic scene draws whole");
+	const QMap<QString, QString> withoutGalleryRow = {
+		{ QStringLiteral("ElseIf"), insideTheBlock },
+		{ QStringLiteral("Else"), insideTheBlock },
+		{ QStringLiteral("EndIf"), insideTheBlock }
+	};
+
+	QMap<QString, int> galleryRows;
+	for (const SkinGalleryDetail::GalleryRow& row : SkinGalleryDetail::listedGalleryRows())
+	{
+		if (row.command.isEmpty())
+			continue;
+		galleryRows[row.command]++;
+		expectEqual(commandOf(row.line), row.command, "the gallery row " + row.name + " shows the command it stands for");
+	}
+	QSet<QString> onThePhone;
+	for (const QString& line : PhoneShots::representativeLines())
+		onThePhone.insert(commandOf(line));
+
+	for (const FilterCommandCatalog::CommandEntry& entry : FilterCommandCatalog::commands())
+	{
+		const QString keyword = QLatin1String(entry.keyword);
+		if (withoutGalleryRow.contains(keyword))
+			expectEqual(galleryRows.value(keyword), 0, keyword + " needs no exception any more: " + withoutGalleryRow.value(keyword));
+		else
+			expectEqual(galleryRows.value(keyword), 1, "one gallery row stands for " + keyword);
+		expectTrue(onThePhone.contains(keyword), "the phone pictures show " + keyword);
+	}
+}
+
+// The line a command is shown with is written once: the catalogue's own, or
+// the one its picker template inserts.
+TEST_CASE(EditorLogicTests, testSceneLinesComeFromTheCatalogue)
+{
+	expectEqual(FilterCommandCatalog::sceneLine(QStringLiteral("Preamp")), QStringLiteral("Preamp: -6 dB"),
+		"a command with a line of its own is shown with it");
+	expectEqual(FilterCommandCatalog::insertedLine(QStringLiteral("Preamp")), QStringLiteral("Preamp: 0 dB"),
+		"the picker still inserts the neutral line");
+	expectEqual(FilterCommandCatalog::sceneLine(QStringLiteral("Limiter")), QStringLiteral("Limiter: Ceiling -3 dB Release 70 ms"),
+		"a command without one is shown as the picker inserts it");
+	expectEqual(FilterCommandCatalog::insertedLine(QStringLiteral("Else")), QStringLiteral("Else:"),
+		"Else is not taken for ElseIf");
+	expectEqual(FilterCommandCatalog::sceneLine(QStringLiteral("SubwooferRouting")), QString(),
+		"a computed template has no line");
+	expectEqual(FilterCommandCatalog::sceneLine(QStringLiteral("preamp")), QString(), "an unknown keyword has no line");
 }
 
 TEST_CASE(EditorLogicTests, testFilterCommandCatalogDescriptions)

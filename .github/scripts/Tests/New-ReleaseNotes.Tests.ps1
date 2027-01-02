@@ -10,19 +10,29 @@ Describe "New-ReleaseNotes.ps1" {
             $joined = $args -join " "
             $global:LASTEXITCODE = 0
             if ($joined -match "releases/tags/") {
+                # The notes are written while the release is a draft, and this
+                # endpoint does not know drafts (v2.121.1 stopped here).
+                $global:LASTEXITCODE = 1
+                return '{"message":"Not Found","status":"404"}'
+            }
+            if ($joined -match "^release view v9\.9\.9 ") {
                 $channels = (Import-PowerShellDataFile $manifestPath).Variants.Channel
                 $assets = @(
-                    @{ name = "EqualizerAPO-XT-Setup.exe"; size = 10; browser_download_url = "https://example/universal" }
-                    @{ name = "EqualizerAPO-XT-source-9.9.9.zip"; size = 10; browser_download_url = "https://example/source" }
+                    @{ name = "EqualizerAPO-XT-Setup.exe"; size = 10 }
+                    @{ name = "EqualizerAPO-XT-source-9.9.9.zip"; size = 10 }
                 )
                 foreach ($channel in $channels) {
-                    $assets += @{ name = "EqualizerAPO-XT-$channel-$channel-Setup.exe"; size = 10; browser_download_url = "https://example/$channel" }
-                    $assets += @{ name = "releases.$channel.json"; size = 10; browser_download_url = "https://example/$channel-feed" }
+                    $assets += @{ name = "EqualizerAPO-XT-$channel-$channel-Setup.exe"; size = 10 }
+                    $assets += @{ name = "releases.$channel.json"; size = 10 }
                 }
                 # Prefix neighbours: exact/prefix classification must not let
                 # x64-avx claim the x64-avx2 nupkg or vice versa (audit #275).
-                $assets += @{ name = "EqualizerAPO-XT-x64-avx-9.9.9-full.nupkg"; size = 10; browser_download_url = "https://example/avx-full" }
-                $assets += @{ name = "EqualizerAPO-XT-x64-avx2-9.9.9-full.nupkg"; size = 10; browser_download_url = "https://example/avx2-full" }
+                $assets += @{ name = "EqualizerAPO-XT-x64-avx-9.9.9-full.nupkg"; size = 10 }
+                $assets += @{ name = "EqualizerAPO-XT-x64-avx2-9.9.9-full.nupkg"; size = 10 }
+                # GitHub names a draft's files by a placeholder until it is public.
+                foreach ($asset in $assets) {
+                    $asset.url = "https://github.com/owner/repo/releases/download/untagged-0123456789abcdef/$($asset.name)"
+                }
                 return (@{ assets = $assets } | ConvertTo-Json -Depth 5 -Compress)
             }
             if ($joined.Contains("releases?per_page")) {
@@ -71,6 +81,8 @@ Describe "New-ReleaseNotes.ps1" {
         $notes | Should -Match ([regex]::Escape("Velopack full package for the x64-avx channel."))
         $notes | Should -Match ([regex]::Escape("Velopack full package for the x64-avx2 channel."))
         $notes | Should -Match "x64-avx10-1-x64-avx10-1-Setup.exe"
+        $notes | Should -Match ([regex]::Escape("(https://github.com/owner/repo/releases/download/v9.9.9/EqualizerAPO-XT-Setup.exe)"))
+        $notes | Should -Not -Match "untagged-"
         $notes | Should -Match "Changes since"
         $notes | Should -Match "A tested change"
         # The newer Android beta prerelease is skipped for the Windows release.

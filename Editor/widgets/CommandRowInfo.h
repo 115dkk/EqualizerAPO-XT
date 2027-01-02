@@ -17,6 +17,7 @@
 
 #include "Editor/widgets/FilterCardKind.h"
 
+class QBoxLayout;
 class QComboBox;
 class QDial;
 class QLabel;
@@ -35,6 +36,10 @@ struct CommandRowBody
 	QComboBox* filterSelector = nullptr;
 	QList<QDial*> filterKnobs;
 	QList<QWidget*> valueBlocks;
+	// The card's own message about its line (CardValidationMessage.h).
+	QLabel* validationMessage = nullptr;
+	// An effect card's two-way switch: the caption over the switch.
+	QBoxLayout* modeBlock = nullptr;
 	QWidget* channelEditor = nullptr;
 	QToolButton* allChannels = nullptr;
 	QLayout* channelChips = nullptr;

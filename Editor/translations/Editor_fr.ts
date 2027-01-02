@@ -5327,6 +5327,11 @@ Modifiez les autorisations des fichiers ou copiez les fichiers dans le dossier d
         <translation>Plugins VST (*.dll *.vst3)</translation>
     </message>
     <message>
+        <location filename="../widgets/cards/VSTPluginSession.cpp" line="405"/>
+        <source>The plug-in rejected its saved settings.</source>
+        <translation>Le plugin a refusé les réglages enregistrés.</translation>
+    </message>
+    <message>
         <location filename="../widgets/cards/VSTPluginSession.cpp" line="823"/>
         <source>Plugin crashed when opening panel.</source>
         <translation>Le plugin a planté lors de l&apos;ouverture du panneau.</translation>

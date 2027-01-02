@@ -9,6 +9,8 @@
 #include <cmath>
 #include <cstring>
 #include <latch>
+#include <numbers>
+#include <optional>
 #include <string>
 #include <thread>
 
@@ -124,7 +126,7 @@ TEST_CASE(EngineOrchestrationTests, testSpatialBeaconVersion)
 	Publication publication(endpoint, State::Unavailable, prefix.c_str());
 	Reader reader(endpoint, prefix.c_str());
 	Snapshot result;
-	harness.require(reader.read(result) && result.state == State::Unavailable, "layout one readable");
+	harness.require(reader.read(result) && result.state == State::Unavailable, "current layout readable");
 	wchar_t name[kMappingNameCapacity];
 	harness.require(mappingNameFor(name, prefix.c_str(), endpoint), "make local mapping name");
 	winutil::UniqueHandle mapping(OpenFileMappingW(FILE_MAP_WRITE, FALSE, name));
@@ -133,11 +135,12 @@ TEST_CASE(EngineOrchestrationTests, testSpatialBeaconVersion)
 	harness.require(bool(view), "map the signature");
 	// Change just the layout word of the real section, leaving the magic intact.
 	auto& signature = *static_cast<uint64_t*>(view.get());
-	signature = (signature & UINT32_MAX) | (uint64_t{2} << 32);
+	harness.require(signature >> 32 == 2, "old Editors must reject snapshots containing rendered directions");
+	signature = (signature & UINT32_MAX) | (uint64_t{1} << 32);
 	harness.require(!reader.read(result), "an incompatible spatial layout is refused");
-	Publication oldWriter(endpoint, State::Idle, prefix.c_str());
-	harness.require(!oldWriter.published() && oldWriter.error() == ERROR_REVISION_MISMATCH && !reader.read(result),
-		"a second writer cannot downgrade a newer layout");
+	Publication newWriter(endpoint, State::Idle, prefix.c_str());
+	harness.require(!newWriter.published() && newWriter.error() == ERROR_REVISION_MISMATCH && !reader.read(result),
+		"a second writer cannot mix rendered directions with layout one");
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialBeaconConcurrentSnapshots)
@@ -251,14 +254,30 @@ TEST_CASE(EngineOrchestrationTests, testSpatialBeaconEngine)
 		&& p.z == -0.75f && p.gain == 0.625f && p.peak == 0.875f && result.objects[1].peak == 0.375f,
 		"coordinates and peaks come from captured planes, not the cleared source or output");
 	const auto& room = result.objects[1];
-	harness.require(room.identity == 74 && room.flags == 4 && room.x == 1.0f && room.y == 0.0f && room.z == -1.0f,
-		"a room position is published as right, up, back around the listener");
+	harness.require(room.identity == 74 && room.flags == 4 && room.x == 0.5f && room.y == 0.0f
+		&& std::abs(room.z + std::sqrt(0.75)) < 1e-7,
+		"the front right room corner is heard and shown at the 7.1.4 right speaker (30 degrees)");
 	harness.require(engine.loadConfig(path), "queue a crossfade");
 	capture();
 	process();
 	harness.require(result.renderedBlocks == 2 && result.systemBlocks == 1, "crossfade counts one rendered block");
 	harness.require(publication.summary().renderedBlocks == 2 && publication.audibleMixed() == 2
 		&& publication.clearedPeak() == 0.875f, "unlock counts mixed periods with audible output and peaks before clearing");
+	source.input.audio.records[0].flags = 0;
+	source.input.audio.records[0].x = 0;
+	source.input.audio.records[1].x = source.input.audio.records[1].y = 0.5f;
+	harness.require(source.capture() == CaptureOutcome::Captured, "capture a held position and the centre");
+	process();
+	harness.expect(result.objects[0].x == -0.25f, "no position update keeps the rendered bearing");
+	harness.expect(room.x == 0 && room.y == 0 && room.z == 0, "a room centre has no bearing to draw");
+	harness.require(engine.loadConfig(path), "queue a crossfade while the object holds its position");
+	for (unsigned i = 0; i < 20; ++i)
+	{
+		harness.require(source.capture() == CaptureOutcome::Captured, "capture the held position");
+		process();
+		harness.expect(result.objects[0].x == -0.25f && result.objects[0].z == -0.75f,
+			"the next configuration takes over the position an object holds");
+	}
 	for (unsigned i = 0; i < 49; ++i)
 		process();
 	harness.require(result.state == State::Receiving && !result.objectCount, "status persists but objects are current");
@@ -268,6 +287,52 @@ TEST_CASE(EngineOrchestrationTests, testSpatialBeaconEngine)
 	for (unsigned i = 50; i < ObjectFeed::idlePeriods; ++i)
 		process();
 	harness.require(!result.streams && result.underruns == ObjectFeed::idlePeriods, "idle stream released");
+}
+
+TEST_CASE(EngineOrchestrationTests, testSpatialHeldPositionReachesEveryMixer)
+{
+	const auto prefix = localPrefix();
+	Publication publication(endpoint, State::Idle, prefix.c_str());
+	Reader reader(endpoint, prefix.c_str());
+	spatial_test::Fixture source({1, 65536});
+	ObjectFeed feed(source.reader);
+	FilterEngine engine;
+	engine.setObjectFeed(&feed);
+	constexpr unsigned frames = 480;
+	initializeEngine(engine, 48000, 2, frames, writeConfig(harness, L"spatial-held-51.txt", "SpatialObjects: Layout 5.1\n"));
+	Snapshot result;
+	uint64_t ticks = 0;
+	// A rear corner of the room, or a record that leaves the position out.
+	const auto process = [&](std::optional<float> corner, unsigned objectFrames) {
+		source.input.setAudio(1, objectFrames, 1);
+		source.input.audio.records[0] = {81, objectFrames, 1,
+			corner ? 4u | static_cast<uint32_t>(eapo::spatial::ObjectFlag::RoomPosition) : 0u,
+			corner.value_or(0.0f), corner ? 1.0f : 0.0f, 0.0f, 1.0f};
+		std::fill(source.input.audio.pcm.begin(), source.input.audio.pcm.end(), 0.125f);
+		harness.require(source.capture() == CaptureOutcome::Captured, "capture the object");
+		feed.advance();
+		processDcBlock(engine, 0, 0, frames);
+		publication.noteBlock(feed, ++ticks, true);
+		harness.require(reader.read(result) && result.objectCount == 1, "read this engine period");
+		return result.renderedBlocks;
+	};
+	const auto standsAt = [&](double degrees) {
+		const double radians = degrees * std::numbers::pi / 180.0;
+		return std::abs(result.objects[0].x - std::sin(radians)) < 1e-6
+			&& std::abs(result.objects[0].z + std::cos(radians)) < 1e-6;
+	};
+	harness.require(process(1.0f, frames) == 0, "Windows plays the block that carries the position");
+	harness.expect(process({}, frames) == 1 && standsAt(110), "the first rendered block knows the position all the same");
+	harness.require(engine.loadConfig(writeConfig(harness, L"spatial-held-71.txt", "SpatialObjects: Layout 7.1\n")),
+		"queue a crossfade to another layout");
+	for (unsigned i = 0; i < 20; ++i)
+		process({}, frames);
+	harness.expect(standsAt(150), "the new layout places the held corner on its own rear speaker");
+
+	const auto rendered = process({}, frames);
+	harness.require(process(0.0f, frames / 2) == rendered, "a block of another length is left to Windows");
+	process({}, frames);
+	harness.expect(process({}, frames) > rendered && standsAt(-150), "a move in a block the mixer did not render is not lost");
 }
 
 TEST_CASE(EngineOrchestrationTests, testSpatialBeaconUnpublishedCounters)

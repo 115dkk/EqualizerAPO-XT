@@ -22,11 +22,9 @@
 
 #include "Editor/IFilterGUI.h"
 #include "filters/MultiConvolutionCommand.h"
-#include "ReferenceCardView.h"
+#include "ConvolutionReadout.h"
 
 class FilterTable;
-class FileReferenceController;
-class QLabel;
 class QToolButton;
 class QVBoxLayout;
 class RoutingSectionHead;
@@ -60,20 +58,15 @@ public:
 	void storePreferences(QVariantMap& prefs) override;
 
 private slots:
-	void chooseFile();
-	void pathCommitted(const QString& text);
-	void importToConfig();
 	void routingEdited();
 	void addOutputChannel();
 
 private:
-	unsigned currentDeviceSampleRate() const;
 	void updateFileInfo();
 	void rebuildRoutingView();
 	void updateRoutingSummary();
 
-	FilterTable* filterTable = nullptr;
-	FileReferenceController* reference = nullptr;
+	ConvolutionReadout impulse;
 	// The mapping state of the line; the routing view edits it. A simple-form
 	// line stays simple until the routing is touched.
 	std::vector<MultiConvolutionCommand::Mapping> mappings;
@@ -87,9 +80,6 @@ private:
 	// "every channel" means and would persist a wrong expansion).
 	int fileChannelCount = 0;
 
-	ReferenceCardView* view = nullptr;
-	// What the view shows, so the audio-service answer can be laid over it.
-	ReferenceCardState shownState;
 	// The whole mapping block (section head, routing view). Hidden while
 	// no readable file is selected: the reference view's own status grammar
 	// already says what is missing, and a mapping that cannot be edited would
@@ -105,6 +95,4 @@ private:
 	RoutingView* routingView = nullptr;
 	RoutingViewScroll* routingScroll = nullptr;
 	QToolButton* addChannelButton = nullptr;
-	QToolButton* chooseButton = nullptr;
-	QToolButton* importButton = nullptr;
 };

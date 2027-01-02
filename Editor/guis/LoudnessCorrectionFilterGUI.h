@@ -55,6 +55,11 @@ private slots:
 private:
 	std::unique_ptr<Ui::LoudnessCorrectionFilterGUI> ui;
 	bool state = true;
+	// Enter in a spin box reports its value again; only another value is an
+	// edit of the line.
+	int previousRefLevel = 0;
+	int previousRefOffset = 0;
+	double previousAttenuation = 1.0;
 	QTimer timer;
 #ifdef Q_OS_WIN
 	VolumeController volumeController;

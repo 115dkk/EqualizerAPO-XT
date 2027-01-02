@@ -459,16 +459,11 @@ QLineEdit#StepSourceEditor, QLineEdit#StepChannelEditor {
 QLineEdit#FilterCardRawEditor { background: #E0E0E0; border: 1px solid @ACCENT@; border-radius: 0; padding: 4px 8px; }
 QCheckBox#FilterCardEnabled { background: transparent; }
 
-QWidget#PreampCardEditor, QWidget#DelayCardEditor, QWidget#IncludeCardEditor,
-QWidget#ConvolutionCardEditor, QWidget#MultiConvolutionCardEditor,
-QWidget#VSTCardEditor, QWidget#PreampCardValueBlock, QWidget#DelayCardValueBlock,
-QWidget#IIRCardEditor, QWidget#IIRCardOrderBlock, QWidget#IIRCardCoefficientBlock,
-QWidget#AllPassCardEditor, QWidget#AllPassCardParamBlock, QWidget#AllPassCardValueBlock,
-QWidget#AllPassCardOrderBlock,
-QWidget#EffectCardEditor, QWidget#EffectCardParamBlock, QWidget#EffectCardValueBlock,
-QLabel#IIRCardCaption, QLabel#IIRCardCoefficientCaption,
-QLabel#AllPassCardCaption, QLabel#EffectCardCaption,
-QLabel#PreampCardCaption { background: transparent; border: 0; }
+/* The parts every card is built from, by role (the cardRole property). A card
+   root paints its own ground (WA_StyledBackground) and a block is a plain
+   QWidget, so without this the global QWidget rule stamps a @BG@ patch under
+   them. A new card needs no rule here. */
+QWidget[cardRole="root"], QWidget[cardRole="block"] { background: transparent; border: 0; }
 
 /* ===== Graphic EQ card =====
    The response plot is a skin-painted instrument - MinimalSkin::
@@ -523,8 +518,7 @@ QToolButton#UpdateToastClose:pressed {
     background: @TEXT@; color: @SURFACE@; border: 1px solid transparent;
 }
 QToolButton#UpdateToastClose:focus { border: 1px solid @ACCENT@; }
-QLabel#AllPassCardCaption, QLabel#EffectCardCaption,
-QLabel#PreampCardCaption {
+QLabel[cardRole="valueCaption"] {
     color: @MUTED@; font-weight: 700;
     text-transform: uppercase; letter-spacing: 2px; font-size: 10pt;
     padding-left: 5px;
@@ -759,9 +753,7 @@ QToolButton#TitleBarClose:hover, QToolButton#TitleBarClose:pressed {
 
 /* MultiConvolution's channel-mapping strip: terminal caption and hint in the
    same mono register as the step list below them. */
-QLabel#MultiConvolutionMappingCaption,
-QLabel#SendFieldCaption,
-QLabel#DitherFieldCaption, QLabel#SpatialFieldCaption {
+QLabel[cardRole="fieldCaption"] {
     color: @MUTED@;
     font-family: @MONO_STACK@;
     font-size: 9pt; letter-spacing: 1px;
@@ -802,13 +794,6 @@ QLabel#RoutingSectionSummary, QLabel#SpatialStatus {
    [kind]:disabled re-asserts the dash for inert chips, and
    :checked:disabled sits last so a stored selection under ALL reads
    selected first. */
-
-/* The card editors sit on the body strip; kill the global QWidget
-   ground so no stray patch is stamped under the chips. */
-QWidget#DeviceCardEditor, QWidget#ChannelCardEditor,
-QWidget#StageCardEditor, QWidget#DitherCardEditor, QWidget#SpatialObjectsCardEditor, QWidget#CommentCardEditor {
-    background: transparent; border: 0;
-}
 
 /* -- Shared chip token: boxed mono type, lifted off the paper. ------ */
 QToolButton#DeviceChip, QToolButton#ChannelChip, QToolButton[chipRow="true"],
@@ -975,7 +960,7 @@ QToolButton#StageChipUnknown {
 /* Lane captions: secondary command words (the engraved-command
    register) naming the pipeline each chip taps; the chain arrow keeps
    the same secondary ink between the two playback taps. */
-QLabel#StageLaneCaption {
+QLabel[cardRole="laneCaption"] {
     background: transparent; color: @MUTED@;
     font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
 }
@@ -1003,15 +988,11 @@ QLineEdit#CommentCardText:focus {
 }
 QLineEdit#CommentCardText:disabled { background: transparent; color: @MUTED@; }
 /* Hilbert / Velvet cards: independent phase and sparse-FIR instruments. */
-QWidget#HilbertCardEditor, QWidget#HilbertModeBlock, QWidget#HilbertChannelRole,
-QWidget#HilbertChannelChips, QWidget#HilbertReadoutBlock,
-QWidget#VelvetCardEditor, QWidget#VelvetPrimaryRow, QWidget#VelvetValueBlock, QWidget#VelvetAdvancedPanel,
-QLabel#HilbertCaption, QLabel#HilbertReadout, QLabel#VelvetCaption,
-QLabel#CardValidationMessage {
+QLabel#HilbertReadout, QLabel#CardValidationMessage {
     background: transparent;
     border: 0;
 }
-QLabel#HilbertCaption, QLabel#VelvetCaption { color: @MUTED@; font-weight: 600; }
+QLabel[cardRole="plainCaption"] { color: @MUTED@; font-weight: 600; }
 QLabel#HilbertReadout {
     color: @TEXT@;
     font-family: @MONO_STACK@;

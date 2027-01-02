@@ -22,6 +22,7 @@
 #include "Editor/widgets/ChannelFlow.h"
 #include "Editor/widgets/CommandRowFrame.h"
 #include "Editor/widgets/FilterCardModel.h"
+#include "Editor/widgets/cards/FilterLineCard.h"
 
 class QScrollArea;
 class QVBoxLayout;
@@ -178,6 +179,8 @@ private:
 	// The row mounts an editor (its GUI or the Copy routing view); otherwise
 	// it is a body-less line. Set before the frame is built.
 	bool hasEditor = false;
+	// Which card the line of a Filter row opens in; None for every other row.
+	FilterLineCard filterCard = FilterLineCard::None;
 	// The fixed title cell after the left column of a row.
 	static constexpr int InlineTitleWidth = 132;
 	// Adds a cell after the left column of a row: in a row with an editor it

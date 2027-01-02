@@ -7,6 +7,7 @@
 #include "SpatialFieldRefresh.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace SpatialFieldRefresh
 {
@@ -54,6 +55,21 @@ namespace
 		}
 		return true;
 	}
+}
+
+SpatialFieldState::Object position(const ObjectView& object)
+{
+	SpatialFieldState::Object out;
+	const QPointF plan(object.x, -object.z);
+	const double horizontal = std::hypot(plan.x(), plan.y());
+	const double length = std::hypot(horizontal, object.y);
+	if (std::isfinite(length) && length > 0)
+	{
+		if (horizontal > 0)
+			out.plan = plan / horizontal;
+		out.height = object.y / length;
+	}
+	return out;
 }
 
 Decision decide(const Snapshot& shown, bool shownPresent, const Snapshot& read, bool readPresent)

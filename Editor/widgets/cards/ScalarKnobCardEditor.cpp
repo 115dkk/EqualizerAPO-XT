@@ -29,6 +29,7 @@ void ScalarKnobCardEditor::initializeScalarCard(const QString& editorObjectName,
 	parametersAsWritten = dynamicText.trimmed();
 	editableValue = value;
 	setObjectName(editorObjectName);
+	setProperty("cardRole", QStringLiteral("root"));
 	setAttribute(Qt::WA_StyledBackground, true);
 
 	QHBoxLayout* layout = new QHBoxLayout(this);
@@ -46,6 +47,7 @@ void ScalarKnobCardEditor::initializeScalarCard(const QString& editorObjectName,
 	QWidget* valueBlock = new QWidget(this);
 	rowBody.valueBlocks.append(valueBlock);
 	valueBlock->setObjectName(valueBlockObjectName);
+	valueBlock->setProperty("cardRole", QStringLiteral("block"));
 	QVBoxLayout* valueLayout = new QVBoxLayout(valueBlock);
 	valueLayout->setContentsMargins(0, 0, 0, 0);
 	valueLayout->setSpacing(6);

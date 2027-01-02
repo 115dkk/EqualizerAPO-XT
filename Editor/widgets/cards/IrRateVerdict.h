@@ -27,8 +27,11 @@
 namespace IrRateVerdict
 {
 // Up to this many samples (frames times channels) the card classifies on the
-// UI thread; above it on the background file thread.
-inline constexpr qint64 kForegroundSampleLimit = 500000;
+// UI thread; above it on the background file thread. The time goes into the
+// transforms, whether or not the file is in the system's cache: a mono file
+// this long took 10 ms, one twice as long 21 ms, which is more than a 16 ms
+// frame (audit #711 TD-214).
+inline constexpr qint64 kForegroundSampleLimit = 16384;
 // Above either limit the card does not read the samples at all and shows
 // the two rates without the added time: the classification holds every
 // sample as a double and transforms eight times the frame count per channel.

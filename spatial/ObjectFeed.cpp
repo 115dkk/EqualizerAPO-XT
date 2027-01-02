@@ -8,6 +8,8 @@
 #include "stdafx.h"
 #include "spatial/ObjectFeed.h"
 
+#include <cmath>
+
 #ifdef _WIN32
 namespace eapo::spatial
 {
@@ -35,6 +37,31 @@ namespace eapo::spatial
 		capture_.grantClear(stream, clearAhead, frames);
 	}
 
+	void ObjectFeed::notePositions(StreamBlock& view) noexcept
+	{
+		for (uint32_t k = 0; k < maxObjectsPerBlock; ++k)
+		{
+			ObjectPosition& held = view.positions[k];
+			if (k >= view.block.objects)
+			{
+				held.flags = 0;
+				continue;
+			}
+			const ObjectRecord record = decodeObjectRecord(&view.block.properties[k * objectRecordBytes]);
+			constexpr auto fresh = static_cast<uint32_t>(ObjectFlag::Fresh);
+			constexpr auto valid = static_cast<uint32_t>(ObjectFlag::PositionValid);
+			constexpr auto ends = static_cast<uint32_t>(ObjectFlag::Ends);
+			if (record.identity != held.identity || (record.flags & fresh))
+				held.flags = 0;
+			held.identity = record.identity;
+			if ((record.flags & valid) && std::isfinite(record.x) && std::isfinite(record.y) && std::isfinite(record.z))
+				held = {record.identity, valid | (record.flags & static_cast<uint32_t>(ObjectFlag::RoomPosition)),
+					record.x, record.y, record.z, held.revision + 1};
+			if (record.flags & ends)
+				held.flags = 0;
+		}
+	}
+
 	void ObjectFeed::advance() noexcept
 	{
 		advances_.fetch_add(1, std::memory_order_relaxed);
@@ -57,6 +84,8 @@ namespace eapo::spatial
 			const size_t queued = capture_.queued(i);
 			size_t dropped = 0;
 			view.present = capture_.peek(i, view.block);
+			if (view.present)
+				notePositions(view);
 			while (view.present && queued > maxBacklog + dropped)
 			{
 				if (view.block.sourceCleared)
@@ -68,6 +97,8 @@ namespace eapo::spatial
 				capture_.pop(i);
 				++dropped;
 				view.present = capture_.peek(i, view.block);
+				if (view.present)
+					notePositions(view);
 			}
 			if (dropped)
 				dropped_.fetch_add(dropped, std::memory_order_relaxed);
@@ -90,6 +121,8 @@ namespace eapo::spatial
 				++view.generation;
 				state.idle = 0;
 				state.delivered = false;
+				for (ObjectPosition& held : view.positions)
+					held.flags = 0;
 				released_.fetch_add(1, std::memory_order_relaxed);
 			}
 		}

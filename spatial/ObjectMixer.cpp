@@ -91,7 +91,8 @@ namespace eapo::spatial
 		const double up = std::clamp(z, 0.0, 1.0);
 		const double radius = (std::max)(std::abs(right), std::abs(front));
 		if (radius == 0.0)
-			return up == 0.0 ? std::array{0.0, 1.0, 0.0} : std::array{0.0, 0.0, 1.0};
+			// VBAP falls back to front for a zero vector; the field shows no bearing.
+			return {0.0, 0.0, up == 0.0 ? 0.0 : 1.0};
 
 		// Channel mixes put their speakers at the room corners. Map each floor
 		// corner to the layout's own speaker, not a point between two speakers.
@@ -133,7 +134,8 @@ namespace eapo::spatial
 		std::fill_n(destination.data(), channels_ * frames_, 0.0);
 	}
 
-	bool ObjectMixer::addStream(unsigned stream, uint32_t objects, const uint8_t* properties, const float* planar) noexcept
+	bool ObjectMixer::addStream(unsigned stream, uint32_t objects, const uint8_t* properties, const float* planar,
+		std::span<const ObjectPosition> positions, std::span<std::array<double, 3>> directions) noexcept
 	{
 		if (!frames_ || stream >= streams_.size() || !objects || objects > maxObjectsPerBlock
 			|| !properties || !planar || streams_[stream].added)
@@ -143,7 +145,7 @@ namespace eapo::spatial
 		state.added = true;
 		for (uint32_t k = 0; k < objects; ++k)
 		{
-			const ObjectRecord record = decodeObjectRecord(properties + k * objectRecordBytes);
+			ObjectRecord record = decodeObjectRecord(properties + k * objectRecordBytes);
 			const float* pcm = planar + size_t(k) * frames_;
 			Slot& slot = state.objectSlots[k];
 			const bool fresh = !slot.used || slot.identity != record.identity || slot.type != record.type
@@ -160,7 +162,25 @@ namespace eapo::spatial
 			if (options_.applyObjectGain && std::isfinite(record.gain))
 				gain *= record.gain;
 			if (record.type == 1)
+			{
+				if (k < positions.size())
+				{
+					// An object reports its position once and holds it. A block this
+					// mixer did not render can have carried the report.
+					const ObjectPosition& held = positions[k];
+					if (held.flags && held.identity == record.identity && held.revision != slot.revision)
+					{
+						record.flags |= held.flags;
+						record.x = held.x;
+						record.y = held.y;
+						record.z = held.z;
+					}
+					slot.revision = held.revision;
+				}
 				addDynamic(slot, record, pcm, gain, fresh, silent, state.normalizer);
+				if (k < directions.size())
+					directions[k] = slot.direction;
+			}
 			else if (!silent)
 				addStatic(record.type, pcm, gain);
 		}

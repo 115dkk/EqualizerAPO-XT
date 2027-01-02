@@ -49,6 +49,7 @@ QLabel* ChipRows::caption(const QString& text) const
 {
 	QLabel* caption = new QLabel(text, owner);
 	caption->setObjectName(captionName);
+	caption->setProperty("cardRole", QStringLiteral("fieldCaption"));
 	return caption;
 }
 

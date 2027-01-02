@@ -90,62 +90,63 @@ void ConvolutionFilterGUI::on_pathLineEdit_editingFinished()
 	emit updateModel();
 }
 
+QString ConvolutionFilterGUI::impulseResponsePath() const
+{
+	return QDir::toNativeSeparators(FileReferenceController::absolutePathForConfig(configPath, ui->pathLineEdit->text()));
+}
+
+// The file can lie on a drive that sleeps or is not connected, so the
+// background file thread looks at it, as it does for the card (audit #711
+// TD-59). Until it has answered the row says nothing about the file.
 void ConvolutionFilterGUI::updateFileInfo()
 {
-	bool labelsVisible = true;
-	QString error = "";
-
-	QString path = ui->pathLineEdit->text();
-	if (path.length() == 0)
-	{
-		error = tr("No file selected");
-		labelsVisible = false;
-	}
-	else
-	{
-		QFileInfo fileInfo(FileReferenceController::absolutePathForConfig(configPath, path));
-		if (!fileInfo.exists())
-		{
-			error = tr("File not found");
-			labelsVisible = false;
-		}
-		else
-		{
-			path = QDir::toNativeSeparators(fileInfo.absoluteFilePath());
-
+	const QString path = impulseResponsePath();
+	fileState.ask(this, path, [path] {
+		FileState state;
+		state.exists = QFileInfo::exists(path);
 #ifdef Q_OS_WIN
-			if (!AudioEngineAccess::isReadableByAudioEngine(path.toStdWString()))
-			{
-				error = tr("The file is not readable for the audio service.\nChange the file permissions or copy the file to the config directory.");
-				labelsVisible = false;
-			}
-			else
+		state.readable = !state.exists || AudioEngineAccess::isReadableByAudioEngine(path.toStdWString());
 #endif
+		if (state.exists && state.readable)
+		{
+			SF_INFO info = {};
+			const sndfile::Handle file(openSndfile(path, SFM_READ, &info));
+			if (file)
 			{
-				SF_INFO info = {};
-				sndfile::Handle file(openSndfile(path, SFM_READ, &info));
-				if (!file)
-				{
-					error = tr("Unsupported file format");
-					labelsVisible = false;
-				}
-				else
-				{
-					int sampleRate = info.samplerate;
-					double length = ConvolutionFileInfo::durationMilliseconds(info.frames, sampleRate);
-
-					ui->labelLengthValue->setText(tr("%0 ms (%1 samples)").arg(length).arg(info.frames));
-					ui->labelSampleRateValue->setText(tr("%0 Hz").arg(sampleRate));
-					// The engine converts a file at another rate when it
-					// loads it; only a pair it refuses is an error here.
-					if (static_cast<unsigned>(sampleRate) != deviceSampleRate
-						&& !irRateConversionSupported(sampleRate, deviceSampleRate))
-					{
-						error = tr("The file sample rate does not match the device sample rate (%0 Hz)!\nSelect a different file or change the device configuration.").arg(deviceSampleRate);
-					}
-				}
+				state.supported = true;
+				state.sampleRate = info.samplerate;
+				state.frames = info.frames;
 			}
 		}
+		return state;
+	}, [this] { showFileInfo(); }, FileReferenceController::probesPresenceInBackground());
+	showFileInfo();
+}
+
+void ConvolutionFilterGUI::showFileInfo()
+{
+	const std::optional<FileState>& state = fileState.known();
+	bool labelsVisible = false;
+	QString error;
+	if (ui->pathLineEdit->text().isEmpty())
+		error = tr("No file selected");
+	else if (state ? !state->exists : impulseResponsePath().isEmpty())
+		error = tr("File not found");
+	else if (state && !state->readable)
+		error = tr("The file is not readable for the audio service.\nChange the file permissions or copy the file to the config directory.");
+	else if (state && !state->supported)
+		error = tr("Unsupported file format");
+	else if (state)
+	{
+		labelsVisible = true;
+		const double length = ConvolutionFileInfo::durationMilliseconds(state->frames, state->sampleRate);
+		ui->labelLengthValue->setText(tr("%0 ms (%1 samples)").arg(length).arg(state->frames));
+		ui->labelSampleRateValue->setText(tr("%0 Hz").arg(state->sampleRate));
+		// The engine converts a file at another rate when it
+		// loads it; only a pair it refuses is an error here.
+		if (static_cast<unsigned>(state->sampleRate) != deviceSampleRate
+			&& !irRateConversionSupported(state->sampleRate, deviceSampleRate))
+			error = tr("The file sample rate does not match the device sample rate (%0 Hz)!\nSelect a different file or change the device configuration.").arg(deviceSampleRate);
 	}
 
 	ui->labelLength->setVisible(labelsVisible);

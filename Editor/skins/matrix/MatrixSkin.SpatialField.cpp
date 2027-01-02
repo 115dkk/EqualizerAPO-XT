@@ -36,6 +36,8 @@ void MatrixSkin::paintSpatialField(QPainter& painter, const SpatialFieldState& s
 		painter.setOpacity(0.4);
 
 	const int pitch = qMin(state.rect.width() - rail - 2, state.rect.height() - rail - 2) / cells;
+	if (pitch <= 0)
+		return;
 	const int board = pitch * cells;
 	const QRect grid(state.rect.left() + rail + (state.rect.width() - rail - board) / 2,
 		state.rect.top() + rail + (state.rect.height() - rail - board) / 2, board, board);
@@ -62,10 +64,18 @@ void MatrixSkin::paintSpatialField(QPainter& painter, const SpatialFieldState& s
 		painter.drawLine(grid.left(), grid.top() + i * pitch, grid.right() + 1, grid.top() + i * pitch);
 	}
 
+	const auto point = [&](const QPointF& plan) {
+		if (plan.isNull())
+			return grid.center();
+		const qreal reach = board / 2.0 - 4.0;
+		const qreal scale = 1.0 / qMax(qAbs(plan.x()), qAbs(plan.y()));
+		return QPoint(qRound(grid.center().x() + plan.x() * scale * reach),
+			qRound(grid.center().y() - plan.y() * scale * reach));
+	};
 	auto cellOf = [&](const QPointF& plan) {
-		// -1..1 onto 0..cells; the front is row 1.
-		const int column = qBound(0, static_cast<int>((plan.x() + 1.0) / 2.0 * cells), cells - 1);
-		const int row = qBound(0, static_cast<int>((1.0 - plan.y()) / 2.0 * cells), cells - 1);
+		const QPoint offset = point(plan) - grid.topLeft();
+		const int column = offset.x() / pitch;
+		const int row = offset.y() / pitch;
 		return QRect(grid.left() + column * pitch + 1, grid.top() + row * pitch + 1, pitch - 1, pitch - 1);
 	};
 
@@ -83,13 +93,7 @@ void MatrixSkin::paintSpatialField(QPainter& painter, const SpatialFieldState& s
 			painter.fillRect(QRect(grid.left() - 5, grid.bottom() - 3, 4, 4), mark);
 			continue;
 		}
-		// Just inside the board's edge, clear of the rails, at the speaker's
-		// bearing; a height speaker is
-		// the taller mark.
-		const qreal reach = board / 2.0 - 4.0;
-		const qreal scale = 1.0 / qMax(qAbs(speaker.plan.x()), qAbs(speaker.plan.y()));
-		const QPoint at(qRound(grid.center().x() + speaker.plan.x() * scale * reach),
-			qRound(grid.center().y() - speaker.plan.y() * scale * reach));
+		const QPoint at = point(speaker.plan);
 		const int size = speaker.height > 0.1 ? 7 : 5;
 		painter.fillRect(QRect(at.x() - size / 2, at.y() - size / 2, size, size), mark);
 	}

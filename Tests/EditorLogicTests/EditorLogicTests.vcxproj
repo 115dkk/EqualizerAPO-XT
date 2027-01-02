@@ -195,6 +195,8 @@
     <ClCompile Include="..\..\Editor\widgets\FilterRowGuiPolicy.cpp" />
     <ClCompile Include="..\..\Editor\widgets\CommandRowFacts.cpp" />
     <ClCompile Include="..\..\Editor\widgets\FilterCommandCatalog.cpp" />
+    <ClCompile Include="..\..\Editor\gallery\GalleryRows.cpp" />
+    <ClCompile Include="..\..\Editor\preview\PhoneShotLines.cpp" />
     <ClCompile Include="..\..\Editor\widgets\FilterPickerModel.cpp" />
     <ClCompile Include="..\..\Editor\widgets\EditableValueText.cpp" />
     <ClCompile Include="..\..\Editor\widgets\ChannelFlow.cpp" />
@@ -265,6 +267,8 @@
     <ClInclude Include="..\..\Installer\InstallerUiModel.h" />
     <ClInclude Include="..\..\Editor\widgets\FilterCardModel.h" />
     <ClInclude Include="..\..\Editor\widgets\FilterCommandCatalog.h" />
+    <ClInclude Include="..\..\Editor\gallery\GalleryRows.h" />
+    <ClInclude Include="..\..\Editor\preview\PhoneShotLines.h" />
     <ClInclude Include="..\..\Editor\widgets\FilterPickerModel.h" />
     <ClInclude Include="..\..\Editor\widgets\EditableValueText.h" />
     <ClInclude Include="..\..\Editor\widgets\ChannelFlow.h" />
@@ -313,13 +317,20 @@
     <ClInclude Include="..\..\Editor\widgets\subwooferrouting\SubwooferRoutingStateReads.h" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\TestVst2Plugin\TestVst2Plugin.vcxproj">
+      <Project>{7E2B1C44-9A3D-4E58-B6F1-2C9D8A7F4E10}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
     <ProjectReference Include="..\TestVst3Plugin\TestVst3Plugin.vcxproj">
       <Project>{A8D60A6B-509B-47DB-8E42-673E67EF3A16}</Project>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
     </ProjectReference>
   </ItemGroup>
-  <Target Name="CopyTestVst3Plugin" AfterTargets="Build">
+  <Target Name="CopyTestVstPlugins" AfterTargets="Build">
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)..\TestVst2Plugin\$(Platform)\$(Configuration)\TestVst2Plugin.dll"
+          DestinationFolder="$(OutDir)" />
     <Copy SourceFiles="$(MSBuildThisFileDirectory)..\TestVst3Plugin\$(Platform)\$(Configuration)\TestVst3Plugin.vst3"
           DestinationFiles="$(OutDir)TestVst3PluginModule.vst3" />
   </Target>

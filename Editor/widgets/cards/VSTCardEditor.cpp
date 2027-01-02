@@ -78,6 +78,7 @@ VSTCardEditor::VSTCardEditor(std::unique_ptr<VstCardBackend> backend, bool stere
 	filterTable(filterTable)
 {
 	setObjectName(QStringLiteral("VSTCardEditor"));
+	setProperty("cardRole", QStringLiteral("root"));
 	setAttribute(Qt::WA_StyledBackground, true);
 
 	QVBoxLayout* root = new QVBoxLayout(this);
@@ -542,12 +543,7 @@ void VSTCardEditor::updateReferenceState()
 		{
 			// A present library can be retried once the pending load finishes.
 			state.nameClickable = (session->panelsAvailable() || session->editorAvailable()) && !status.loading;
-			if (status.critical && !status.text.isEmpty())
-			{
-				state.statusText = status.text;
-				state.statusSeverity = ReferenceCardState::Severity::Critical;
-			}
-			else if (parametersUnavailable)
+			if (parametersUnavailable)
 			{
 				// Information, not a fault: the plug-in plays; only its
 				// parameters cannot be reached, so the name opens nothing but
@@ -556,6 +552,11 @@ void VSTCardEditor::updateReferenceState()
 				state.statusSeverity = ReferenceCardState::Severity::None;
 				state.nameClickable = session->editorAvailable();
 			}
+		}
+		if (!state.checking && !state.missing && status.critical && !status.text.isEmpty())
+		{
+			state.statusText = status.text;
+			state.statusSeverity = ReferenceCardState::Severity::Critical;
 		}
 	}
 

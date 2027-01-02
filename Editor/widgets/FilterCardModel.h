@@ -143,8 +143,7 @@ public:
 	// bare/unmodelled lines (raw text, the If family, Eval) and dynamic lines
 	// host the shared raw editor, so a skin's inline raw styling applies to
 	// them. Eligibility, not presence - a dynamic line with a dynamic-capable
-	// editor has no raw label to style, which the skins' findChild guards
-	// already absorb.
+	// editor has no raw label to style (CommandRowInfo::rawText is null).
 	static bool hostsSharedRawBody(const QString& type, bool dynamicLine);
 	// The channels a card header shows as badges, for the device whose
 	// channels are given (empty when no device is known). A row's own list

@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -35,6 +36,7 @@ private:
 	HilbertCommand current;
 	unsigned sampleRate = 48000;
 	std::vector<std::wstring> deviceChannels;
+	std::optional<std::vector<std::wstring>> namesInScope;
 	ChannelRoleSelector* shiftedSelector = nullptr;
 	ChannelRoleSelector* alignedSelector = nullptr;
 	SegmentedControl* direction = nullptr;

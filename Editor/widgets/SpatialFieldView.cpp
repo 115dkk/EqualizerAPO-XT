@@ -161,16 +161,8 @@ SpatialFieldState SpatialFieldView::buildState() const
 			const ObjectView& object = current.objects[i];
 			if (object.type != 1)
 				continue;
-			SpatialFieldState::Object out;
+			auto out = SpatialFieldRefresh::position(object);
 			out.number = ++number;
-			// Windows' front is -z. Distance is not drawn: an object beyond
-			// the listening circle stands on it.
-			QPointF plan(object.x, -object.z);
-			const double length = std::hypot(plan.x(), plan.y());
-			if (length > 1.0)
-				plan /= length;
-			out.plan = plan;
-			out.height = qBound(-1.0, static_cast<double>(object.y), 1.0);
 			out.level = levelOf(object.peak);
 			state.objects.append(out);
 		}
